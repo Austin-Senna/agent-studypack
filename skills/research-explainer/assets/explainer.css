@@ -402,3 +402,13 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 }
 .option-unknown { font-style: italic; color: var(--ink-soft); border-style: dashed; }
 .option-unknown.is-chosen { color: var(--ink); border-style: solid; }
+.tree-row { display: flex; align-items: flex-start; gap: .15rem; }
+.tree-row > .tree-item { flex: 1; }
+.mark { flex: none; width: 18px; height: 18px; margin: .45rem 0 0 .1rem; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--border); background: transparent; cursor: pointer; display: grid; place-items: center; }
+.mark::after { content: "\2713"; font-size: 11px; line-height: 1; color: transparent; font-weight: 700; }
+.mark:hover { border-color: var(--ok); }
+.mark:hover::after { color: var(--ok); }
+.mark[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); }
+.mark[aria-pressed="true"]::after { color: var(--bg); }
+.mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -26,13 +26,10 @@ import json
 import os
 import sys
 
-from nav import CHECK, course_key
+from nav import CHECK, FONTS_LINK as FONTS, THEME, course_key
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
-# The shared reading theme (colours, fonts, widths); see research-explainer/assets/theme.css.
-THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
-FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
-         "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
+
 
 
 def esc(s: str) -> str:
@@ -137,6 +134,7 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 </style></head><body><main>
 <h1>{course} study hub</h1>
 <p class="lede">Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests.</p>
+{f'<p class="lede">Every slide and exam the pages cite is in <a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">course sources</a>.</p>' if reg.get("sources", {}).get("url") else ""}
 <div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {done} of {total} pages published</div>
 {"".join(sections(reg))}
 </main><script>

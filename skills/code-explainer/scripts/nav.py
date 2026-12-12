@@ -14,6 +14,10 @@ import re
 import sys
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
+# The shared reading theme (colours, fonts, widths); see research-explainer/assets/theme.css.
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
+FONTS_LINK = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
+         "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
 NAV_START, NAV_END = "<!-- course-rail -->", "<!-- /course-rail -->"
 
 CSS = """
@@ -111,6 +115,8 @@ def rail(reg: dict, here: str) -> str:
     kind = lambda k: [i for i in items if i["kind"] == k]
     hub_here = ' cr-here" aria-current="page' if here == "hub" else ""
     parts = [f'<a class="cr-home{hub_here}" href="{esc(reg.get("hub", {}).get("url"))}">Course hub</a>']
+    if reg.get("sources", {}).get("url"):
+        parts.append(a(reg["sources"]["url"], "Course sources (slides, exams)", here == "sources"))
     for t, (name, _) in sorted(reg["tiers"].items()):
         es = [e for e in kind("explainer") if str(e["tier"]) == t]
         parts.append(folder(f"tier{t}", name, "".join(a(e.get("url"), e["title"], e["id"] == here, e["id"]) for e in es),
@@ -141,7 +147,7 @@ def rail(reg: dict, here: str) -> str:
 
 def pages(reg: dict) -> list:
     """(registry id, local html path) for every page the rail goes on."""
-    out = [("hub", "explainers/hub/index.html")]
+    out = [("hub", "explainers/hub/index.html")] + ([("sources", "sources/index.html")] if reg.get("sources") else [])
     for i in reg["items"]:
         if i["kind"] == "explainer":
             out.append((i["id"], os.path.join(i.get("dir", f"explainers/{i['id']}"), "site", "index.html")))

@@ -29,7 +29,9 @@ Manual install: clone this repo and copy or symlink each folder under `skills/` 
 
 code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page to publish, and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
 
-Every page shares one reading theme (`skills/research-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
+Every page shares one reading theme (`skills/research-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood, and every explainer section has its own tick in the sidebar; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
+
+Citations never point at files on your disk: `code-explainer/scripts/sources.py` publishes the slides and exams once as a private "course sources" page and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
 
 Quiz and prediction questions always offer a real "I don't know" answer, so nobody has to guess or type "not sure".
 

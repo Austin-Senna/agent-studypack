@@ -22,6 +22,7 @@ function start(doc) {
   const store = createStore(doc.meta?.slug ?? 'explainer');
   let state = store.load();
   state.answers ??= {};
+  state.marked ??= {};   // sections the reader ticked as understood (sidebar), id -> true
 
   const byId = new Map(nodes.map(n => [n.id, n]));
   const first = linearOrder(nodes)[0];
@@ -143,6 +144,17 @@ function start(doc) {
     document.body.append(overlay);
   });
 
+  // A tick beside each sidebar section: the reader's own "I understand this", saved with the page state.
+  document.getElementById('tree')?.addEventListener('click', (e) => {
+    const btn = e.target instanceof Element ? e.target.closest('[data-mark]') : null;
+    if (!btn) return;
+    const id = btn.dataset.mark;
+    if (state.marked[id]) delete state.marked[id]; else state.marked[id] = true;
+    persist();
+    paintTree();
+    document.querySelector(`[data-mark="${CSS.escape(id)}"]`)?.focus();
+  });
+
   window.addEventListener('hashchange', () => {
     const id = location.hash.slice(1);
     if (byId.has(id)) { currentId = id; render(); }
@@ -170,7 +182,8 @@ function start(doc) {
   function paintTree() {
     // Levels show on the tracked sections whenever the tutor is available.
     const levels = tutorOn() ? levelMap() : null;
-    document.getElementById('tree').innerHTML = renderSidebar(nodes, { currentId, passed: passedSet(), levels });
+    const marked = new Set(Object.keys(state.marked).filter(id => state.marked[id]));
+    document.getElementById('tree').innerHTML = renderSidebar(nodes, { currentId, passed: passedSet(), levels, marked });
     for (const a of ancestorsOf(nodes, currentId)) {
       document.querySelector(`[data-id="${CSS.escape(a.id)}"]`)?.classList.add('is-ancestor');
     }

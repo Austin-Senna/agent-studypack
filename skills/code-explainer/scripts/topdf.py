@@ -315,10 +315,11 @@ FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=pre
 
 WEB_CSS = """
 *{box-sizing:border-box;min-width:0}
+:root{--code-wide:68rem}  /* ~130 columns of 13.5px mono: p99 of study-file lines is ~125 */
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{padding:3.5rem 1.5rem 6rem;display:grid;grid-template-columns:minmax(0,1fr) min(var(--measure),100%) minmax(0,1fr)}
 main>*{grid-column:2}
-main>.wide{grid-column:2}
+main>.wide{grid-column:1/-1;justify-self:center;width:min(var(--code-wide),100%)}
 .sec{margin:4.5rem 0 1.5rem;padding-top:2rem;border-top:1px solid var(--border)}
 .sec:first-child{margin-top:0;border-top:0;padding-top:0}
 .sec .kicker{font-family:var(--mono);font-size:.8rem;color:var(--ink-soft);margin:0 0 .5rem}
@@ -336,17 +337,56 @@ main>.wide{grid-column:2}
 .tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
 .tbl td{border-bottom:1px solid var(--border);padding:.5rem .7rem;vertical-align:top}
 .code{background:var(--code-bg);color:var(--code-ink);border-radius:12px;margin:1.75rem 0;overflow:hidden}
-.code pre,.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.code pre,div.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
 .tbl code{font-size:.88em}
-.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:10px;margin:1.5rem 0}
+div.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:0 0 10px 10px;margin:0 0 1.5rem}
+div.prose-root pre:first-child,div.prose-root :not(.pager)+pre{border-radius:10px;margin-top:1.5rem}
 .code .file{margin:0;border:0;border-top:1px solid #33363c;border-radius:0;padding:0;border-left:4px solid #569CD6}
 .code .file:first-child{border-top:0}
 .code .file.f0{background:#1e2127}.code .file.f1{background:#231f2a;border-left-color:#C586C0}
-.code .fname{margin:0;padding:.55rem 1.1rem;font:600 13px var(--mono);color:#fff;background:rgba(255,255,255,.06);border-bottom:1px solid #33363c}
+.code .fname{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;margin:0;padding:.55rem 1.1rem;font:600 13px var(--mono);color:#fff;background:rgba(255,255,255,.06);border-bottom:1px solid #33363c}
 .code table{font:12.5px/1.5 var(--mono);color:var(--code-ink);border-collapse:collapse;margin:.6rem 1.1rem;width:calc(100% - 2.2rem)}
 .code td,.code th{overflow-wrap:anywhere}
 .code th,.code td{border:1px solid #3c3c3c;padding:3px 8px;text-align:left;vertical-align:top}
+.pager{display:flex;align-items:center;gap:.5rem;padding:.45rem .8rem;background:rgba(255,255,255,.05);border-bottom:1px solid #33363c;font:600 12.5px var(--sans);color:#c9c9c9}
+div.prose-root .pager{border-radius:10px 10px 0 0;margin:1.5rem 0 0;background:var(--code-bg)}
+.pager button{font:inherit;color:#e8e8e8;background:rgba(255,255,255,.08);border:1px solid #44474e;border-radius:6px;min-width:34px;height:30px;padding:0 .6rem;cursor:pointer}
+.pager.in-name{padding:0;background:none;border:0;margin-left:auto;font-weight:600}
+.pager.in-name .md{order:-1;margin:0 .5rem 0 0}
+.pager button:disabled{opacity:.35;cursor:default}.pager .pc{min-width:7.5rem;text-align:center}.pager .md{margin-left:auto}
+.pager button:focus-visible,.code pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){main{padding:2rem 1rem 4rem}.sec h1{font-size:1.9rem}.code pre{font-size:12px;padding:.9rem}}
+"""
+
+
+# The pager sits in the file-name bar when the block has one, else just above the code.
+# Code blocks read in one of two modes, remembered per browser: "pages" (one printed page at a time:
+# 60 lines, 80 for compact books, as many as a PDF page holds; with
+# < > and "page 2 of 5", so the reader always knows where a long function ends) or "show all".
+# A highlighted line never spans a newline (hl_code works line by line), so splitting on \n is safe.
+WEB_JS = """
+{const PAGE=+document.body.dataset.page||60,K='sp-code-mode';let mode='pages';try{mode=localStorage.getItem(K)||'pages'}catch(e){}
+const blocks=[];
+for(const pre of document.querySelectorAll('.code pre, div.prose-root pre')){
+ const lines=pre.innerHTML.split('\\n');if(lines.length<=PAGE+8)continue;
+ const n=Math.ceil(lines.length/PAGE),bar=document.createElement('div');bar.className='pager';
+ bar.innerHTML='<button class=pv aria-label="Previous page">\u2039</button><span class=pc></span><button class=nx aria-label="Next page">\u203a</button><button class=md></button>';
+ const fn=pre.parentElement.querySelector(':scope>.fname');
+ if(fn&&!fn.querySelector('.pager')){bar.classList.add('in-name');fn.append(bar)}else pre.before(bar);const b={pre,lines,n,bar,i:0};blocks.push(b);
+ const keep=()=>{if(bar.getBoundingClientRect().top<0)bar.scrollIntoView({block:'start'})};
+ bar.querySelector('.pv').onclick=()=>{b.i=Math.max(0,b.i-1);draw(b);keep()};
+ bar.querySelector('.nx').onclick=()=>{b.i=Math.min(n-1,b.i+1);draw(b);keep()};
+ bar.querySelector('.md').onclick=()=>{mode=mode==='pages'?'all':'pages';try{localStorage.setItem(K,mode)}catch(e){}blocks.forEach(draw);
+  keep()};
+ pre.addEventListener('keydown',e=>{if(mode!=='pages')return;if(e.key==='ArrowRight')bar.querySelector('.nx').click();if(e.key==='ArrowLeft')bar.querySelector('.pv').click()});
+ pre.tabIndex=0;}
+function draw(b){const all=mode==='all';
+ b.pre.innerHTML=all?b.lines.join('\\n'):b.lines.slice(b.i*PAGE,(b.i+1)*PAGE).join('\\n');
+ b.bar.querySelector('.pc').textContent=all?b.lines.length+' lines':'Page '+(b.i+1)+' of '+b.n;
+ b.bar.querySelector('.pv').hidden=b.bar.querySelector('.nx').hidden=all;
+ b.bar.querySelector('.pv').disabled=b.i===0;b.bar.querySelector('.nx').disabled=b.i===b.n-1;
+ b.bar.querySelector('.md').textContent=all?'Show in pages':'Show all';}
+blocks.forEach(draw);}
 """
 
 
@@ -467,7 +507,7 @@ def web_head(title, rel, desc):
             f"<p class=d>{html.escape(desc)}</p></header>")
 
 
-def web(secs, path, title, single=False):
+def web(secs, path, title, single=False, compact=False):
     """Write sections [(title, rel, desc)] as one standalone themed web page."""
     body = "".join((web_head(t, r, d) if not single else "") + web_section(r) for t, r, d in secs)
     theme = open(THEME, encoding="utf-8").read()
@@ -477,7 +517,7 @@ def web(secs, path, title, single=False):
                 f"<title>{html.escape(title)}</title>"
                 f"<meta name='claude:search' content='Study notes: {html.escape(title)}. A long-form reading page: "
                 "explanations in a serif column, annotated source code in dark blocks one per file, traps and check-yourself questions.'>"
-                + FONTS + "<style>" + theme + WEB_CSS + "</style></head><body class=prose-root><main>" + body + "</main></body></html>")
+                + FONTS + "<style>" + theme + WEB_CSS + "</style></head><body class=prose-root data-page=" + ("80" if compact else "60") + "><main>" + body + "</main><script>" + WEB_JS + "</script></body></html>")
 
 
 def main():
@@ -492,12 +532,12 @@ def main():
         body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
         render(body, os.path.join(OUT, book), tmp, compact)
         stem = os.path.splitext(book)[0]
-        web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "))
+        web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "), compact=compact)
         print(book)
         for t, rel, d in secs:
             stem = os.path.splitext(rel.replace("/", "_"))[0]
             render(build(rel), os.path.join(OUT, "individual", stem + ".pdf"), tmp, compact)
-            web([(t, rel, d)], os.path.join(web_dir, "individual", stem + ".html"), t.title() if t.isupper() else t)
+            web([(t, rel, d)], os.path.join(web_dir, "individual", stem + ".html"), nice(t), compact=compact)
 
 
 if __name__ == "__main__":

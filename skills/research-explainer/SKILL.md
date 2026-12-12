@@ -245,6 +245,10 @@ The build reads `sources.json` from beside `nodes.json` and warns if it is missi
 hide themselves when it is unavailable. Open the local file, then publish the Artifact. Report both
 locations.
 
+**Local sources.** A published page cannot open a file:// link, so the page names such a source
+without linking it. In a study pack, publish the files once and relink with code-explainer's
+`scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
+
 **The tutor** is chosen at build time with `--tutor`:
 
 ```bash
@@ -341,6 +345,9 @@ branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine 
   }]
 }
 ```
+
+Each sidebar section carries a tick the reader sets when they understand it, kept in their browser
+with the page state. It is their own judgement, never tutor evidence.
 
 The sidebar groups top-level sections under plain headings by `kind`: **Background** (prereq),
 **Main** (core) and **Going further** (extension). Background exists only because the reader

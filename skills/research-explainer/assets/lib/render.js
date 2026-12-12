@@ -102,7 +102,9 @@ export function renderLevel(level) {
 
 // `levels` is a Map of node id to tutor level, or null when the tutor is not in use: the tree then
 // renders exactly as it always has.
-export function renderSidebar(nodes, { currentId, passed = new Set(), levels = null } = {}) {
+// `marked` holds the sections the reader ticked as understood: their own judgement, kept apart from
+// the quiz's `passed` and the tutor's levels, and never used as evidence.
+export function renderSidebar(nodes, { currentId, passed = new Set(), levels = null, marked = new Set() } = {}) {
   const item = ({ node, children }) => {
     const classes = ['tree-item'];
     if (node.kind === 'prereq') classes.push('is-prereq');
@@ -112,7 +114,9 @@ export function renderSidebar(nodes, { currentId, passed = new Set(), levels = n
     const kids = children.length ? `<ul class="tree-children">${children.map(item).join('')}</ul>` : '';
     const tick = passed.has(node.id) ? '<span class="tick" aria-label="passed">✓</span>' : '';
     const level = levels?.has(node.id) ? renderLevel(levels.get(node.id)) : '';
-    return `<li><a href="#${escapeHtml(node.id)}" data-id="${escapeHtml(node.id)}" class="${classes.join(' ')}"${current}>${tick}<span class="label">${escapeHtml(node.title)}</span>${level}</a>${kids}</li>`;
+    const on = marked.has(node.id);
+    const mark = `<button type="button" class="mark" data-mark="${escapeHtml(node.id)}" aria-pressed="${on}" aria-label="Understood: ${escapeHtml(node.title)}" title="${on ? 'Understood (click to untick)' : 'Tick when you understand this section'}"></button>`;
+    return `<li><div class="tree-row">${mark}<a href="#${escapeHtml(node.id)}" data-id="${escapeHtml(node.id)}" class="${classes.join(' ')}"${current}>${tick}<span class="label">${escapeHtml(node.title)}</span>${level}</a></div>${kids}</li>`;
   };
   // Top-level sections are grouped under plain headings by kind, in reading order: a new heading
   // wherever the kind changes. A reader sees what is background before reading it, with no
@@ -148,8 +152,11 @@ export function renderMcqs(node) {
 // Spec §6.7: front-load the claim. (The §10 note warning that the questions feel slower was
 // dropped: the page no longer narrates the reader's experience; authoring rules §6.16.)
 export function renderMasthead(meta) {
-  const sources = (meta.sources ?? []).map(s =>
-    `<li><a href="${escapeHtml(s.url)}">${escapeHtml(s.label)}</a></li>`).join('');
+  // A source without a web address (a file on the author's disk) is named, never linked: a dead link
+  // in a published page is worse than none.
+  const sources = (meta.sources ?? []).map(s => /^https?:\/\//.test(s.url ?? '')
+    ? `<li><a href="${escapeHtml(s.url)}">${escapeHtml(s.label)}</a></li>`
+    : `<li>${escapeHtml(s.label)}</li>`).join('');
   return `
     <header class="masthead">
       <h1>${escapeHtml(meta.title ?? '')}</h1>

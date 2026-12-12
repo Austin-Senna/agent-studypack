@@ -633,3 +633,12 @@ test('quiz time shows multiple choice first, offers the tutor only when it can t
   assert.match(renderCheckpoint(cp, createRound({ finished: true }), { nodes, talk: true }), /Another round/);
   assert.match(renderCheckpoint(cp, createRound({ skipped: true }), { nodes, talk: true }), /data-cp-reopen/);
 });
+
+test('every sidebar section has a tick the reader sets, separate from quiz passes', () => {
+  const nodes = doc().nodes;
+  const html = renderSidebar(nodes, { currentId: A, marked: new Set([A]) });
+  const marks = html.match(/data-mark="/g) ?? [];
+  assert.equal(marks.length, nodes.length);
+  assert.match(html, new RegExp(`data-mark="${A}" aria-pressed="true"`));
+  assert.doesNotMatch(html, /class="tick"/, 'a tick the reader sets is not a quiz pass');
+});

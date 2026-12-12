@@ -83,7 +83,19 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
   build.mjs, topdf.py (web pages), hub.py and nav.py all read it. Write `**term**` for the few
   words that deserve colour, never whole sentences.
 - In code pages, each source file (a `// ===== name =====` banner in a study file) renders as its own
-  block with a name bar, alternating backgrounds, so files never run together.
+  block with a name bar, alternating backgrounds, so files never run together. A long block reads in
+  two modes the reader switches and the browser remembers: pages (a printed page each: 60 lines, 80
+  in compact books, < > arrows and "page 2
+  of 5", so the end of a function is never a surprise) or show all.
+- **Never publish a file:// link.** A published page cannot open the user's disk, so a citation like
+  "L05 slides, s.18" must point somewhere real. Make one private "course sources" artifact: publish a
+  placeholder, declare `assets`, upload the slide PDFs and sample exams with upload_asset, record each
+  asset url in `registry.json` under `sources` (key, title, local path, asset) and map code folders to
+  their code-notes pages under `links`. Then `python3 <skill>/scripts/sources.py <study> page` writes
+  the viewer (renders a PDF page by page; `#L05-18` opens L05 at slide 18, since the platform passes
+  only a plain `#name`), and `sources.py <study> relink` rewrites every file:// url in each explainer's
+  nodes.json and sources.json, inline `[L03 s.25](file://...)` citations included. Re-run verify.mjs,
+  rebuild, nav.py, republish. Anything it cannot match loses its url instead of staying dead.
 - socratic-tutor reads the same registry to choose what to quiz.
 
 ## Rules the user cares about (learned the hard way)
