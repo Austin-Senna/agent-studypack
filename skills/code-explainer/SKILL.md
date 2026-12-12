@@ -70,6 +70,20 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
   `<study>/html/`. Publish those, put their URLs in the registry, rerun hub.py and republish the hub.
 - Tiers come from evidence, and the hub says which: "priority 1" is what the course's real or
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
+- `python3 <skill>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
+  left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
+  current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
+  pages), then republish. Store each page's artifact `slug` in the registry for republishing.
+  The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
+  every link plus an "N of M ticked" bar. Ticks live in the reader's browser (localStorage, keyed by
+  course), so they are personal and need no capability; they never sync between devices.
+- Every page shares one look: `research-explainer/assets/theme.css` (Medium-like: white or #191919
+  page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
+  links). Diagrams, figures and code sit inside the column on cards. Change the look there only;
+  build.mjs, topdf.py (web pages), hub.py and nav.py all read it. Write `**term**` for the few
+  words that deserve colour, never whole sentences.
+- In code pages, each source file (a `// ===== name =====` banner in a study file) renders as its own
+  block with a name bar, alternating backgrounds, so files never run together.
 - socratic-tutor reads the same registry to choose what to quiz.
 
 ## Rules the user cares about (learned the hard way)

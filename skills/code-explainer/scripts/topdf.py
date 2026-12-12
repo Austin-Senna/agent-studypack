@@ -213,8 +213,39 @@ def build(rel):
     elif rel.endswith(".txt"):
         lines = render_txt(text)
     else:
-        lines = render_code(text)
+        return "<div class=box>" + render_files(text) + "</div>"
     return "<div class=box>" + assemble(lines) + "</div>"
+
+
+# A source-file banner inside a study file: "// ====== pbservice/server.go ======" (also # and /*).
+BANNER = re.compile(r"^\s*(?://|#|/\*)\s*={6,}\s*(.+?)\s*={6,}\s*(?:\*/)?\s*$")
+
+
+def render_files(text, first=None):
+    """Code split at file banners: each file is its own block with a name bar, backgrounds alternating.
+    `first` names the text before the first banner (web pages label every block; PDFs pass None)."""
+    chunks, name, buf = [], None, []
+    for ln in text.split("\n"):
+        m = BANNER.match(ln)
+        if m:
+            if buf or name:
+                chunks.append((name, buf))
+            name, buf = m.group(1), []
+        else:
+            buf.append(ln)
+    chunks.append((name, buf))
+    if len(chunks) == 1 and first is None:
+        return assemble(render_code(text))
+    out = []
+    for i, (name, lines) in enumerate(chunks):
+        body = assemble(render_code("\n".join(lines).strip("\n")))
+        if name is None and first:
+            name = first
+        if name is None:
+            out.append(body)
+        else:
+            out.append(f'<div class="file f{i % 2}"><div class=fname>{html.escape(name)}</div>{body}</div>')
+    return "".join(out)
 
 
 CSS = """
@@ -237,6 +268,13 @@ tr { page-break-inside: avoid; }
   text-align: center; }
 .cover .s { font-family: Menlo, monospace; font-size: 11pt; color: #0451A5; margin-top: 14px; }
 .cover .d { font-family: Menlo, monospace; font-size: 9pt; color: #6E6E6E; margin-top: 8px; }
+.file { margin: 16px 0; border: 1px solid #3A3F4B; border-left: 4px solid #569CD6; border-radius: 6px;
+  padding: 0 14px 10px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.file.f0 { background: #24282F; }
+.file.f1 { background: #2A2633; border-left-color: #C586C0; }
+.fname { margin: 0 -14px 10px; padding: 6px 14px; background: rgba(255,255,255,.07); color: #FFFFFF;
+  font-family: Menlo, monospace; font-weight: bold; font-size: 10pt; border-bottom: 1px solid #3A3F4B;
+  page-break-after: avoid; }
 .section { page-break-after: always; }
 .section:last-child { page-break-after: auto; }
 """
@@ -268,29 +306,178 @@ def render(body, pdf, tmp, compact=False):
                     f"--print-to-pdf={pdf}", "file://" + hp], check=True, capture_output=True)
 
 
-# Screen version: covers become section headings, page fills the window.
+# ---- Web pages: the agent-studypack reading theme (research-explainer/assets/theme.css). ----
+# Prose (markdown) becomes real paragraphs in one serif column; code stays in dark blocks that
+# break out wider, one block per source file. The PDFs above keep their own print styling.
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
+FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
+         "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
+
 WEB_CSS = """
-html, body { background: #1E1E1E; }
-body { max-width: 1100px; margin: 0 auto; padding: 16px; }
-.cover { height: auto; background: #252526; padding: 28px 16px; margin: 24px 0 0;
-  page-break-after: auto; }
-.cover .t { color: #FFFFFF; font-size: 24pt; }
-.cover .s { color: #4FC1FF; }
-.cover .d { color: #9D9D9D; }
-pre, table { font-size: 13px; }
-@media (max-width: 600px) { body { padding: 0; } .box { padding: 14px 12px; } pre, table { font-size: 12px; } }
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink)}
+main{padding:3.5rem 1.5rem 6rem;display:grid;grid-template-columns:minmax(0,1fr) min(var(--measure),100%) minmax(0,1fr)}
+main>*{grid-column:2}
+main>.wide{grid-column:2}
+.sec{margin:4.5rem 0 1.5rem;padding-top:2rem;border-top:1px solid var(--border)}
+.sec:first-child{margin-top:0;border-top:0;padding-top:0}
+.sec .kicker{font-family:var(--mono);font-size:.8rem;color:var(--ink-soft);margin:0 0 .5rem}
+.sec h1{font-size:2.4rem;line-height:1.12;margin:0 0 .6rem;font-weight:750}
+.sec .d{font-family:var(--sans);font-size:1rem;color:var(--ink-soft);margin:0}
+.prose-root h1{font-size:2rem;line-height:1.15;margin:2.5rem 0 .8rem}
+.prose-root h2{font-size:1.55rem;line-height:1.2;margin:2.25rem 0 .6rem}
+.prose-root h3{font-size:1.2rem;margin:1.75rem 0 .4rem}
+.prose-root p,.prose-root ul,.prose-root ol{margin:0 0 1.15rem}
+.prose-root li{margin:.3rem 0}
+.prose-root blockquote{margin:1.5rem 0;padding:.2rem 0 .2rem 1.1rem;border-left:3px solid var(--accent);color:var(--ink-soft);font-style:italic}
+.prose-root hr{border:0;text-align:center;margin:2.5rem 0}.prose-root hr::before{content:"\\2022  \\2022  \\2022";color:var(--ink-soft);letter-spacing:.6em}
+.tbl{overflow-x:auto;margin:1.5rem 0}
+.tbl table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.92rem;line-height:1.45}
+.tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
+.tbl td{border-bottom:1px solid var(--border);padding:.5rem .7rem;vertical-align:top}
+.code{background:var(--code-bg);color:var(--code-ink);border-radius:12px;margin:1.75rem 0;overflow:hidden}
+.code pre,.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
+.tbl code{font-size:.88em}
+.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:10px;margin:1.5rem 0}
+.code .file{margin:0;border:0;border-top:1px solid #33363c;border-radius:0;padding:0;border-left:4px solid #569CD6}
+.code .file:first-child{border-top:0}
+.code .file.f0{background:#1e2127}.code .file.f1{background:#231f2a;border-left-color:#C586C0}
+.code .fname{margin:0;padding:.55rem 1.1rem;font:600 13px var(--mono);color:#fff;background:rgba(255,255,255,.06);border-bottom:1px solid #33363c}
+.code table{font:12.5px/1.5 var(--mono);color:var(--code-ink);border-collapse:collapse;margin:.6rem 1.1rem;width:calc(100% - 2.2rem)}
+.code td,.code th{overflow-wrap:anywhere}
+.code th,.code td{border:1px solid #3c3c3c;padding:3px 8px;text-align:left;vertical-align:top}
+@media (max-width:720px){main{padding:2rem 1rem 4rem}.sec h1{font-size:1.9rem}.code pre{font-size:12px;padding:.9rem}}
 """
 
 
-def web(body, path, title):
-    """Write one html body as a standalone web page."""
+def web_inline(s):
+    """`code`, **bold** (accent: key terms), *italic* for web prose."""
+    parts = re.split(r"(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))", s)
+    o = []
+    for p in parts:
+        if p.startswith("`") and p.endswith("`") and len(p) > 1:
+            o.append(f"<code>{html.escape(p[1:-1])}</code>")
+        elif p.startswith("**") and p.endswith("**") and len(p) > 4:
+            o.append(f"<strong>{web_inline(p[2:-2])}</strong>")
+        elif p.startswith("*") and p.endswith("*") and len(p) > 2:
+            o.append(f"<em>{web_inline(p[1:-1])}</em>")
+        else:
+            o.append(html.escape(p))
+    return "".join(o)
+
+
+def web_md(text):
+    """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, dark code fences."""
+    out, para, lst, tbl, quote = [], [], None, [], []
+    code, cbuf, state = False, [], {"bc": False}
+
+    def flush():
+        nonlocal lst
+        if para:
+            out.append("<p>" + web_inline(" ".join(para)) + "</p>"); para.clear()
+        if lst:
+            tag, items = lst
+            out.append(f"<{tag}>" + "".join(f"<li>{web_inline(i)}</li>" for i in items) + f"</{tag}>"); lst = None
+        if tbl:
+            h = "".join(f"<th>{web_inline(c)}</th>" for c in tbl[0])
+            b = "".join("<tr>" + "".join(f"<td>{web_inline(c)}</td>" for c in r) + "</tr>" for r in tbl[1:])
+            out.append(f"<div class=tbl><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
+        if quote:
+            out.append("<blockquote>" + web_inline(" ".join(quote)) + "</blockquote>"); quote.clear()
+
+    for ln in text.split("\n"):
+        if ln.startswith("```"):
+            if code:
+                out.append("<pre>" + "\n".join(cbuf) + "</pre>"); cbuf = []
+            else:
+                flush(); state = {"bc": False}
+            code = not code
+            continue
+        if code:
+            cbuf.append(hl_code(ln, state)); continue
+        st = ln.strip()
+        h = re.match(r"(#{1,6})\s+(.*)", ln)
+        if not st:
+            flush()
+        elif h:
+            flush(); n = min(len(h[1]), 3)
+            out.append(f"<h{n}>{web_inline(h[2])}</h{n}>")
+        elif st == "---":
+            flush(); out.append("<hr>")
+        elif st.startswith("|"):
+            if para or lst or quote:
+                flush()
+            if re.match(r"^\|[\s\-|:]+\|$", st):
+                continue
+            cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", st.strip("|"))]
+            tbl.append(cells)
+        elif st.startswith(">"):
+            if para or lst or tbl:
+                flush()
+            quote.append(st[1:].strip())
+        elif re.match(r"^([-*]|\d+[.)])\s+", st):
+            tag = "ol" if st[0].isdigit() else "ul"
+            if para or tbl or quote or (lst and lst[0] != tag):
+                flush()
+            if not lst:
+                lst = (tag, [])
+            lst[1].append(re.sub(r"^([-*]|\d+[.)])\s+", "", st))
+        elif lst and ln.startswith(("  ", "\t")):
+            lst[1][-1] += " " + st
+        else:
+            if lst or tbl or quote:
+                flush()
+            para.append(st)
+    flush()
+    if code and cbuf:
+        out.append("<pre>" + "\n".join(cbuf) + "</pre>")
+    return '<div class=prose-root>' + "".join(out) + "</div>"
+
+
+def web_section(rel):
+    """One source file as web content: prose for markdown, a wide dark code block otherwise."""
+    text = open(os.path.join(STUDY, rel), encoding="utf-8").read().rstrip("\n")
+    if rel.endswith(".md"):
+        return web_md(text)
+    if rel.endswith(".txt"):
+        return "<div class='code wide'>" + assemble(render_txt(text)) + "</div>"
+    return "<div class='code wide'>" + render_files(text, os.path.basename(rel)) + "</div>"
+
+
+def nice(title):
+    """An ALL-CAPS book title in sentence case, keeping codes like HW2A or BG2 upper."""
+    if not title.isupper():
+        return title
+    words, first = [], True
+    for w in title.split():
+        if any(c.isdigit() for c in w):
+            words.append(w)
+        else:
+            words.append(w.capitalize() if first else w.lower())
+            first = False
+    return " ".join(words)
+
+
+def web_head(title, rel, desc):
+    """Section heading: path kicker, title, one-line description. A markdown file that opens with its
+    own '# ' heading keeps that one, so the section never shows two near-identical titles."""
+    text = open(os.path.join(STUDY, rel), encoding="utf-8").read().lstrip() if rel.endswith(".md") else ""
+    h1 = "" if text.startswith("# ") else f"<h1>{html.escape(nice(title))}</h1>"
+    return (f"<header class=sec><p class=kicker>{html.escape(rel)}</p>{h1}"
+            f"<p class=d>{html.escape(desc)}</p></header>")
+
+
+def web(secs, path, title, single=False):
+    """Write sections [(title, rel, desc)] as one standalone themed web page."""
+    body = "".join((web_head(t, r, d) if not single else "") + web_section(r) for t, r, d in secs)
+    theme = open(THEME, encoding="utf-8").read()
     with open(path, "w", encoding="utf-8") as f:
         f.write("<!DOCTYPE html><html lang=en><head><meta charset=utf-8>"
                 "<meta name=viewport content='width=device-width,initial-scale=1'>"
                 f"<title>{html.escape(title)}</title>"
-                f"<meta name='claude:search' content='Study notes: {html.escape(title)}. Annotated "
-                "source code in dark code boxes with explanations, traps and check-yourself questions.'>"
-                "<style>" + CSS + WEB_CSS + "</style></head><body>" + body + "</body></html>")
+                f"<meta name='claude:search' content='Study notes: {html.escape(title)}. A long-form reading page: "
+                "explanations in a serif column, annotated source code in dark blocks one per file, traps and check-yourself questions.'>"
+                + FONTS + "<style>" + theme + WEB_CSS + "</style></head><body class=prose-root><main>" + body + "</main></body></html>")
 
 
 def main():
@@ -305,12 +492,12 @@ def main():
         body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
         render(body, os.path.join(OUT, book), tmp, compact)
         stem = os.path.splitext(book)[0]
-        web(body, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "))
+        web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "))
         print(book)
         for t, rel, d in secs:
             stem = os.path.splitext(rel.replace("/", "_"))[0]
             render(build(rel), os.path.join(OUT, "individual", stem + ".pdf"), tmp, compact)
-            web(cover(t, rel, d) + build(rel), os.path.join(web_dir, "individual", stem + ".html"), t.title())
+            web([(t, rel, d)], os.path.join(web_dir, "individual", stem + ".html"), t.title() if t.isupper() else t)
 
 
 if __name__ == "__main__":

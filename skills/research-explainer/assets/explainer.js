@@ -229,8 +229,8 @@ function start(doc) {
   // The prediction card, and the note that keeps the reader's guess in view with the tutor's
   // short reply under it. The reply is a statement, not a question: questioning happens at quiz time.
   function wireTutorInline(root, node, question) {
-    const reveal = (guess) => {
-      state.tutor = recordPretest(state.tutor, node.id, { guess, question });
+    const reveal = (guess, unknown = false) => {
+      state.tutor = recordPretest(state.tutor, node.id, { guess, question, unknown });
       persist();
       render({ keepScroll: true });
       const heading = document.querySelector('.node h2');
@@ -242,6 +242,7 @@ function start(doc) {
     if (!form) return;
     form.addEventListener('submit', (e) => { e.preventDefault(); reveal(form.querySelector('[data-pretest-input]').value); });
     form.querySelector('[data-pretest-skip]').addEventListener('click', () => reveal(''));
+    form.querySelector('[data-pretest-unknown]').addEventListener('click', () => reveal('', true));
     form.querySelector('[data-pretest-off]').addEventListener('click', () => {
       state.tutor = { ...state.tutor, pretestOff: true };
       persist();
@@ -419,6 +420,16 @@ function start(doc) {
           showFeedback(section, result.correct, mcq.explanation, result.correct ? '' : result.why);
           record(node.id, Number(section.dataset.mcq), result.correct);
         });
+      });
+      // "I don't know" counts as a miss without a guess: the right answer and its explanation show.
+      section.querySelector('[data-option-unknown]')?.addEventListener('click', (e) => {
+        if (section.dataset.answered) return;
+        section.dataset.answered = 'true';
+        const result = gradeMcq(mcq, -1);
+        e.currentTarget.classList.add('is-chosen');
+        section.querySelectorAll('[data-option]').forEach((b, j) => b.classList.toggle('is-correct', j === result.correctIndex));
+        showFeedback(section, false, mcq.explanation, '');
+        record(node.id, Number(section.dataset.mcq), false);
       });
     }
   }
@@ -802,7 +813,7 @@ function start(doc) {
     if (!block) return;
     try {
       await navigator.clipboard.writeText(block.value);
-      status.textContent = 'Copied. Paste it after /socratic-tutor resume from: in Claude Code.';
+      status.textContent = 'Copied. Paste it after /agent-studypack:socratic-tutor resume from: in Claude Code.';
     } catch {
       block.select();
       status.textContent = 'The clipboard is not available here. The text is selected: copy it by hand.';

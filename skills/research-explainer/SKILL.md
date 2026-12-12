@@ -150,8 +150,12 @@ the same reason, which is why it earns a check instead of being believed.
 about the actual content**, mixed true and false, answered fast. This correlates r = .71–.92 with
 a full knowledge test at a third of the time. Never ask anyone to rate their own expertise here.
 The tool allows at most 4 questions of 2–4 options with unique labels, so group the statements
-into `multiSelect` questions ("which of these are true?") of 2–3 statements each. Treat "I don't
-know" as `known: false` for every statement in that group.
+into `multiSelect` questions ("which of these are true?") of 2–3 statements each, and give every
+question a last option of its own, **"I don't know these"** (description: "none of these feel
+familiar; I get the background sections"). A real reader who could not judge the statements had
+only "Other" to say so, and typed "not sure" there; make the honest answer one click. Picking it,
+alone or with any statement, marks every statement in that group `known: false`. With 3
+statements plus this option a question uses all 4 slots, so put at most 3 statements in each.
 
 The inventory is usually larger than five items. Rank prerequisites by how many nodes declare
 them in `assumes`, probe the top 4–5, and give everything unprobed a **collapsed one-paragraph
@@ -270,7 +274,7 @@ Progress, kept in the reader's browser and placed from the Phase 3 diagnostic. A
 after two right answers, one of them unprompted; a failed review lowers it. The page's own quiz
 counts for at most one of the two, and a prediction never counts. Once every core node is at 4,
 the next right answer starts a final mixed assessment: one question per core node, then one that
-connects them. "Save state" copies a block to paste after `/socratic-tutor resume from:` in Claude
+connects them. "Save state" copies a block to paste after `/agent-studypack:socratic-tutor resume from:` in Claude
 Code. Without `sample` every variant is the plain page.
 
 ## Sharing

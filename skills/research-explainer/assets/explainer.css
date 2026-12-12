@@ -1,35 +1,10 @@
-:root {
-  color-scheme: light dark;
-  --bg: #fdfcfa;        --surface: #ffffff;   --border: #e3ded6;
-  --ink: #1c1a17;       --ink-soft: #55504a;  --accent: #7a4a2f;
-  --accent-soft: #f2e7df;
-  --figure-filter: none;
-  --ok: #2f6b4a;        --no: #8c3a2e;
-  --measure: 34rem;     --sidebar: 17rem;     --chat: 23rem;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #14130f;      --surface: #1d1b17;   --border: #332f29;
-    --ink: #ece7df;     --ink-soft: #a49c90;  --accent: #d9a273;
-    --accent-soft: #2a231d;
-    --figure-filter: brightness(.86);
-    --ok: #7fbf9a;      --no: #e0917f;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #14130f;        --surface: #1d1b17;   --border: #332f29;
-  --ink: #ece7df;       --ink-soft: #a49c90;  --accent: #d9a273;
-  --accent-soft: #2a231d;
-  --figure-filter: brightness(.86);
-  --ok: #7fbf9a;        --no: #e0917f;
-}
-
+/* Colours, fonts and widths come from theme.css (inlined first). */
 * { box-sizing: border-box; }
 body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font: 16px/1.65 ui-serif, Georgia, "Times New Roman", serif;
+  font: 1.3125rem/1.62 var(--serif); letter-spacing: -.003em;
   display: grid;
   grid-template-columns: var(--sidebar) minmax(0, 1fr);
   min-height: 100vh;
@@ -39,7 +14,7 @@ body {
   border-right: 1px solid var(--border);
   padding: 1.5rem 1rem;
   position: sticky; top: 0; height: 100vh; overflow-y: auto;
-  font-family: ui-sans-serif, system-ui, sans-serif; font-size: .875rem;
+  font-family: var(--sans); font-size: .875rem; line-height: 1.5;
 }
 .doc-title { font-weight: 600; color: var(--ink); margin: 0 0 1rem; }
 .tree-root, .tree-children { list-style: none; margin: 0; padding: 0; }
@@ -58,25 +33,31 @@ body {
   text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
 .tree-group:first-of-type { margin-top: 0; }
 
-main { padding: 3rem 2rem 6rem; }
-.node { max-width: var(--measure); margin: 0 auto; }
-.node h2 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .4rem; }
-.hook { color: var(--ink-soft); font-style: italic; margin: 0 0 2rem; }
+main { padding: 3.5rem 2.5rem 6rem; }
+/* One reading column, --measure wide; diagrams and figures sit inside it on slide-like cards. */
+.node { display: grid; grid-template-columns: minmax(0, 1fr) min(var(--measure), 100%) minmax(0, 1fr); }
+.node > * { grid-column: 2; min-width: 0; }
+.node > .diagram, .node > .paper-figure {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem 1.75rem; }
+.layer strong, .hook strong, .wrong-turn strong, .masthead strong { color: var(--accent); font-weight: 650; }
+.node h2, .masthead h1 { font-family: var(--sans); letter-spacing: -.022em; }
+.node h2 { font-size: 2rem; line-height: 1.18; margin: 0 0 .5rem; font-weight: 700; }
+.hook { color: var(--ink-soft); font-size: 1.1rem; margin: 0 0 2rem; }
 .layer { margin-block: 1.4rem; }
 /* The formal layer is the most precise statement, not necessarily notation — it is often
    prose about method. Mark it with weight and a rule, and let `code` spans carry any maths. */
 .layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }
-.layer code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em;
+.layer code { font-family: var(--mono); font-size: .88em;
   background: var(--accent-soft); padding: .1em .3em; border-radius: 3px; }
-.diagram { margin: 2rem 0; }
+.diagram { margin: 2.25rem 0; }
 /* Figures stay inside the text column and under a height cap, so no picture outweighs the prose
    beside it; clicking one opens it full size (.lightbox), so the cap never costs detail. */
-.paper-figure { margin: 2rem 0; }
+.paper-figure { margin: 2.25rem 0; }
 .paper-figure img { display: block; max-width: 100%; max-height: 24rem; width: auto; height: auto;
   margin: 0 auto; background: #fff; padding: .3rem; border-radius: 6px;
   filter: var(--figure-filter); cursor: zoom-in; }
 .paper-figure figcaption { margin-top: .6rem; font-size: .85rem; color: var(--ink-soft); line-height: 1.5; }
-.paper-figure .credit { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .78rem; }
+.paper-figure .credit { font-family: var(--sans); font-size: .78rem; }
 .paper-figure .credit a { color: var(--accent); }
 .diagram svg { display: block; width: 100%; height: auto; max-height: 28rem; margin: 0 auto; cursor: zoom-in; }
 .diagram-mermaid pre.mermaid { margin: 0; background: none; text-align: center; font-size: 0; }
@@ -102,7 +83,7 @@ main { padding: 3rem 2rem 6rem; }
 .wrong-turn .correction { margin: 0; }
 
 .quiz { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 1.5rem; }
-.quiz h3 { font-family: ui-sans-serif, system-ui, sans-serif; font-size: .8rem;
+.quiz h3 { font-family: var(--sans); font-size: .8rem;
   text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); }
 .quiz-item { margin-bottom: 2rem; }
 .options { list-style: none; padding: 0; display: grid; gap: .5rem; }
@@ -124,17 +105,17 @@ main { padding: 3rem 2rem 6rem; }
 
 .pager { max-width: var(--measure); margin: 3rem auto 0; display: flex;
   justify-content: space-between; gap: 1rem; }
-.pager a { font-family: ui-sans-serif, system-ui, sans-serif; color: var(--accent);
+.pager a { font-family: var(--sans); color: var(--accent);
   text-decoration: none; font-weight: 600; }
 .pager .next { margin-left: auto; }
 
-.masthead { max-width: var(--measure); margin: 0 auto 4rem; }
-.masthead h1 { font-size: 2.1rem; line-height: 1.15; margin: 0 0 1rem; }
-.claim { font-size: 1.05rem; margin: 0 0 1.25rem; }
+.masthead { max-width: var(--measure); margin: 0 auto 4.5rem; }
+.masthead h1 { font-size: 2.6rem; line-height: 1.12; margin: 0 0 1.25rem; font-weight: 750; }
+.claim { font-size: 1.2rem; line-height: 1.55; margin: 0 0 1.25rem; }
 .honesty { font-size: .875rem; color: var(--ink-soft); border-left: 3px solid var(--accent);
   padding-left: .9rem; margin: 0 0 1.25rem; }
 .sources { list-style: none; padding: 0; margin: 0; font-size: .85rem;
-  font-family: ui-sans-serif, system-ui, sans-serif; }
+  font-family: var(--sans); }
 .sources a { color: var(--accent); }
 
 .theme-toggle { position: fixed; top: 1rem; right: 1rem; z-index: 10;
@@ -142,7 +123,7 @@ main { padding: 3rem 2rem 6rem; }
   background: var(--surface); color: var(--ink-soft);
   border: 1px solid var(--border); border-radius: 5px; }
 
-.self-check { font: inherit; font-family: ui-sans-serif, system-ui, sans-serif; font-size: .9rem;
+.self-check { font: inherit; font-family: var(--sans); font-size: .9rem;
   cursor: pointer; margin-top: .6rem; padding: .45rem .9rem; border-radius: 6px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 .self-check:hover { border-color: var(--accent); }
@@ -155,7 +136,7 @@ body.chat-open { grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--chat
 .chat { border-left: 1px solid var(--border); background: var(--bg);
   position: sticky; top: 0; height: 100vh; overflow: hidden;
   display: flex; flex-direction: column;
-  font-family: ui-sans-serif, system-ui, sans-serif; font-size: .9rem; }
+  font-family: var(--sans); font-size: .9rem; }
 .chat[hidden] { display: none; }
 .chat-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem;
   padding: 1rem 1rem .75rem; border-bottom: 1px solid var(--border); }
@@ -199,7 +180,7 @@ body.chat-open { grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--chat
   border-bottom: 1px solid var(--border); }
 .turn-body th { font-weight: 650; color: var(--ink-soft); font-size: .75rem; text-transform: uppercase;
   letter-spacing: .04em; }
-.turn-body code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85em;
+.turn-body code { font-family: var(--mono); font-size: .85em;
   background: var(--accent-soft); padding: .08em .3em; border-radius: 3px; }
 .turn-body pre { background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
   padding: .6rem .7rem; overflow-x: auto; margin: 0 0 .6rem; }
@@ -251,7 +232,7 @@ body.chat-open { grid-template-columns: var(--sidebar) minmax(0, 1fr) var(--chat
 .composer-foot > span { white-space: nowrap; }
 
 .chat-toggle { position: fixed; right: 1rem; bottom: 1rem; z-index: 10;
-  font: inherit; font-family: ui-sans-serif, system-ui, sans-serif; font-size: .9rem; font-weight: 600;
+  font: inherit; font-family: var(--sans); font-size: .9rem; font-weight: 600;
   cursor: pointer; padding: .6rem 1rem; border-radius: 999px;
   background: var(--accent); color: var(--bg); border: none; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
 body.chat-open .chat-toggle { display: none; }
@@ -278,7 +259,7 @@ body.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 .sheet-head h4 { margin: 0; font-size: .95rem; }
 .map-overall { font-weight: 400; color: var(--ink-soft); font-size: .8rem; margin-left: .35rem; }
 .sheet-note { margin: .35rem 0 .9rem; font-size: .8rem; color: var(--ink-soft); }
-.sheet-note code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .9em; }
+.sheet-note code { font-family: var(--mono); font-size: .9em; }
 .map { list-style: none; margin: 0; padding: 0; }
 .map-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: .6rem; align-items: center;
   padding: .45rem 0; border-top: 1px solid var(--border); }
@@ -289,14 +270,14 @@ body.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 .map-row .lvl { width: 3.4rem; height: 7px; margin-left: 0; }
 .map-level { grid-column: 1 / -1; font-size: .75rem; color: var(--ink-soft); }
 .map-row.is-focus .map-level { color: var(--accent); }
-.save-block { width: 100%; font: .75rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; padding: .6rem;
+.save-block { width: 100%; font: .75rem/1.5 var(--mono); padding: .6rem;
   border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--ink);
   resize: vertical; white-space: pre; }
 
 /* The tutor's pieces inside the article. */
 .pretest { border: 1px solid var(--accent); border-radius: 8px; background: var(--surface);
   padding: 1.1rem 1.2rem 1.2rem; margin: 0 0 2rem; }
-.pretest-kicker, .prediction, .link-button { font-family: ui-sans-serif, system-ui, sans-serif; }
+.pretest-kicker, .prediction, .link-button { font-family: var(--sans); }
 .pretest-kicker { margin: 0 0 .4rem; font-size: .75rem; font-weight: 600; text-transform: uppercase;
   letter-spacing: .08em; color: var(--accent); }
 .pretest-q { margin: 0 0 .8rem; font-size: 1.1rem; line-height: 1.45; }
@@ -313,7 +294,7 @@ body.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 
 /* Quiz time: the tutor inline, after a big section. */
 .checkpoint { margin-top: 2.5rem; padding: 1rem 1.1rem 1.1rem; border: 1px solid var(--accent);
-  border-radius: 10px; background: var(--surface); font-family: ui-sans-serif, system-ui, sans-serif; }
+  border-radius: 10px; background: var(--surface); font-family: var(--sans); }
 .checkpoint[data-state="skipped"] { border-style: dashed; border-color: var(--border); background: none; }
 .checkpoint-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
 .checkpoint-head h3 { margin: 0; font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); }
@@ -355,7 +336,7 @@ body.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 
 /* Rule 6.1: the formal layer is opt-in depth, collapsed under "Details". */
 details.layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }
-details.layer-formal > summary { cursor: pointer; font-family: ui-sans-serif, system-ui, sans-serif;
+details.layer-formal > summary { cursor: pointer; font-family: var(--sans);
   font-size: .85rem; font-weight: 600; color: var(--accent); list-style: none; }
 details.layer-formal > summary::-webkit-details-marker { display: none; }
 details.layer-formal > summary::before { content: "▸ "; }
@@ -365,7 +346,7 @@ details.layer-formal[open] > summary { margin-bottom: .6rem; }
 /* Rule 9.9: a diagram built up one step at a time. */
 .diagram-steps .step-caption { margin: .6rem 0 0; font-size: .9rem; color: var(--ink-soft); text-align: center; }
 .step-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem;
-  font-family: ui-sans-serif, system-ui, sans-serif; font-size: .85rem; }
+  font-family: var(--sans); font-size: .85rem; }
 .step-btn { font: inherit; cursor: pointer; padding: .35rem .8rem; border-radius: 6px;
   background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
 .step-btn:hover:not([disabled]) { border-color: var(--accent); }
@@ -373,12 +354,12 @@ details.layer-formal[open] > summary { margin-bottom: .6rem; }
 .step-count { color: var(--ink-soft); min-width: 6.5rem; text-align: center; }
 
 /* Rule 6.21: where a section came from, under its subtitle. */
-.node-sources { margin: -1.4rem 0 2rem; font-family: ui-sans-serif, system-ui, sans-serif;
+.node-sources { margin: -1.4rem 0 2rem; font-family: var(--sans);
   font-size: .8rem; color: var(--ink-soft); }
-.node-sources a, .layer a, .wrong-turn a { color: var(--accent); }
+.node-sources a, .layer a, .wrong-turn a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 
 /* Rule 6.22: verification caveats, out of the way until wanted. */
-details.caveats { margin: 1.6rem 0 0; font-family: ui-sans-serif, system-ui, sans-serif;
+details.caveats { margin: 1.6rem 0 0; font-family: var(--sans);
   font-size: .8rem; line-height: 1.5; color: var(--ink-soft); }
 details.caveats > summary { cursor: pointer; list-style: none; }
 details.caveats > summary::-webkit-details-marker { display: none; }
@@ -414,3 +395,10 @@ body.is-resizing { cursor: col-resize; user-select: none; }
   body.sidebar-collapsed .doc-title { display: block; }
   body.sidebar-collapsed .sidebar-head { justify-content: space-between; }
 }
+@media (max-width: 720px) {
+  .node > .diagram, .node > .paper-figure { padding: 1rem; border-radius: 10px; }
+  .masthead h1 { font-size: 2rem; }
+  .node h2 { font-size: 1.6rem; }
+}
+.option-unknown { font-style: italic; color: var(--ink-soft); border-style: dashed; }
+.option-unknown.is-chosen { color: var(--ink); border-style: solid; }

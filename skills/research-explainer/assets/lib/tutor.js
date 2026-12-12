@@ -403,11 +403,12 @@ export function needsPretest(tutor, node) {
 
 // A pretest guess is never evidence: this touches no evidence list and no level. What it does
 // record is that the section was just revealed, so the first right answer after it is "prompted".
-export function recordPretest(tutor, nodeId, { guess = '', question = '' } = {}) {
+// "I don't know" is its own answer, not a skip: the reader said so, and nothing was guessed.
+export function recordPretest(tutor, nodeId, { guess = '', question = '', unknown = false } = {}) {
   const next = fork(tutor, nodeId);
   const text = String(guess).trim().slice(0, MAX_ANSWER_CHARS);
-  next.pretests[nodeId] = text ? { guess: text, question } : { skipped: true };
-  if (text) next.skills[nodeId].told = true;
+  next.pretests[nodeId] = unknown ? { unknown: true, question } : text ? { guess: text, question } : { skipped: true };
+  if (text && !unknown) next.skills[nodeId].told = true;
   return next;
 }
 

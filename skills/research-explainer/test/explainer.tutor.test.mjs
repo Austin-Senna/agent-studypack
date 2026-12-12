@@ -9,7 +9,7 @@ import {
   pretestMove, skillRows, overallPercent, levelChangeCopy, saveState, tutorTurns, gradePrompt, moveDirective,
   explainAfter, TUTOR_INSTRUCTIONS, LEVEL_NAMES,
 } from '../assets/lib/tutor.js';
-import { renderSidebar, renderChat, renderNode, renderSkillMap, renderSaveState, renderCheckpoint } from '../assets/lib/render.js';
+import { renderMcqs, renderSidebar, renderChat, renderNode, renderSkillMap, renderSaveState, renderCheckpoint } from '../assets/lib/render.js';
 import { buildHtml } from '../assets/build.mjs';
 
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
@@ -287,6 +287,22 @@ test('a pretest is asked once per section, skipping counts as done, and it can b
   assert.equal(needsPretest(skipped, nodeA), false);
   assert.equal(needsPretest(skipped, nodeB), true);
   assert.equal(needsPretest({ ...t, pretestOff: true }, nodeB), false);
+});
+
+test("\"I don't know\" on a prediction is recorded as its own answer, never as evidence", () => {
+  const nodeA = doc().nodes.find(x => x.id === A);
+  const t = recordPretest(createTutor(), A, { guess: 'ignored', question: 'Why scale?', unknown: true });
+  assert.deepEqual(t.pretests[A], { unknown: true, question: 'Why scale?' });
+  assert.deepEqual(skillOf(t, A).evidence, []);
+  assert.equal(skillOf(t, A).told, false, 'nothing was guessed, so nothing was told');
+  assert.equal(needsPretest(t, nodeA), false);
+  const html = renderNode(nodeA, { prediction: t.pretests[A] });
+  assert.match(html, /you did not know yet/);
+});
+
+test("every quiz question offers a real \"I don't know\" option", () => {
+  const nodeA = doc().nodes.find(x => x.id === A && x.quiz?.mcq?.length) ?? doc().nodes.find(x => x.quiz?.mcq?.length);
+  assert.match(renderMcqs(nodeA), /data-option-unknown>I don't know</);
 });
 
 test('a section without quiz.predict opens straight into its body', () => {

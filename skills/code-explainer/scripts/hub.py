@@ -26,7 +26,13 @@ import json
 import os
 import sys
 
+from nav import CHECK, course_key
+
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
+# The shared reading theme (colours, fonts, widths); see research-explainer/assets/theme.css.
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
+FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
+         "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
 
 
 def esc(s: str) -> str:
@@ -41,11 +47,17 @@ def link(url: str, text: str) -> str:
     return f'<span>{esc(text)}</span><em class="wip">not published yet</em>'
 
 
+def tick(id: str, label: str) -> str:
+    """A tick the reader sets when they understand a page; kept in this browser only."""
+    return (f'<button class="tick" data-done="{esc(id)}" aria-pressed="false" '
+            f'aria-label="Understood: {esc(label)}" title="Tick when you understand this">{CHECK}</button>')
+
+
 def row(e: dict, notes: list) -> str:
-    """One explainer row, with the code notes paired to it beside the title."""
-    side = "".join(f'<span class="pair">code: {link(n.get("url"), n["title"])}</span>' for n in notes)
-    return (f'<li><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
-            f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></li>')
+    """One explainer row, with the code notes paired to it beside the title, each with a tick."""
+    side = "".join(f'<span class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</span>' for n in notes)
+    return (f'<li>{tick(e["id"], e["title"])}<div><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
+            f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></div></li>')
 
 
 def sections(reg: dict) -> list:
@@ -60,20 +72,20 @@ def sections(reg: dict) -> list:
     loose = [n for n in notes if not n.get("pairs")]
     if loose:
         out.append('<section><h2>Code notes</h2><ul>' + "".join(
-            f'<li><div class="t">{link(n.get("url"), n["title"])}</div></li>' for n in loose) + "</ul></section>")
+            f'<li>{tick(n["id"], n["title"])}<div class="t">{link(n.get("url"), n["title"])}</div></li>' for n in loose) + "</ul></section>")
     groups = {}
     for m in kind("mock"):
         groups.setdefault(m.get("section", "Mock exams"), []).append(m)
     if groups:
         body = "".join(f'<h3>{esc(g)}</h3><ul>' + "".join(
-            f'<li class="mock"><span class="t">{esc(m["title"])}</span>'
-            f'<span>{link(m.get("url"), "exam")}</span><span>{link(m.get("solutions_url"), "solutions")}</span></li>'
+            f'<li>{tick(m["id"], m["title"])}<div class="mock"><span class="t">{esc(m["title"])}</span>'
+            f'<span>{link(m.get("url"), "exam")}</span><span>{link(m.get("solutions_url"), "solutions")}</span></div></li>'
             for m in ms) + "</ul>" for g, ms in groups.items())
         out.append(f'<section><h2>Mock exams</h2><p class="d">Take it timed, then open the solutions.</p>{body}</section>')
     refs = kind("reference")
     if refs:
         out.append('<section><h2>Reference</h2><ul>' + "".join(
-            f'<li><div class="t">{link(r.get("url"), r["title"])}</div><div class="m">{esc(r.get("why"))}</div></li>'
+            f'<li>{tick(r["id"], r["title"])}<div><div class="t">{link(r.get("url"), r["title"])}</div><div class="m">{esc(r.get("why"))}</div></div></li>'
             for r in refs) + "</ul></section>")
     return out
 
@@ -88,36 +100,53 @@ def main() -> None:
     """Write the hub page."""
     reg = json.load(open(os.path.join(STUDY, "registry.json")))
     done, total = counts(reg["items"])
+    ticks = sum(1 + sum(1 for n in reg["items"] if n["kind"] == "notes" and n.get("pairs") == i["id"]) if i["kind"] == "explainer"
+                else (1 if not (i["kind"] == "notes" and i.get("pairs")) else 0) for i in reg["items"])
     course = esc(reg.get("course", "Course"))
+    theme = open(THEME, encoding="utf-8").read()
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{course} study hub</title>
 <meta name="claude:search" content="A study hub listing every page compiled for a course: interactive concept explainers grouped by priority, annotated code notes beside the concept each depends on, mock exams with separate solution links, and reference sheets. Like a syllabus index or reading list.">
-<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;700&display=swap" rel="stylesheet">
-<style>
-:root{{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#eeeae4);--mute:light-dark(#5d5850,#a9a298);--acc:#c8371e;--rule:light-dark(#d3cec6,#3a3530)}}
-:root[data-theme=light]{{color-scheme:light}}:root[data-theme=dark]{{color-scheme:dark}}
+{FONTS}
+<style>{theme}
 *{{box-sizing:border-box;min-width:0}}
-body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif}}
-main{{max-width:1000px;margin:0 auto;padding:40px 20px 64px}}
-h1{{font-size:44px;line-height:1.05;margin:0 0 10px}}
-.lede{{color:var(--mute);max-width:66ch;margin:0}}
-.bar{{height:10px;background:var(--rule);border-radius:5px;overflow:hidden;margin:18px 0 6px}}.bar i{{display:block;height:100%;background:var(--acc);width:{100 * done // max(1, total)}%}}
-.count{{font-size:14px;color:var(--mute)}}
-section{{background:var(--panel);margin-top:28px;padding:22px 24px;border-radius:6px}}
-h2{{font-size:26px;margin:0}}h3{{font-size:18px;margin:16px 0 4px}}.d{{color:var(--mute);margin:4px 0 12px}}
-ul{{list-style:none;margin:0;padding:0}}li{{padding:12px 0;border-top:1px solid var(--rule)}}
-.t{{font-weight:700;font-size:17px}}a{{color:var(--ink);text-decoration-color:var(--acc);text-underline-offset:3px}}a:hover{{color:var(--acc)}}
-.pair{{display:inline-block;font-size:14px;margin:2px 16px 2px 0;color:var(--mute)}}
-.wip{{font-weight:400;font-style:normal;font-size:13px;color:var(--mute);margin-left:8px}}
-.m{{font-size:14px;color:var(--mute)}}.m b{{color:var(--ink)}}
-li.mock{{display:flex;flex-wrap:wrap;gap:6px 24px;align-items:baseline}}li.mock .t{{flex:1 1 200px}}
+body{{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif)}}
+main{{max-width:var(--measure);margin:0 auto;padding:4rem 1.5rem 6rem}}
+h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.025em;margin:0 0 1rem;font-weight:800}}
+.lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
+.bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
+.count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
+section{{margin-top:3.5rem}}
+h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .3rem;font-weight:750}}
+h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}
+.d{{color:var(--ink-soft);margin:0 0 1rem;font-size:1.05rem}}
+ul{{list-style:none;margin:0;padding:0}}li{{padding:1rem 0;border-top:1px solid var(--border);display:grid;grid-template-columns:2.5rem 1fr;align-items:start}}
+.tick{{width:26px;height:26px;margin-top:.1rem;border-radius:50%;border:2px solid var(--border);background:transparent;color:transparent;cursor:pointer;display:inline-grid;place-items:center;padding:0;flex:none}}
+.tick:hover{{border-color:var(--ok);color:var(--ok)}}
+.tick[aria-pressed="true"]{{background:var(--ok);border-color:var(--ok);color:var(--bg)}}
+.pair .tick{{width:20px;height:20px;margin:0 .4rem 0 0;vertical-align:-4px}}.pair .tick svg{{width:13px;height:13px}}
+.t{{font-family:var(--sans);font-weight:700;font-size:1.1rem;line-height:1.35}}
+a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
+.pair{{display:inline-block;font-family:var(--sans);font-size:.9rem;margin:.35rem 1rem 0 0;color:var(--ink-soft)}}
+.pair a{{color:var(--accent)}}
+.wip{{font-family:var(--sans);font-style:normal;font-size:.8rem;color:var(--ink-soft);margin-left:.5rem}}
+.m{{font-size:1rem;color:var(--ink-soft);margin-top:.2rem}}.m b{{color:var(--accent);font-weight:600}}
+.mock{{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;align-items:baseline;font-family:var(--sans)}}.mock .t{{flex:1 1 14rem}}
+.mock a{{color:var(--accent)}}
 </style></head><body><main>
 <h1>{course} study hub</h1>
 <p class="lede">Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests.</p>
-<div class="bar"><i></i></div><div class="count">{done} of {total} pages published</div>
+<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {done} of {total} pages published</div>
 {"".join(sections(reg))}
-</main></body></html>"""
+</main><script>
+{{const C={json.dumps(course_key(reg))},K=id=>'sp-done:'+C+':'+id,ts=[...document.querySelectorAll('.tick')];
+const get=id=>{{try{{return localStorage.getItem(K(id))==='1'}}catch(e){{return false}}}};
+const paint=()=>{{let n=0;for(const t of ts){{const on=get(t.dataset.done);n+=on;t.setAttribute('aria-pressed',on)}}
+ document.getElementById('ticked').textContent=n;document.querySelector('.bar i').style.width=(100*n/Math.max(1,ts.length))+'%'}};
+for(const t of ts)t.addEventListener('click',()=>{{try{{localStorage.setItem(K(t.dataset.done),get(t.dataset.done)?'0':'1')}}catch(e){{}}paint();dispatchEvent(new Event('sp-ticks'))}});
+paint();addEventListener('storage',paint);}}
+</script></body></html>"""
     out = os.path.join(STUDY, "explainers", "hub")
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, "index.html"), "w").write(page)

@@ -139,7 +139,7 @@ export function renderMcqs(node) {
     return `
       <section class="quiz-item" data-kind="mcq" data-node="${escapeHtml(node.id)}" data-mcq="${i}">
         <p class="prompt">${escapeHtml(m.stem)}</p>
-        <ul class="options">${options}</ul>
+        <ul class="options">${options}<li><button class="option option-unknown" data-option-unknown>I don't know</button></li></ul>
         <div class="feedback" data-feedback hidden></div>
       </section>`;
   }).join('');
@@ -169,6 +169,7 @@ export function renderPretest(question) {
         placeholder="A guess is the point. Being wrong here costs nothing and is never scored."></textarea>
       <div class="pretest-actions">
         <button class="self-check is-primary" type="submit">Lock in my guess and read</button>
+        <button class="self-check" type="button" data-pretest-unknown>I don't know</button>
         <button class="self-check" type="button" data-pretest-skip>Skip to reading</button>
         <button class="link-button" type="button" data-pretest-off>Stop asking before sections</button>
       </div>
@@ -176,6 +177,8 @@ export function renderPretest(question) {
 }
 
 export function renderPrediction(pretest) {
+  if (pretest?.unknown) return `
+    <aside class="prediction"><p><strong>Your prediction:</strong> you did not know yet. This section is the answer.</p></aside>`;
   if (!pretest?.guess) return '';
   return `
     <aside class="prediction">
@@ -359,7 +362,7 @@ export function renderNode(node, { pretest = null, prediction = null, checkpoint
 
   const wrongTurn = node.wrongTurn ? `
     <aside class="wrong-turn">
-      <p class="belief">${inline(escapeHtml(node.wrongTurn.belief))}…</p>
+      <p class="belief">${inline(escapeHtml(String(node.wrongTurn.belief).replace(/[\s.…]+$/, '')))}…</p>
       <p class="correction">${inline(escapeHtml(node.wrongTurn.correction))}</p>
     </aside>` : '';
 

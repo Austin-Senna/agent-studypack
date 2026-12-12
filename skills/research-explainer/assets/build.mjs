@@ -65,6 +65,7 @@ export const TUTOR_MODES = TUTOR_VARIANTS;
 export function buildHtml(doc, sources = null, { tutor = 'first' } = {}) {
   if (!TUTOR_MODES.includes(tutor)) throw new Error(`--tutor must be one of ${TUTOR_MODES.join(', ')}; got ${tutor}`);
   return read('template.html')
+    .replace('/*<!--INLINE:theme.css-->*/', () => read('theme.css'))
     .replace('/*<!--INLINE:explainer.css-->*/', () => read('explainer.css'))
     .replace('/*<!--NODES-->*/ null', () => embedJson(doc))
     .replace('/*<!--SOURCES-->*/ null', () => embedJson(sources))

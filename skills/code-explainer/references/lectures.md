@@ -12,8 +12,9 @@ How to run it for a whole course without exhausting the user:
 - Ask the scope once (exam-heavy topics first is a good default) and the settings once (depth,
   images, sources = slides + the user's code, no paid research unless asked).
 - Batch the diagnostics: one AskUserQuestion with one multiSelect question per explainer
-  (4 plain-words statements each, mixed true/false, each naming the section it decides). "Not sure"
-  or "haven't seen it" = known:false for that whole explainer.
+  (at most 3 plain-words statements each, mixed true/false, each naming the section it decides, plus a
+  real "I don't know these" option). That option, "not sure" or "haven't seen it" = known:false for
+  that whole group.
 - Fan out one fresh agent per explainer with a shared brief (settled gates, sources, diagnostic
   results, the core arc), building into `<study>/explainers/<slug>/site`. Agents run
   verify.mjs until it passes; publish the sites as artifacts afterwards.
