@@ -213,6 +213,8 @@ test('a named, linked source and a stepped diagram pass', () => {
 
 test('a link counts as its title toward the word budget, not its URL', () => {
   assert.equal(visibleWords('[PostTrainBench](https://arxiv.org/abs/2603.08640) found it.'), 3);
+  assert.equal(visibleWords('Linear [L21 s.3](file:///Users/me/My%20Course/lect21.pdf#page=3).'), 4);
+  assert.equal(visibleWords('See [L05 s.18](sources.html#L05-18).'), 4);
 });
 
 test('a verification note in the explanation warns; in caveats it does not', () => {

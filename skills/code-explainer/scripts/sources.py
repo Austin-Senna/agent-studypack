@@ -24,7 +24,7 @@ import re
 import sys
 from urllib.parse import unquote
 
-from nav import FONTS_LINK, THEME
+from nav import FONTS_LINK, THEME, resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build"
@@ -164,7 +164,7 @@ def relink(reg: dict) -> None:
 
 def main() -> None:
     """Dispatch on the mode argument."""
-    reg = json.load(open(os.path.join(STUDY, "registry.json"), encoding="utf-8"))
+    reg = resolve(json.load(open(os.path.join(STUDY, "registry.json"), encoding="utf-8")), STUDY)
     mode = sys.argv[2] if len(sys.argv) > 2 else "page"
     if mode == "page":
         out = os.path.join(STUDY, "sources", "index.html")

@@ -4,7 +4,7 @@ A Claude Code plugin for studying from your own sources and your own code. Four 
 
 | Skill | What it makes | Use it for |
 |---|---|---|
-| **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes one hub | "Make me a study pack for my final from ~/courses/ds" |
+| **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes the whole pack as one artifact with the hub as its front page | "Make me a study pack for my final from ~/courses/ds" |
 | **research-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
 | **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, and a hub page linking every compiled page | Code you wrote and will be examined on |
 | **socratic-tutor** | One question at a time, a skill map with levels 0-5, spaced review | Drilling to mastery; in a study pack it quizzes from the compiled pages, highest priority first |
@@ -34,11 +34,11 @@ studypack runs `code-explainer/scripts/scan.py` on the folder, shows what it fou
 /agent-studypack:research-explainer lectures 05-06 from ../ds/slides
 ```
 
-code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page to publish, and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
+code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page, `scripts/bundle.py` puts the hub and every page beside it into one folder that publishes as a single artifact (a course costs one artifact, not one per page), and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
 
 Every page shares one reading theme (`skills/research-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood, and every explainer section has its own tick in the sidebar; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
 
-Citations never point at files on your disk: `code-explainer/scripts/sources.py` publishes the slides and exams once as a private "course sources" page and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
+Citations never point at files on your disk: `code-explainer/scripts/sources.py` uploads the slides and exams to the pack's artifact, adds a sources viewer page to it, and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
 
 Quiz and prediction questions always offer a real "I don't know" answer, so nobody has to guess or type "not sure".
 

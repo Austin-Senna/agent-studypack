@@ -13,11 +13,14 @@ registry.json:
      "url": "...", "solutions_url": "...", "src": "exams/coding_final_1.md"},
     {"id": "cheatsheet", "kind": "reference", "title": "Cheatsheet", "url": "...", "pdf": "..."}
   ],
-  "hub": {"slug": "...", "url": "..."}
+  "publish": "bundle",            # default: the whole pack is ONE artifact (bundle.py); "pages": one per page
+  "bundle": {"slug": "...", "url": "...", "version": "..."},
+  "hub": {"slug": "...", "url": "..."}   # "pages" only, like each item's url and slug
 }
 kind: explainer (concept page, research-explainer), notes (annotated code, code-explainer; "pairs"
 names the explainer it sits beside), mock (exam plus solutions_url), reference (cheatsheet, oral prep).
-An item with no url shows as "not published yet". The socratic-tutor skill reads the same file.
+Bundled, every link is the page's file name in the bundle (nav.resolve) and a page not built yet
+shows as "not built yet"; per page, an item with no url shows as "not published yet". The socratic-tutor skill reads the same file.
 
 Run: python3 hub.py <study dir>   -> <study>/explainers/hub/index.html
 """
@@ -26,7 +29,7 @@ import json
 import os
 import sys
 
-from nav import CHECK, FONTS_LINK as FONTS, THEME, course_key
+from nav import CHECK, FONTS_LINK as FONTS, THEME, bundled, course_key, resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 
@@ -37,11 +40,14 @@ def esc(s: str) -> str:
     return html.escape(str(s or ""))
 
 
+WIP = "not published yet"   # "not built yet" for a bundled pack, set in main()
+
+
 def link(url: str, text: str) -> str:
-    """A link when published, plain text plus a marker when not."""
+    """A link when the page exists, plain text plus a marker when not."""
     if url:
         return f'<a href="{esc(url)}">{esc(text)}</a>'
-    return f'<span>{esc(text)}</span><em class="wip">not published yet</em>'
+    return f'<span>{esc(text)}</span><em class="wip">{WIP}</em>'
 
 
 def tick(id: str, label: str) -> str:
@@ -88,14 +94,16 @@ def sections(reg: dict) -> list:
 
 
 def counts(items: list) -> tuple:
-    """(published, total) links, counting a mock's exam and solutions separately."""
+    """(linked, total) pages, counting a mock's exam and solutions separately."""
     links = [i.get("url") for i in items] + [i.get("solutions_url") for i in items if i["kind"] == "mock"]
     return sum(1 for u in links if u), len(links)
 
 
 def main() -> None:
     """Write the hub page."""
-    reg = json.load(open(os.path.join(STUDY, "registry.json")))
+    global WIP
+    reg = resolve(json.load(open(os.path.join(STUDY, "registry.json"))), STUDY)
+    WIP = "not built yet" if bundled(reg) else WIP
     done, total = counts(reg["items"])
     ticks = sum(1 + sum(1 for n in reg["items"] if n["kind"] == "notes" and n.get("pairs") == i["id"]) if i["kind"] == "explainer"
                 else (1 if not (i["kind"] == "notes" and i.get("pairs")) else 0) for i in reg["items"])
@@ -135,7 +143,7 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 <h1>{course} study hub</h1>
 <p class="lede">Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests.</p>
 {f'<p class="lede">Every slide and exam the pages cite is in <a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">course sources</a>.</p>' if reg.get("sources", {}).get("url") else ""}
-<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {done} of {total} pages published</div>
+<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {done} of {total} pages {"built" if bundled(reg) else "published"}</div>
 {"".join(sections(reg))}
 </main><script>
 {{const C={json.dumps(course_key(reg))},K=id=>'sp-done:'+C+':'+id,ts=[...document.querySelectorAll('.tick')];
@@ -148,7 +156,7 @@ paint();addEventListener('storage',paint);}}
     out = os.path.join(STUDY, "explainers", "hub")
     os.makedirs(out, exist_ok=True)
     open(os.path.join(out, "index.html"), "w").write(page)
-    print(f"hub: {done}/{total} published -> {out}/index.html")
+    print(f"hub: {done}/{total} {'built' if bundled(reg) else 'published'} -> {out}/index.html")
 
 
 if __name__ == "__main__":

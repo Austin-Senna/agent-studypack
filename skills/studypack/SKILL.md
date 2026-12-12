@@ -69,26 +69,39 @@ Propose the pack as a short table and stop for a yes:
 
 ## 5. Link, publish, check
 
-1. **Sources viewer.** Publish a placeholder "course sources" artifact, declare `assets`, upload the
-   slide decks and exams (upload_asset, up to 25 files a call), record each asset in
-   `registry["sources"]`, map each code repo to its code-notes page in `registry["links"]`, then
-   `python3 <ce>/scripts/sources.py <study> relink`. No published page may keep a file:// link.
-2. **Rebuild.** `python3 <ce>/scripts/pack.py <study>` (topdf, sources page, verify+build every
-   explainer, hub, rail, in that order; stops on the first failure).
-3. **Publish** every page it lists (explainers also declare `sample`), recording new slugs and urls
-   in the registry; rerun `pack.py --skip-pdf` once urls exist so the hub and rails link them, and
-   republish. About 10 publishes a minute.
-4. **QA.** Have a subagent open the hub, one explainer, one code page and the sources viewer in the
-   browser, in light and dark, and report defects. Fix, rebuild, republish before reporting done.
+The whole pack publishes as **one artifact** (the default, `"publish": "bundle"`): the hub is its
+`index.html` and every other page sits beside it, linked by file name. A course costs one artifact,
+not one per page, and the reader's ticks are shared by every page.
+
+1. **Build the bundle.** `python3 <ce>/scripts/pack.py <study>` (topdf, sources page, verify+build
+   every explainer, hub, rail, then `<study>/bundle/`; stops on the first failure). It prints the
+   `publish_files` file list. Open `<study>/bundle/index.html` locally to check it.
+2. **Publish once.** `publish_files` with that list (title "<course> study hub", no slug); record
+   `slug`, `url` and `version` under `registry["bundle"]`. Declare the artifact's capabilities in one
+   call: `{"sample": {}, "assets": {}}` (`sample` drives the explainers' chat and tutor).
+3. **Sources.** Upload the slide decks and exams to the same artifact (upload_asset, up to 25 files a
+   call), record each in `registry["sources"]["files"]` with its asset url, map each code repo to its
+   code-notes page in `registry["links"]`, then `python3 <ce>/scripts/sources.py <study> relink`:
+   citations become `sources.html#L05-18`. No published page may keep a file:// link (the page shows
+   one as plain text, never as a dead link).
+4. **Republish.** `pack.py <study> --skip-pdf`, then `publish_files` with `slug`, `base_version`
+   and `mode: "replace"`. One call per change, whatever the page count.
+5. **QA.** Have a subagent open the hub, one explainer, one code page and the sources viewer in the
+   browser, in light and dark, and click between them, and report defects. Fix, rebuild, republish
+   before reporting done.
+
+A pack with `"publish": "pages"` in its registry keeps the older one-artifact-per-page flow: pack.py
+then lists each page's slug to republish. To move such a pack to a bundle, delete the key, rebuild,
+publish the bundle, and only then offer to delete the old per-page artifacts (the user confirms).
 
 ## 6. Hand off
 
-Give the user the hub link and one line per tier. Offer `socratic-tutor`: it reads the same registry
+Give the user the hub link (the bundle artifact's url) and one line per tier. Offer `socratic-tutor`: it reads the same registry
 and quizzes priority 1 first.
 
 ## Re-runs
 
 New lecture, new homework, new sample exam: run scan.py again. It lists only unused sources. Ask
 the sources gate only about those, plan only the new pages (and any tier change a new exam implies),
-build, add to the registry, upload new files to the existing sources artifact and relink, then
-`pack.py` and republish what changed. The hub, rails and ticks carry over.
+build, add to the registry, upload new files to the bundle artifact and relink, then `pack.py` and
+republish the bundle. The hub, rails and ticks carry over.

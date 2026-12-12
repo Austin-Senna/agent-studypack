@@ -3,6 +3,14 @@ import { buildTree } from './tree.js';
 import { QUICK_PROMPTS, MODEL_TIERS } from './ask.js';
 import { LEVEL_NAMES, MAX_LEVEL, TALK_PER_ROUND } from './tutor.js';
 
+// Where a link may point: the web, or a sibling page of a study-pack bundle (`sources.html#L05-18`,
+// `er-model.html`), which resolves inside the same artifact and in the same folder on disk. Anything
+// else (a file on the author's disk) is named, never linked: a dead link in a published page is worse
+// than none.
+export function linkable(url) {
+  return /^https?:\/\//.test(url ?? '') || /^[A-Za-z0-9_-]+\.html(#[A-Za-z0-9-]+)?$/.test(url ?? '');
+}
+
 export function escapeHtml(text) {
   return String(text ?? '')
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -12,9 +20,10 @@ export function escapeHtml(text) {
 // A deliberately tiny markdown subset. Anything else is escaped and shown as written.
 function inline(escaped) {
   return escaped
-    // [text](https://…): a named source at the claim it supports (rule 6.21). Only http(s) URLs
-    // become links; anything else stays literal text.
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>')
+    // [text](url): a named source at the claim it supports (rule 6.21). A linkable url becomes a
+    // link; any other (file://) shows its text alone, never the raw markdown.
+    .replace(/\[([^\]]+)\]\(([a-z]+:\/\/[^\s)]+|[A-Za-z0-9_-]+\.html(?:#[A-Za-z0-9-]+)?)\)/g,
+      (_, text, url) => linkable(url) ? `<a href="${url}">${text}</a>` : text)
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
@@ -152,9 +161,7 @@ export function renderMcqs(node) {
 // Spec §6.7: front-load the claim. (The §10 note warning that the questions feel slower was
 // dropped: the page no longer narrates the reader's experience; authoring rules §6.16.)
 export function renderMasthead(meta) {
-  // A source without a web address (a file on the author's disk) is named, never linked: a dead link
-  // in a published page is worse than none.
-  const sources = (meta.sources ?? []).map(s => /^https?:\/\//.test(s.url ?? '')
+  const sources = (meta.sources ?? []).map(s => linkable(s.url)
     ? `<li><a href="${escapeHtml(s.url)}">${escapeHtml(s.label)}</a></li>`
     : `<li>${escapeHtml(s.label)}</li>`).join('');
   return `
@@ -345,7 +352,7 @@ export function renderCaveats(caveats) {
 export function renderNodeSources(node) {
   const items = (node.sources ?? []).filter(s => s?.label).map(s => {
     const text = `${escapeHtml(s.label)}${s.locator ? `, ${escapeHtml(s.locator)}` : ''}`;
-    return /^https?:\/\//.test(s.url ?? '') ? `<a href="${escapeHtml(s.url)}">${text}</a>` : text;
+    return linkable(s.url) ? `<a href="${escapeHtml(s.url)}">${text}</a>` : text;
   });
   return items.length ? `<p class="node-sources">From ${items.join(' · ')}</p>` : '';
 }
