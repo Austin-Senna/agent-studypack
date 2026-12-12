@@ -19,7 +19,7 @@ registry.json:
 }
 kind: explainer (concept page, research-explainer), notes (annotated code, code-explainer; "pairs"
 names the explainer it sits beside), mock (exam plus solutions_url), reference (cheatsheet, oral prep).
-Bundled, every link is the page's file name in the bundle (nav.resolve) and a page not built yet
+Bundled, every link is the page's file name in the bundle (registry.resolve) and a page not built yet
 shows as "not built yet"; per page, an item with no url shows as "not published yet". The socratic-tutor skill reads the same file.
 
 Run: python3 hub.py <study dir>   -> <study>/explainers/hub/index.html
@@ -29,7 +29,8 @@ import json
 import os
 import sys
 
-from nav import CHECK, FONTS_LINK as FONTS, THEME, bundled, course_key, resolve
+from look import CHECK, FONTS_LINK as FONTS, THEME
+from registry import bundled, course_key, resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 

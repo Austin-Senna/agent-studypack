@@ -247,13 +247,13 @@ locations.
 
 **In a study pack.** When the explainer belongs to a course (a `registry.json` exists, made by
 code-explainer), add it to the registry as an `explainer` item (id, title, tier, dir, covers, why)
-and do not publish it alone: run code-explainer's `scripts/pack.py <study> --skip-pdf` and republish
+and do not publish it alone: run studypack's `scripts/pack.py <study> --skip-pdf` and republish
 the pack's one bundle artifact, so the hub and every page's course rail include it (a registry with
 `"publish": "pages"` instead publishes it on its own and records its `url` and `slug`).
 
 **Local sources.** A published page cannot open a file:// link, so the page names such a source
 without linking it (a `[label](file://…)` citation shows as its label). In a study pack, upload the
-files to the bundle artifact and relink with code-explainer's
+files to the bundle artifact and relink with studypack's
 `scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
 
 **The tutor** is chosen at build time with `--tutor`:

@@ -62,15 +62,19 @@ closed book) if unknown: it decides the mock shape.
 
 ## The hub: one page with every link
 
-Keep `<study>/registry.json` (schema in `scripts/hub.py`) listing every compiled page: explainers
+The course pipeline lives in the **studypack** skill (sibling folder, `<sp>` = `../studypack`):
+registry, hub, rail, sources viewer, bundle and the one-command rebuild. This skill writes the code
+pages and PDFs (`codeslice.py`, `topdf.py`) and registers them.
+
+Keep `<study>/registry.json` (schema in `<sp>/scripts/hub.py`) listing every compiled page: explainers
 by priority tier, code notes paired to the explainer they implement, each mock with separate exam
-and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <study>` renders
+and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>` renders
 `<study>/explainers/hub/index.html`.
 
 - **One artifact per pack** (default; `"publish": "bundle"`). `pack.py` ends with `bundle.py`, which
   copies every page into `<study>/bundle/` flat: `index.html` (hub), `sources.html`, `<id>.html` for
   explainers, notes and references, `<id>.html` + `<id>-solutions.html` for mocks. Every link between
-  pages is that bare file name (`nav.resolve`), so the folder works on disk and as one artifact.
+  pages is that bare file name (`registry.resolve`), so the folder works on disk and as one artifact.
   Publish it with publish_files (record `slug`, `url`, `version` under `registry["bundle"]`),
   declare `{"sample": {}, "assets": {}}` on it once, and republish with `mode: "replace"`. Item ids
   must be file-name safe and never `index` or `sources`. `"publish": "pages"` keeps the old flow
@@ -88,10 +92,10 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
   and never on screen while the exam is.
 - Tiers come from evidence, and the hub says which: "priority 1" is what the course's real or
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
-- For a whole course, the `studypack` skill is the front door: `scripts/scan.py <course folder>`
+- For a whole course, the `studypack` skill is the front door: `<sp>/scripts/scan.py <course folder>`
   inventories slides, exams, specs and code repos, flags gaps, and on a re-run lists only sources
   no page uses yet. studypack then drives this skill and research-explainer.
-- `python3 <skill>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
+- `python3 <sp>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
   left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
   pages), then republish.
@@ -111,14 +115,14 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
 - **Never publish a file:// link.** A published page cannot open the user's disk, so a citation like
   "L05 slides, s.18" must point somewhere real. Upload the slide PDFs and sample exams to the bundle
   artifact with upload_asset (it declares `assets`), record each asset url in `registry.json` under `sources` (key, title, local path, asset) and map code folders to
-  their code-notes pages under `links`. Then `python3 <skill>/scripts/sources.py <study> page` writes
+  their code-notes pages under `links`. Then `python3 <sp>/scripts/sources.py <study> page` writes
   the viewer (renders a PDF page by page; `#L05-18` opens L05 at slide 18, since the platform passes
   only a plain `#name`), and `sources.py <study> relink` rewrites every file:// url (to
   `sources.html#L05-18` in a bundle) in each explainer's
   nodes.json and sources.json, inline `[L03 s.25](file://...)` citations included. Re-run verify.mjs,
   rebuild, nav.py, republish. Anything it cannot match loses its url instead of staying dead. Before
   relinking, an explainer shows a file:// citation as its label alone.
-- **Rebuild with one command:** `python3 <skill>/scripts/pack.py <study>` runs topdf, the sources
+- **Rebuild with one command:** `python3 <sp>/scripts/pack.py <study>` runs topdf, the sources
   page, verify + build for every explainer, hub.py, nav.py and bundle.py in that order, stops on the
   first failure, and prints the publish_files call for the bundle (`--skip-pdf` when only explainers
   or the registry changed).

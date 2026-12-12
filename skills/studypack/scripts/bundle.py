@@ -7,7 +7,7 @@ every other page beside it, so a course costs one artifact, not one per page.
 Run after hub.py and nav.py (pack.py does). Every page is self-contained (explainers inline their
 figures), so the bundle is flat: index.html (hub), sources.html (viewer), <id>.html for explainers,
 notes and references, <id>.html and <id>-solutions.html for mocks. Links between pages are those
-bare file names (nav.resolve), so they work from the folder on disk and inside the artifact alike.
+bare file names (registry.resolve), so they work from the folder on disk and inside the artifact alike.
 
 Then publish the folder with publish_files: every file as `as: <name>`, `mode: "replace"` on a
 republish so dropped pages go away, slug and base_version from registry["bundle"]. Declare the
@@ -19,7 +19,7 @@ import os
 import shutil
 import sys
 
-from nav import bundle_name, bundled, pages
+from registry import bundle_name, bundled, pages
 
 # publish_files limits for one call (see its tool description).
 MAX_FILES, MAX_FILE, MAX_CALL = 256, 32 << 20, 64 << 20

@@ -14,12 +14,14 @@ the two points where their answer changes the result: what the sources are, and 
 | `research-explainer` | one interactive explainer per lecture topic |
 | `socratic-tutor` | quizzes the user from what was built, highest priority first |
 
-`<ce>` below is the code-explainer skill's base directory (sibling of this one: `../code-explainer`).
+`<base>` below is this skill's base directory: its `scripts/` hold the course pipeline (scan, registry,
+hub, rail, sources, bundle, pack). code-explainer's `topdf.py` and research-explainer's build are
+called from `pack.py`; you never run them by hand for a pack.
 
 ## 1. Scan (no questions yet)
 
 ```
-python3 <ce>/scripts/scan.py <course folder> [--study <study dir>]
+python3 <base>/scripts/scan.py <course folder> [--study <study dir>]
 ```
 
 It classifies every document (slides, exam, spec, reading, other), finds the code trees (git repos
@@ -59,7 +61,7 @@ Propose the pack as a short table and stop for a yes:
 
 ## 4. Build
 
-- Create `<study>/registry.json` (schema in `<ce>/scripts/hub.py`) with every planned page and its
+- Create `<study>/registry.json` (schema in `<base>/scripts/hub.py`) with every planned page and its
   tier before building, so every builder writes into one place.
 - Fan out independent work in parallel subagents in ONE message: one per explainer (following
   research-explainer, including its verify gate), one for code notes + cheatsheet, one for mocks.
@@ -73,7 +75,7 @@ The whole pack publishes as **one artifact** (the default, `"publish": "bundle"`
 `index.html` and every other page sits beside it, linked by file name. A course costs one artifact,
 not one per page, and the reader's ticks are shared by every page.
 
-1. **Build the bundle.** `python3 <ce>/scripts/pack.py <study>` (topdf, sources page, verify+build
+1. **Build the bundle.** `python3 <base>/scripts/pack.py <study>` (topdf, sources page, verify+build
    every explainer, hub, rail, then `<study>/bundle/`; stops on the first failure). It prints the
    `publish_files` file list. Open `<study>/bundle/index.html` locally to check it.
 2. **Publish once.** `publish_files` with that list (title "<course> study hub", no slug); record
@@ -81,7 +83,7 @@ not one per page, and the reader's ticks are shared by every page.
    call: `{"sample": {}, "assets": {}}` (`sample` drives the explainers' chat and tutor).
 3. **Sources.** Upload the slide decks and exams to the same artifact (upload_asset, up to 25 files a
    call), record each in `registry["sources"]["files"]` with its asset url, map each code repo to its
-   code-notes page in `registry["links"]`, then `python3 <ce>/scripts/sources.py <study> relink`:
+   code-notes page in `registry["links"]`, then `python3 <base>/scripts/sources.py <study> relink`:
    citations become `sources.html#L05-18`. No published page may keep a file:// link (the page shows
    one as plain text, never as a dead link).
 4. **Republish.** `pack.py <study> --skip-pdf`, then `publish_files` with `slug`, `base_version`

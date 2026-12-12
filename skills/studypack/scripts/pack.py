@@ -19,10 +19,11 @@ import os
 import subprocess
 import sys
 
-from nav import bundled
+from registry import bundled
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPLAINER = os.path.join(HERE, "..", "..", "research-explainer", "assets")
+TOPDF = os.path.join(HERE, "..", "..", "code-explainer", "scripts", "topdf.py")
 
 
 def run(cmd: list, label: str) -> None:
@@ -41,9 +42,9 @@ def main() -> None:
     reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
     if os.path.exists(os.path.join(study, "books.json")):
         if "--skip-pdf" in sys.argv:
-            run([sys.executable, os.path.join(HERE, "topdf.py"), study, "--web-only"], "topdf (web pages only)")
+            run([sys.executable, TOPDF, study, "--web-only"], "topdf (web pages only)")
         else:
-            run([sys.executable, os.path.join(HERE, "topdf.py"), study], "topdf (PDF + web pages)")
+            run([sys.executable, TOPDF, study], "topdf (PDF + web pages)")
     if reg.get("sources", {}).get("files"):
         run([sys.executable, os.path.join(HERE, "sources.py"), study, "page"], "sources page")
     for e in (i for i in reg["items"] if i["kind"] == "explainer"):

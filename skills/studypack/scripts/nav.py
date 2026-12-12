@@ -13,11 +13,10 @@ import os
 import re
 import sys
 
+from look import CHECK
+from registry import course_key, pages, resolve
+
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
-# The shared reading theme (colours, fonts, widths); see research-explainer/assets/theme.css.
-THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
-FONTS_LINK = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
-         "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
 NAV_START, NAV_END = "<!-- course-rail -->", "<!-- /course-rail -->"
 
 CSS = """
@@ -81,54 +80,6 @@ ICON = ('<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="cur
         'aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>')
 
 
-CHECK = ('<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" '
-         'aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>')
-
-
-def course_key(reg: dict) -> str:
-    """The namespace ticks are stored under, so two courses never share them."""
-    return re.sub(r"[^a-z0-9]+", "-", str(reg.get("course", "course")).lower()).strip("-")
-
-
-def bundled(reg: dict) -> bool:
-    """True when the pack publishes as one artifact (the default); "publish": "pages" keeps one per page."""
-    return reg.get("publish", "bundle") == "bundle"
-
-
-def bundle_name(key: str) -> str:
-    """A page's file name at the root of the bundle, from its rail key."""
-    if key == "hub":
-        return "index.html"
-    if key == "sources":
-        return "sources.html"
-    return key[:-len(":sol")] + "-solutions.html" if key.endswith(":sol") else key + ".html"
-
-
-def resolve(reg: dict, study: str) -> dict:
-    """The registry with every link filled in. Bundled: each page's url is its file name in the bundle,
-    so links are relative and work both from <study>/bundle/ on disk and inside the one artifact; a page
-    not built yet keeps no url. Per-page: the registry's own urls, unchanged."""
-    if not bundled(reg):
-        return reg
-    reg = json.loads(json.dumps(reg))
-    items = {i["id"]: i for i in reg["items"]}
-    clash = {"index", "sources"} & set(items) or {i for i in items if not re.fullmatch(r"[A-Za-z0-9_-]+", i)}
-    if clash:
-        raise SystemExit(f"registry ids {sorted(clash)} cannot name bundle files: use letters, digits, - and _ (not index or sources)")
-    reg.setdefault("hub", {})["url"] = "index.html"
-    if reg.get("sources", {}).get("files"):
-        reg["sources"]["url"] = "sources.html"
-    for key, rel in pages(reg):
-        if key in ("hub", "sources"):
-            continue
-        item = items[key.removesuffix(":sol")]
-        field = "solutions_url" if key.endswith(":sol") else "url"
-        if os.path.exists(os.path.join(study, rel)):
-            item[field] = bundle_name(key)
-        else:
-            item.pop(field, None)
-    return reg
-
 
 def esc(s) -> str:
     """Escape text for html."""
@@ -183,19 +134,6 @@ def rail(reg: dict, here: str) -> str:
             f'<span class="cr-label">{course}</span></nav>'
             f'<div id="cr-panel"><p class="cr-course">{course}</p>{"".join(parts)}</div>'
             f'<script>{JS}</script>{NAV_END}')
-
-
-def pages(reg: dict) -> list:
-    """(registry id, local html path) for every page the rail goes on."""
-    out = [("hub", "explainers/hub/index.html")] + ([("sources", "sources/index.html")] if reg.get("sources") else [])
-    for i in reg["items"]:
-        if i["kind"] == "explainer":
-            out.append((i["id"], os.path.join(i.get("dir", f"explainers/{i['id']}"), "site", "index.html")))
-        elif i["kind"] == "mock":
-            out += [(i["id"], i.get("html")), (i["id"] + ":sol", i.get("solutions_html"))]
-        else:
-            out.append((i["id"], i.get("html")))
-    return [(k, p) for k, p in out if p]
 
 
 def inject(path: str, block: str) -> None:

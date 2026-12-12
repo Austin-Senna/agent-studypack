@@ -24,7 +24,8 @@ import re
 import sys
 from urllib.parse import unquote
 
-from nav import FONTS_LINK, THEME, resolve
+from look import FONTS_LINK, THEME
+from registry import resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build"
