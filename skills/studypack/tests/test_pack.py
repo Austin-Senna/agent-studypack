@@ -112,6 +112,12 @@ class PackTest(unittest.TestCase):
             resolve(reg, self.study)
         check_names(registry())   # the plain pack is fine
 
+    def test_pages_differing_only_in_case_are_refused(self) -> None:
+        reg = registry()
+        reg["items"].append({"id": "Joins", "kind": "reference", "title": "x", "html": "finals/x.html"})
+        with self.assertRaisesRegex(SystemExit, "Joins"):
+            check_names(reg)
+
     def test_moved_links_map_old_artifacts_to_bundle_files(self) -> None:
         reg = registry(hub={"url": "https://claude.ai/artifact/HUB"},
                        sources={"url": "https://claude.ai/artifact/SRC", "files": [{"key": "L05", "title": "L05", "path": "/x", "asset": "/_blob/1"}]})
