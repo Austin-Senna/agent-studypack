@@ -5,7 +5,8 @@ description: Explain code the user wrote, for an exam or code review - full func
 
 # Code explainer: a study pack from the user's own code
 
-One of three skills in agent-studypack. **research-explainer** makes the concept pages (lectures,
+One of four skills in agent-studypack. **studypack** is the front door for a whole course folder and
+drives the others. **research-explainer** makes the concept pages (lectures,
 the background a homework assumes) with diagrams and a built-in tutor; **code-explainer** (this
 skill) explains the user's code and builds the pack around it; **socratic-tutor** drills the user
 on whatever has been compiled, highest priority first. Concepts before code: the user reads the
@@ -70,6 +71,9 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
   `<study>/html/`. Publish those, put their URLs in the registry, rerun hub.py and republish the hub.
 - Tiers come from evidence, and the hub says which: "priority 1" is what the course's real or
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
+- For a whole course, the `studypack` skill is the front door: `scripts/scan.py <course folder>`
+  inventories slides, exams, specs and code repos, flags gaps, and on a re-run lists only sources
+  no page uses yet. studypack then drives this skill and research-explainer.
 - `python3 <skill>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
   left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite

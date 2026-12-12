@@ -9,7 +9,7 @@
     {
       "name": "agent-studypack",
       "source": "./",
-      "description": "Explainers, code notes and a Socratic tutor for studying papers, courses and your own code."
+      "description": "Point it at a course folder: explainers, code notes, mock exams and a Socratic tutor, linked from one study hub."
     }
   ]
 }

@@ -1,9 +1,10 @@
 # agent-studypack
 
-A Claude Code plugin for studying from your own sources and your own code. Three skills that work together:
+A Claude Code plugin for studying from your own sources and your own code. Four skills that work together. Start with **studypack**: point it at a course folder and it runs the rest.
 
 | Skill | What it makes | Use it for |
 |---|---|---|
+| **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes one hub | "Make me a study pack for my final from ~/courses/ds" |
 | **research-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
 | **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, and a hub page linking every compiled page | Code you wrote and will be examined on |
 | **socratic-tutor** | One question at a time, a skill map with levels 0-5, spaced review | Drilling to mastery; in a study pack it quizzes from the compiled pages, highest priority first |
@@ -22,9 +23,15 @@ Manual install: clone this repo and copy or symlink each folder under `skills/` 
 ## Studying a course
 
 ```
-/code-explainer my distributed systems homeworks in ../ds, oral review + finals
-/research-explainer lectures 05-06 from ../ds/slides
-/socratic-tutor quiz me for the final
+/agent-studypack:studypack ~/courses/ds, final in two weeks, oral code review too
+/agent-studypack:socratic-tutor quiz me for the final
+```
+
+studypack runs `code-explainer/scripts/scan.py` on the folder, shows what it found, and asks about the gaps (no sample exam, a homework without its spec, holes in the slide numbering) and whether to add more sources. After you approve the plan it builds everything and publishes the hub. Run it again when a new lecture or homework lands: it only picks up what no page uses yet. The skills also work alone:
+
+```
+/agent-studypack:code-explainer my distributed systems homeworks in ../ds, oral review + finals
+/agent-studypack:research-explainer lectures 05-06 from ../ds/slides
 ```
 
 code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page to publish, and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
