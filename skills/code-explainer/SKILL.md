@@ -96,6 +96,11 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
   only a plain `#name`), and `sources.py <study> relink` rewrites every file:// url in each explainer's
   nodes.json and sources.json, inline `[L03 s.25](file://...)` citations included. Re-run verify.mjs,
   rebuild, nav.py, republish. Anything it cannot match loses its url instead of staying dead.
+- **Rebuild with one command:** `python3 <skill>/scripts/pack.py <study>` runs topdf, the sources
+  page, verify + build for every explainer, hub.py and nav.py in that order, stops on the first
+  failure, and prints each page's slug and file to republish (`--skip-pdf` when only explainers or
+  the registry changed). Republish every listed page with its live base_version; rate limit is about
+  10 publishes a minute.
 - socratic-tutor reads the same registry to choose what to quiz.
 
 ## Rules the user cares about (learned the hard way)

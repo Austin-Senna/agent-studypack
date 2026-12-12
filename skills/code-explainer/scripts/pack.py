@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Rebuild every page of a study pack in the one order that works, then list what to republish.
+
+    python3 pack.py <study> [--skip-pdf]
+
+Order matters: topdf.py and build.mjs overwrite pages, so the hub and the course rail come last.
+  1. topdf.py      PDFs plus web pages for code notes, mocks and references   (skipped by --skip-pdf)
+  2. sources.py    the course sources viewer, when registry["sources"] exists
+  3. build.mjs     every explainer in registry (verify.mjs first; a failing one stops the run)
+  4. hub.py        the hub page
+  5. nav.py        the course rail on every page
+Then it prints each page's slug and local file, the list to republish with publish_files.
+Publishing stays with Claude: it needs the artifact tools, and each slug's live base_version.
+"""
+import json
+import os
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXPLAINER = os.path.join(HERE, "..", "..", "research-explainer", "assets")
+
+
+def run(cmd: list, label: str) -> None:
+    """Run one step; stop the whole rebuild if it fails, so no half-built pack gets published."""
+    print(f"== {label}", flush=True)
+    r = subprocess.run(cmd)
+    if r.returncode:
+        raise SystemExit(f"{label} failed (exit {r.returncode}); nothing later was rebuilt")
+
+
+def main() -> None:
+    """Rebuild the pack under argv[1] and print the publish list."""
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    study = os.path.abspath(sys.argv[1])
+    reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
+    if "--skip-pdf" not in sys.argv and os.path.exists(os.path.join(study, "books.json")):
+        run([sys.executable, os.path.join(HERE, "topdf.py"), study], "topdf (PDF + web pages)")
+    if reg.get("sources", {}).get("files"):
+        run([sys.executable, os.path.join(HERE, "sources.py"), study, "page"], "sources page")
+    for e in (i for i in reg["items"] if i["kind"] == "explainer"):
+        d = os.path.join(study, e.get("dir", f"explainers/{e['id']}"))
+        nodes, src = os.path.join(d, "nodes.json"), os.path.join(d, "source.txt")
+        verify = ["node", os.path.join(EXPLAINER, "verify.mjs"), nodes] + (["--source", src] if os.path.exists(src) else [])
+        run(verify, f"verify {e['id']}")
+        run(["node", os.path.join(EXPLAINER, "build.mjs"), nodes, os.path.join(d, "site")], f"build {e['id']}")
+    run([sys.executable, os.path.join(HERE, "hub.py"), study], "hub")
+    run([sys.executable, os.path.join(HERE, "nav.py"), study], "course rail")
+
+    print("\n== republish (slug  file)")
+    rows = [(reg.get("hub", {}).get("slug"), "explainers/hub/index.html")]
+    if reg.get("sources", {}).get("slug"):
+        rows.append((reg["sources"]["slug"], "sources/index.html"))
+    for i in reg["items"]:
+        if i["kind"] == "explainer":
+            rows.append((i.get("slug"), os.path.join(i.get("dir", f"explainers/{i['id']}"), "site", "index.html")))
+        elif i["kind"] == "mock":
+            rows += [(i.get("slug"), i.get("html")), (i.get("solutions_slug"), i.get("solutions_html"))]
+        else:
+            rows.append((i.get("slug"), i.get("html")))
+    for slug, rel in rows:
+        if rel:
+            print(f"{slug or '(new: publish, then add slug to registry)'}  {os.path.join(study, rel)}")
+
+
+if __name__ == "__main__":
+    main()

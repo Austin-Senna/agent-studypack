@@ -245,6 +245,11 @@ The build reads `sources.json` from beside `nodes.json` and warns if it is missi
 hide themselves when it is unavailable. Open the local file, then publish the Artifact. Report both
 locations.
 
+**In a study pack.** When the explainer belongs to a course (a `registry.json` exists, made by
+code-explainer), add it to the registry as an `explainer` item (id, title, tier, dir, covers, why),
+publish it, record its `url` and `slug`, then run code-explainer's `scripts/pack.py <study>
+--skip-pdf` and republish what it lists, so the hub and every page's course rail include it.
+
 **Local sources.** A published page cannot open a file:// link, so the page names such a source
 without linking it. In a study pack, publish the files once and relink with code-explainer's
 `scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
