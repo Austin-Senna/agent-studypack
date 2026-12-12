@@ -9,16 +9,21 @@ Order matters: topdf.py and build.mjs overwrite pages, so the hub and the course
   3. build.mjs     every explainer in registry (verify.mjs first; a failing one stops the run)
   4. hub.py        the hub page
   5. nav.py        the course rail on every page
-Then it prints each page's slug and local file, the list to republish with publish_files.
-Publishing stays with Claude: it needs the artifact tools, and each slug's live base_version.
+  6. bundle.py     every page into <study>/bundle/, published as ONE artifact (the default)
+Then it prints the publish_files call(s) for the bundle, or, for a registry with "publish": "pages",
+each page's slug and local file. Publishing stays with Claude: it needs the artifact tools and the
+live base_version.
 """
 import json
 import os
 import subprocess
 import sys
 
+from registry import bundled
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPLAINER = os.path.join(HERE, "..", "..", "research-explainer", "assets")
+TOPDF = os.path.join(HERE, "..", "..", "code-explainer", "scripts", "topdf.py")
 
 
 def run(cmd: list, label: str) -> None:
@@ -37,9 +42,9 @@ def main() -> None:
     reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
     if os.path.exists(os.path.join(study, "books.json")):
         if "--skip-pdf" in sys.argv:
-            run([sys.executable, os.path.join(HERE, "topdf.py"), study, "--web-only"], "topdf (web pages only)")
+            run([sys.executable, TOPDF, study, "--web-only"], "topdf (web pages only)")
         else:
-            run([sys.executable, os.path.join(HERE, "topdf.py"), study], "topdf (PDF + web pages)")
+            run([sys.executable, TOPDF, study], "topdf (PDF + web pages)")
     if reg.get("sources", {}).get("files"):
         run([sys.executable, os.path.join(HERE, "sources.py"), study, "page"], "sources page")
     for e in (i for i in reg["items"] if i["kind"] == "explainer"):
@@ -50,6 +55,9 @@ def main() -> None:
         run(["node", os.path.join(EXPLAINER, "build.mjs"), nodes, os.path.join(d, "site")], f"build {e['id']}")
     run([sys.executable, os.path.join(HERE, "hub.py"), study], "hub")
     run([sys.executable, os.path.join(HERE, "nav.py"), study], "course rail")
+    if bundled(reg):
+        run([sys.executable, os.path.join(HERE, "bundle.py"), study], "bundle (one artifact)")
+        return
 
     print("\n== republish (slug  file)")
     rows = [(reg.get("hub", {}).get("slug"), "explainers/hub/index.html")]

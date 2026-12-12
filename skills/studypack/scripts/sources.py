@@ -3,7 +3,8 @@
 and the relinking that points every study page at it instead of at files on the author's disk.
 
     python3 sources.py <study> page     # write <study>/sources/index.html from registry["sources"]
-    python3 sources.py <study> relink   # rewrite file:// links in every explainer's nodes.json and sources.json
+    python3 sources.py <study> relink   # rewrite file:// links in every explainer's nodes.json and sources.json,
+                                        # and, moving to a bundle, links to the pages' old per-page artifacts
 
 A published page cannot open file:// links, so a source cited as "L05 slides, s.18-19" was a dead
 link. Upload the PDFs as assets of one sources artifact (declare `assets`), record each asset url in
@@ -24,7 +25,8 @@ import re
 import sys
 from urllib.parse import unquote
 
-from nav import FONTS_LINK, THEME
+from look import FONTS_LINK, THEME
+from registry import moved_links, resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 PDFJS = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build"
@@ -103,10 +105,11 @@ def esc(s) -> str:
 
 def target(url: str, locator: str, reg: dict) -> str:
     """Where a file:// source should point once published; '' when nothing published matches."""
+    url, _, frag = url.partition("#")   # file:///…/lect05.pdf#page=18: the fragment is not part of the path
     path = unquote(url[len("file://"):]).rstrip("/")
     for f in reg.get("sources", {}).get("files", []):
         if os.path.abspath(f["path"]) == path:
-            m = re.search(r"\b(?:s|p|slides?|pages?)\.?\s*(\d+)", locator or "")
+            m = re.search(r"\b(?:s|p|slides?|pages?)\.?\s*(\d+)", locator or "") or re.fullmatch(r"page=(\d+)", frag)
             return f'{reg["sources"]["url"]}#{f["key"]}' + (f"-{m.group(1)}" if m else "")
     items = {i["id"]: i for i in reg["items"]}
     best = max((l for l in reg.get("links", []) if path.startswith(l["prefix"].rstrip("/"))),
@@ -116,8 +119,15 @@ def target(url: str, locator: str, reg: dict) -> str:
     return reg.get("hub", {}).get("url", "") if best["item"] == "hub" else items.get(best["item"], {}).get("url", "")
 
 
-def relink(reg: dict) -> None:
-    """Rewrite every file:// link in the explainers' nodes.json; report what changed and what was dropped."""
+def moved(url: str, links: dict) -> str:
+    """The bundle address of a link to a page's old artifact, keeping its #slide; '' when not one."""
+    base, _, frag = url.partition("#")
+    return links[base] + (f"#{frag}" if frag else "") if base in links else ""
+
+
+def relink(reg: dict, links: dict) -> None:
+    """Rewrite every file:// link in the explainers' nodes.json, and every link to a page's old
+    per-page artifact (`links`, from registry.moved_links); report what changed and what was dropped."""
     for path in sorted(glob.glob(os.path.join(STUDY, "explainers", "*", "nodes.json"))):
         doc = json.load(open(path, encoding="utf-8"))
         fixed = dropped = 0
@@ -126,6 +136,8 @@ def relink(reg: dict) -> None:
         for s in refs:
             url = s.get("url", "")
             if not url.startswith("file://"):
+                if moved(url, links):
+                    s["url"], fixed = moved(url, links), fixed + 1
                 continue
             new = target(url, s.get("locator", ""), reg)
             if new:
@@ -133,16 +145,21 @@ def relink(reg: dict) -> None:
             else:
                 s.pop("url")
                 dropped += 1
-        # Inline citations in prose: [L03 s.25](file://...) -> viewer link, or plain text if unmatched.
+        # Inline citations in prose: [L03 s.25](file://...) -> viewer link, or plain text if unmatched;
+        # a link to an old per-page artifact -> its bundle page; any other web link stays.
         def inline(m):
             nonlocal fixed, dropped
+            if not m.group(2).startswith("file://"):
+                new = moved(m.group(2), links)
+                fixed += bool(new)
+                return f"[{m.group(1)}]({new})" if new else m.group(0)
             new = target(m.group(2), m.group(1), reg)
             fixed, dropped = fixed + bool(new), dropped + (not new)
             return f"[{m.group(1)}]({new})" if new else m.group(1)
 
         def walk(v):
             if isinstance(v, str):
-                return re.sub(r"\[([^\]]+)\]\((file://[^)\s]+)\)", inline, v)
+                return re.sub(r"\[([^\]]+)\]\(((?:file|https?)://[^)\s]+)\)", inline, v)
             if isinstance(v, list):
                 return [walk(x) for x in v]
             if isinstance(v, dict):
@@ -158,13 +175,17 @@ def relink(reg: dict) -> None:
                 if src.get("url", "").startswith("file://"):
                     src["url"] = target(src["url"], "", reg)
                     fixed += 1
+                elif moved(src.get("url", ""), links):
+                    src["url"] = moved(src["url"], links)
+                    fixed += 1
             json.dump(srcs, open(side, "w", encoding="utf-8"), ensure_ascii=False)
         print(f"{os.path.basename(os.path.dirname(path))}: {fixed} relinked, {dropped} local links removed")
 
 
 def main() -> None:
     """Dispatch on the mode argument."""
-    reg = json.load(open(os.path.join(STUDY, "registry.json"), encoding="utf-8"))
+    raw = json.load(open(os.path.join(STUDY, "registry.json"), encoding="utf-8"))
+    reg = resolve(raw, STUDY)
     mode = sys.argv[2] if len(sys.argv) > 2 else "page"
     if mode == "page":
         out = os.path.join(STUDY, "sources", "index.html")
@@ -172,7 +193,7 @@ def main() -> None:
         open(out, "w", encoding="utf-8").write(page(reg))
         print(f"sources page -> {out}")
     elif mode == "relink":
-        relink(reg)
+        relink(reg, moved_links(raw, reg))
     else:
         raise SystemExit("mode is page or relink")
 

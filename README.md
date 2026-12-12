@@ -4,9 +4,9 @@ A Claude Code plugin for studying from your own sources and your own code. Four 
 
 | Skill | What it makes | Use it for |
 |---|---|---|
-| **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes one hub | "Make me a study pack for my final from ~/courses/ds" |
+| **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes the whole pack as one artifact with the hub as its front page | "Make me a study pack for my final from ~/courses/ds" |
 | **research-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
-| **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, and a hub page linking every compiled page | Code you wrote and will be examined on |
+| **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, compiled to PDF and web pages | Code you wrote and will be examined on |
 | **socratic-tutor** | One question at a time, a skill map with levels 0-5, spaced review | Drilling to mastery; in a study pack it quizzes from the compiled pages, highest priority first |
 
 Concepts before code: read the explainer for an idea, then the code notes that implement it, then let the tutor drill you.
@@ -27,22 +27,34 @@ Manual install: clone this repo and copy or symlink each folder under `skills/` 
 /agent-studypack:socratic-tutor quiz me for the final
 ```
 
-studypack runs `code-explainer/scripts/scan.py` on the folder, shows what it found, and asks about the gaps (no sample exam, a homework without its spec, holes in the slide numbering) and whether to add more sources. After you approve the plan it builds everything and publishes the hub. Run it again when a new lecture or homework lands: it only picks up what no page uses yet. The skills also work alone:
+studypack runs `scripts/scan.py` on the folder, shows what it found, and asks about the gaps (no sample exam, a homework without its spec, holes in the slide numbering) and whether to add more sources. After you approve the plan it builds everything and publishes the pack as one artifact. Run it again when a new lecture or homework lands: it only picks up what no page uses yet. The skills also work alone:
 
 ```
 /agent-studypack:code-explainer my distributed systems homeworks in ../ds, oral review + finals
 /agent-studypack:research-explainer lectures 05-06 from ../ds/slides
 ```
 
-code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page to publish, and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
+A `registry.json` in the study folder lists every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). socratic-tutor reads it to choose what to quiz, and studypack's scripts turn it into the pack:
+
+| Script (`skills/studypack/scripts/`) | Does |
+|---|---|
+| `scan.py` | Inventories a course folder; on a re-run, lists only sources no page uses yet |
+| `pack.py` | Rebuilds everything in order: PDFs and web pages, sources viewer, every explainer (verify first), hub, rail, bundle |
+| `hub.py` | The hub page: every page by tier, mocks with separate solutions, ticks |
+| `nav.py` | The course rail on every page |
+| `sources.py` | The slide viewer page, and relinking every citation to the exact slide |
+| `bundle.py` | Puts the hub and every page beside it into one folder that publishes as **one artifact**: a course costs one artifact, not one per page |
+| `registry.py`, `look.py` | Shared: where each page lives and how pages link (`resolve`); the shared theme |
+
+Pages link to each other by file name (`joins.html`, `sources.html#L05-18`), so the bundle folder works on disk and published alike. A registry with `"publish": "pages"` keeps the older one-artifact-per-page layout. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
 
 Every page shares one reading theme (`skills/research-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood, and every explainer section has its own tick in the sidebar; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
 
-Citations never point at files on your disk: `code-explainer/scripts/sources.py` publishes the slides and exams once as a private "course sources" page and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
+Citations never point at files on your disk: the slides and exams are uploaded to the pack's artifact, `sources.py` adds a viewer page and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
 
 Quiz and prediction questions always offer a real "I don't know" answer, so nobody has to guess or type "not sure".
 
-Requirements for code-explainer: Python 3 and Google Chrome (headless, for PDFs).
+Requirements for studypack and code-explainer: Python 3.9 or later, and Google Chrome (headless, for PDFs).
 
 ---
 
@@ -113,8 +125,11 @@ Artifacts are private to you by default. A page embeds the full text of its sour
 ## Development
 
 ```
-cd skills/research-explainer && npm test
+cd skills/research-explainer && npm test            # explainer renderer, verifier, build
+python3 -m unittest discover -s skills/studypack/tests   # registry, hub, rail, bundle
 ```
+
+Layout: each skill keeps its own scripts. `studypack/scripts/` is the course pipeline (registry, hub, rail, sources, bundle); `code-explainer/scripts/` slices code and renders PDFs (`codeslice.py`, `topdf.py`); `research-explainer/assets/` builds and verifies explainer pages and holds the shared theme.
 
 ## License
 

@@ -208,6 +208,19 @@ test('prose links to http(s) sources only', () => {
   assert.doesNotMatch(html, /href="javascript/);
 });
 
+test('a local file citation shows its label, never the raw markdown or a dead link', () => {
+  const html = renderProse('Cost is linear [L21 s.3](file:///Users/me/lect21.pdf#page=3) here.');
+  assert.match(html, /Cost is linear L21 s\.3 here\./);
+  assert.doesNotMatch(html, /file:|\]\(/);
+});
+
+test('a study-pack bundle sibling page is a link', () => {
+  assert.match(renderProse('See [L05 s.18](sources.html#L05-18).'), /<a href="sources\.html#L05-18">L05 s\.18<\/a>/);
+  assert.match(renderNodeSources({ sources: [{ label: 'SQL', url: 'sql.html' }] }), /<a href="sql\.html">SQL<\/a>/);
+  assert.equal(renderNodeSources({ sources: [{ label: 'L05', url: 'file:///x/l05.pdf' }] }), '<p class="node-sources">From L05</p>');
+  assert.equal(renderNodeSources({ sources: [{ label: 'Up', url: '../up.html' }] }), '<p class="node-sources">From Up</p>');
+});
+
 test('each section lists its sources as links under the subtitle', () => {
   const n = doc().nodes[1];
   const html = renderNode(n);
