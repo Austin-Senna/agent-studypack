@@ -55,3 +55,19 @@ test('only core nodes need a formal layer', () => {
   assert.ok(!errors.some(e => e.nodeId === prereq.id && /formal/.test(e.message)));
   assert.ok(errors.some(e => e.nodeId === core.id && /spiral\.formal/.test(e.message)));
 });
+
+test('top-level sections out of background, main, going-further order fail', () => {
+  const d = doc();
+  d.nodes.find(n => n.id === 'positional-encoding').order = 1.5;   // extension before the core section
+  const errors = verify(d, src()).errors.filter(e => e.code === 'KIND_ORDER');
+  assert.deepEqual(errors.map(e => e.nodeId), ['scaled-dot-product']);
+});
+
+test('children do not count toward section kind order', () => {
+  const d = doc();
+  const child = d.nodes.find(n => n.parent);
+  assert.ok(child, 'fixture needs a child node');
+  child.kind = 'prereq';
+  const codes = verify(d, src()).errors.map(e => e.code);
+  assert.ok(!codes.includes('KIND_ORDER'));
+});

@@ -358,10 +358,26 @@ export function checkWarnings(doc, warnings) {
   }
 }
 
+// Top-level sections read Background, then Main, then Going further: the sidebar puts a heading
+// wherever the kind changes, so an extension between two core sections repeats "Main".
+const KIND_RANK = { prereq: 0, core: 1, extension: 2 };
+function checkKindOrder(doc, errors) {
+  const top = (doc.nodes ?? []).filter(n => !n.parent && n.kind in KIND_RANK).sort((a, b) => a.order - b.order);
+  let last = null;
+  for (const n of top) {
+    if (last && KIND_RANK[n.kind] < KIND_RANK[last.kind]) {
+      err(errors, 'KIND_ORDER', n.id, `a ${n.kind} section comes after the ${last.kind} section "${last.id}"; ` +
+        'order top-level sections background, then main (core), then going further (extension)');
+    }
+    if (!last || KIND_RANK[n.kind] >= KIND_RANK[last.kind]) last = n;
+  }
+}
+
 export function verify(doc, sourceText) {
   const errors = [];
   const warnings = [];
   checkStructure(doc, errors);
+  checkKindOrder(doc, errors);
   checkQuizzes(doc, sourceText ?? '', errors);
   checkGraph(doc, errors);
   checkWarnings(doc, warnings);

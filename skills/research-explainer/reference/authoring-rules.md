@@ -13,6 +13,10 @@ matter as much as the rules.
 3. **Every node declares what it `assumes`, and nothing may assume a concept introduced later.**
    This is the structural fix for expert blind spot, which does not respond to being told to
    write more clearly. (§6.13)
+4. **Top-level sections run background (prereq), then main (core), then going further
+   (extension).** The sidebar heads each run of one kind, so a core section after an extension
+   repeats "Main" and splits the page. A section that wraps up the core material, such as exam
+   patterns and traps, is core and comes before every extension.
 
 ---
 

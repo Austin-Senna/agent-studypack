@@ -44,6 +44,10 @@ main { padding: 3.5rem 2.5rem 6rem; }
 .node h2 { font-size: 2rem; line-height: 1.18; margin: 0 0 .5rem; font-weight: 700; }
 .hook { color: var(--ink-soft); font-size: 1.1rem; margin: 0 0 2rem; }
 .layer { margin-block: 1.4rem; }
+/* A long code line or a wide table scrolls inside the column; it never widens the page (phones). */
+pre:not(.mermaid), .scroll-x { max-width: 100%; overflow-x: auto; }
+/* Inline code has no break points of its own: let a long identifier wrap rather than widen the page. */
+:not(pre) > code { overflow-wrap: anywhere; }
 /* The formal layer is the most precise statement, not necessarily notation — it is often
    prose about method. Mark it with weight and a rule, and let `code` spans carry any maths. */
 .layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }

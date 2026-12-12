@@ -187,7 +187,7 @@ test('a numbered list can hold nested bullets', () => {
 
 test('pipe tables render with a header row, and a stray pipe in prose does not', () => {
   const html = renderProse('| Rung | GSM8K |\n|---|---|\n| constant | **0.209** |');
-  assert.match(html, /<table><thead><tr><th>Rung<\/th><th>GSM8K<\/th><\/tr><\/thead><tbody><tr><td>constant<\/td><td><strong>0\.209<\/strong><\/td><\/tr><\/tbody><\/table>/);
+  assert.match(html, /<div class="scroll-x"><table><thead><tr><th>Rung<\/th><th>GSM8K<\/th><\/tr><\/thead><tbody><tr><td>constant<\/td><td><strong>0\.209<\/strong><\/td><\/tr><\/tbody><\/table><\/div>/);
   assert.match(renderProse('a | b'), /^<p>a \| b<\/p>$/);
 });
 
