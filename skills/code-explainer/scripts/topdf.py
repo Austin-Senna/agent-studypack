@@ -10,8 +10,12 @@ lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
 Writes <study>/pdf/<book> plus <study>/pdf/individual/<file>.pdf. Needs Google Chrome.
 Also writes <study>/html/<book>.html and <study>/html/individual/<file>.html: the same content as
 self-contained web pages (no print covers), ready to publish as artifacts and link from the hub.
+A book's web page keeps the PDF's one-section-per-cover structure as subpages: a contents sidebar
+with one entry per section (like an explainer's tree), one section shown at a time with
+previous/next, each at its own #sNN-name link, and every mention of another section's file name
+(`bg1_disk_layout.md`) linking to that subpage. Without JavaScript every section shows in order.
 
-Run: python3 topdf.py <study dir>
+Run: python3 topdf.py <study dir> [--web-only]   (--web-only: html pages only, no Chrome, seconds)
 """
 import html
 import json
@@ -21,7 +25,9 @@ import subprocess
 import sys
 import tempfile
 
-STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+STUDY = os.path.abspath(ARGS[0]) if ARGS else os.getcwd()
+WEB_ONLY = "--web-only" in sys.argv
 OUT = os.path.join(STUDY, "pdf")
 CHROME = next((p for p in [
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
@@ -356,6 +362,27 @@ div.prose-root .pager{border-radius:10px 10px 0 0;margin:1.5rem 0 0;background:v
 .pager button:disabled{opacity:.35;cursor:default}.pager .pc{min-width:7.5rem;text-align:center}.pager .md{margin-left:auto}
 .pager button:focus-visible,.code pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (max-width:720px){main{padding:2rem 1rem 4rem}.sec h1{font-size:1.9rem}.code pre{font-size:12px;padding:.9rem}}
+body.book{display:grid;grid-template-columns:var(--sp-side,17rem) minmax(0,1fr);margin:0}
+body.book main{grid-column:2;min-width:0}
+.bk-side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:1.6rem 1rem 2rem;border-right:1px solid var(--border);background:var(--surface);font-family:var(--sans)}
+.bk-side .bk-title{font-weight:800;font-size:1.05rem;line-height:1.25;margin:0 0 1rem;color:var(--ink)}
+.bk-side ol{list-style:none;margin:0;padding:0;counter-reset:s}
+.bk-side li{counter-increment:s}
+.bk-side a{display:flex;gap:.55rem;padding:.45rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none;font-size:.92rem;line-height:1.3}
+.bk-side a::before{content:counter(s);min-width:1.4rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bk-side a:hover{background:var(--accent-soft);color:var(--ink)}
+.bk-side a[aria-current]{background:var(--accent-soft);color:var(--ink);font-weight:650}
+.bk-side a.bk-all::before{content:"";min-width:0}
+.bk-pager{display:flex;gap:1rem;margin:3.5rem 0 0;padding-top:1.25rem;border-top:1px solid var(--border);font-family:var(--sans)}
+.bk-pager a{color:var(--accent);text-decoration:none;font-weight:600}.bk-pager .nx{margin-left:auto;text-align:right}
+.bk-pager small{display:block;color:var(--ink-soft);font-weight:400}
+.views.js .view{display:none}.views.js .view.on{display:block}
+.toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{margin:0;border-top:1px solid var(--border)}
+.toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list a b{font-family:var(--sans)}
+.toc-list a span{display:block;color:var(--ink-soft);font-family:var(--sans);font-size:.92rem}
+a.xref{text-decoration:none;border-bottom:1px solid var(--accent)}
+@media (max-width:860px){body.book{display:block}.bk-side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border)}}
+@media print{.bk-side,.bk-pager{display:none}body.book{display:block}.views .view{display:block}}
 """
 
 
@@ -507,17 +534,78 @@ def web_head(title, rel, desc):
             f"<p class=d>{html.escape(desc)}</p></header>")
 
 
+def view_id(n, rel):
+    """A section's subpage id: letters, digits and hyphens only, which is all an artifact's hash keeps."""
+    stem = re.sub(r"[^a-z0-9]+", "-", os.path.splitext(os.path.basename(rel))[0].lower()).strip("-")
+    return f"s{n:02d}-{stem}"
+
+
+def crosslink(body, secs, ids):
+    """Turn every `file` mention of another section of the same book into a link to its subpage."""
+    for (t, rel, d), vid in zip(secs, ids):
+        for name in {rel, os.path.basename(rel)}:
+            body = body.replace(f"<code>{html.escape(name)}</code>",
+                                f'<a class=xref href="#{vid}"><code>{html.escape(name)}</code></a>')
+    return body
+
+
+def book_body(secs, title):
+    """Sidebar of sections plus one subpage per section and a contents subpage."""
+    ids = [view_id(n, rel) for n, (t, rel, d) in enumerate(secs, 1)]
+    side = (f"<nav class=bk-side aria-label=Sections><p class=bk-title>{html.escape(title)}</p><ol>"
+            f'<li style="counter-increment:none"><a class=bk-all href="#contents">Contents</a></li>'
+            + "".join(f'<li><a href="#{vid}" data-v="{vid}">{html.escape(nice(t))}</a></li>' for (t, r, d), vid in zip(secs, ids))
+            + "</ol></nav>")
+    toc = (f'<section class="view" data-v="contents"><header class=sec><h1>{html.escape(title)}</h1>'
+           f"<p class=d>{len(secs)} sections. Pick one, or start at the first and use Next.</p></header><ol class=toc-list>"
+           + "".join(f'<li><a href="#{vid}"><b>{n}. {html.escape(nice(t))}</b><span>{html.escape(d)}</span></a></li>'
+                     for n, ((t, r, d), vid) in enumerate(zip(secs, ids), 1))
+           + "</ol></section>")
+    views = []
+    for n, ((t, rel, d), vid) in enumerate(zip(secs, ids)):
+        prev = (f'<a class=pv href="#{ids[n-1]}">\u2190 Previous<small>{html.escape(nice(secs[n-1][0]))}</small></a>'
+                if n else '<a class=pv href="#contents">\u2190 Contents</a>')
+        nxt = (f'<a class=nx href="#{ids[n+1]}">Next \u2192<small>{html.escape(nice(secs[n+1][0]))}</small></a>'
+               if n + 1 < len(secs) else '<a class=nx href="#contents">Contents \u2192</a>')
+        views.append(f'<section class="view" data-v="{vid}">{web_head(t, rel, d)}{web_section(rel)}'
+                     f"<nav class=bk-pager>{prev}{nxt}</nav></section>")
+    return side, crosslink(f"<div class=views>{toc}{''.join(views)}</div>", secs, ids)
+
+
+# One subpage at a time, chosen by the #hash (deep links and the back button work); unknown hash ->
+# contents. Runs before WEB_JS so code pagers measure visible blocks the same way.
+BOOK_JS = """
+{const views=[...document.querySelectorAll('.views>.view')],links=[...document.querySelectorAll('.bk-side a')];
+document.querySelector('.views').classList.add('js');
+function show(){const id=location.hash.slice(1),v=views.find(x=>x.dataset.v===id)||views[0];
+ views.forEach(x=>x.classList.toggle('on',x===v));
+ links.forEach(a=>a.getAttribute('href')==='#'+v.dataset.v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+ const t=v.querySelector('h1');document.title=(t?t.textContent+' \u00b7 ':'')+document.body.dataset.book;window.scrollTo(0,0)}
+addEventListener('hashchange',show);show();}
+"""
+
+
 def web(secs, path, title, single=False, compact=False):
-    """Write sections [(title, rel, desc)] as one standalone themed web page."""
-    body = "".join((web_head(t, r, d) if not single else "") + web_section(r) for t, r, d in secs)
+    """Write sections [(title, rel, desc)] as one standalone themed web page; a book of several
+    sections gets a contents sidebar and one subpage per section."""
     theme = open(THEME, encoding="utf-8").read()
+    book = len(secs) > 1 and not single
+    if book:
+        side, body = book_body(secs, title)
+        open_body = f"<body class='prose-root book' data-book=\"{html.escape(title)}\" data-page=" + ("80" if compact else "60") + ">" + side
+        script = BOOK_JS + WEB_JS
+    else:
+        body = "".join((web_head(t, r, d) if not single else "") + web_section(r) for t, r, d in secs)
+        open_body = "<body class=prose-root data-page=" + ("80" if compact else "60") + ">"
+        script = WEB_JS
     with open(path, "w", encoding="utf-8") as f:
         f.write("<!DOCTYPE html><html lang=en><head><meta charset=utf-8>"
                 "<meta name=viewport content='width=device-width,initial-scale=1'>"
                 f"<title>{html.escape(title)}</title>"
                 f"<meta name='claude:search' content='Study notes: {html.escape(title)}. A long-form reading page: "
-                "explanations in a serif column, annotated source code in dark blocks one per file, traps and check-yourself questions.'>"
-                + FONTS + "<style>" + theme + WEB_CSS + "</style></head><body class=prose-root data-page=" + ("80" if compact else "60") + "><main>" + body + "</main><script>" + WEB_JS + "</script></body></html>")
+                "explanations in a serif column, annotated source code in dark blocks one per file, traps and check-yourself questions"
+                + (", split into subpages with a contents sidebar" if book else "") + ".'>"
+                + FONTS + "<style>" + theme + WEB_CSS + "</style></head>" + open_body + "<main>" + body + "</main><script>" + script + "</script></body></html>")
 
 
 def main():
@@ -529,16 +617,17 @@ def main():
     tmp = tempfile.mkdtemp()
     for book, cfg in books.items():
         secs, compact = cfg["sections"], cfg.get("compact", False)
-        body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
-        render(body, os.path.join(OUT, book), tmp, compact)
         stem = os.path.splitext(book)[0]
+        if not WEB_ONLY:
+            body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
+            render(body, os.path.join(OUT, book), tmp, compact)
         web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "), compact=compact)
         print(book)
         for t, rel, d in secs:
             stem = os.path.splitext(rel.replace("/", "_"))[0]
-            render(build(rel), os.path.join(OUT, "individual", stem + ".pdf"), tmp, compact)
+            if not WEB_ONLY:
+                render(build(rel), os.path.join(OUT, "individual", stem + ".pdf"), tmp, compact)
             web([(t, rel, d)], os.path.join(web_dir, "individual", stem + ".html"), nice(t), compact=compact)
-
 
 if __name__ == "__main__":
     main()

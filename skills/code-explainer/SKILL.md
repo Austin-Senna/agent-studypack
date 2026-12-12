@@ -69,6 +69,14 @@ and solutions links, and reference sheets. `python3 <skill>/scripts/hub.py <stud
 
 - Artifacts cannot hold PDFs, so `topdf.py` also writes every book and file as a web page under
   `<study>/html/`. Publish those, put their URLs in the registry, rerun hub.py and republish the hub.
+  `--web-only` rebuilds just the pages, in seconds.
+- A book's web page keeps the PDF's cover-per-section structure as subpages, like an explainer's
+  tree: a contents sidebar with one entry per section, one section on screen at a time with
+  previous/next, a `#sNN-name` link per section, and mentions of a sibling file (`bg1_disk_layout.md`)
+  linking to its subpage. Single files under `html/individual/` stay plain pages.
+- Mocks: register each one with its own exam page and its own solutions page (the
+  `html/individual/` files), never the combined quiz book, so the solutions are one click away
+  and never on screen while the exam is.
 - Tiers come from evidence, and the hub says which: "priority 1" is what the course's real or
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
 - For a whole course, the `studypack` skill is the front door: `scripts/scan.py <course folder>`

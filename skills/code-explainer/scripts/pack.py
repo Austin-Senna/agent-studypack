@@ -4,7 +4,7 @@
     python3 pack.py <study> [--skip-pdf]
 
 Order matters: topdf.py and build.mjs overwrite pages, so the hub and the course rail come last.
-  1. topdf.py      PDFs plus web pages for code notes, mocks and references   (skipped by --skip-pdf)
+  1. topdf.py      PDFs plus web pages for code notes, mocks and references   (--skip-pdf: web pages only)
   2. sources.py    the course sources viewer, when registry["sources"] exists
   3. build.mjs     every explainer in registry (verify.mjs first; a failing one stops the run)
   4. hub.py        the hub page
@@ -35,8 +35,11 @@ def main() -> None:
         raise SystemExit(__doc__)
     study = os.path.abspath(sys.argv[1])
     reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
-    if "--skip-pdf" not in sys.argv and os.path.exists(os.path.join(study, "books.json")):
-        run([sys.executable, os.path.join(HERE, "topdf.py"), study], "topdf (PDF + web pages)")
+    if os.path.exists(os.path.join(study, "books.json")):
+        if "--skip-pdf" in sys.argv:
+            run([sys.executable, os.path.join(HERE, "topdf.py"), study, "--web-only"], "topdf (web pages only)")
+        else:
+            run([sys.executable, os.path.join(HERE, "topdf.py"), study], "topdf (PDF + web pages)")
     if reg.get("sources", {}).get("files"):
         run([sys.executable, os.path.join(HERE, "sources.py"), study, "page"], "sources page")
     for e in (i for i in reg["items"] if i["kind"] == "explainer"):
