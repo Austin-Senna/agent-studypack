@@ -1,15 +1,15 @@
 {
-  "name": "research-explainer",
-  "description": "Single-plugin marketplace for research-explainer.",
+  "name": "agent-studypack",
+  "description": "Single-plugin marketplace for agent-studypack.",
   "owner": {
     "name": "Austin Senna",
     "url": "https://github.com/Austin-Senna"
   },
   "plugins": [
     {
-      "name": "research-explainer",
+      "name": "agent-studypack",
       "source": "./",
-      "description": "Interactive explainers for research papers, built as Claude artifacts."
+      "description": "Explainers, code notes and a Socratic tutor for studying papers, courses and your own code."
     }
   ]
 }

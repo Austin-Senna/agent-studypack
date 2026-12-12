@@ -1,10 +1,24 @@
 {
-  "name": "research-explainer",
-  "version": "1.3.0",
-  "description": "Turn a paper, arXiv ID or topic into an interactive explainer: short background sections, explanations that give the idea before the jargon, paper figures and step-by-step diagrams, inline source links, a side chat that reads the sources, and quiz time (multiple choice, then a Socratic tutor) after the sections the paper's claims rest on.",
-  "author": { "name": "Austin Senna", "url": "https://github.com/Austin-Senna" },
-  "homepage": "https://github.com/Austin-Senna/research-explainer",
-  "repository": "https://github.com/Austin-Senna/research-explainer",
+  "name": "agent-studypack",
+  "version": "2.0.0",
+  "description": "Study from your own sources and code: research-explainer turns papers, lectures and topics into interactive explainers with diagrams and a built-in tutor; code-explainer explains code you wrote (annotated functions, cheatsheet, mock exams, oral review prep, a hub page linking everything); socratic-tutor drills you on what was compiled, highest priority first.",
+  "author": {
+    "name": "Austin Senna",
+    "url": "https://github.com/Austin-Senna"
+  },
+  "homepage": "https://github.com/Austin-Senna/agent-studypack",
+  "repository": "https://github.com/Austin-Senna/agent-studypack",
   "license": "MIT",
-  "keywords": ["research", "papers", "arxiv", "explainer", "learning", "artifacts"]
+  "keywords": [
+    "research",
+    "papers",
+    "arxiv",
+    "explainer",
+    "learning",
+    "artifacts",
+    "study",
+    "exam",
+    "code-review",
+    "tutor"
+  ]
 }

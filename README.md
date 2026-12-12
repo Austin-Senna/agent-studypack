@@ -1,19 +1,45 @@
-# research-explainer
+# agent-studypack
 
-A Claude Code plugin that turns a paper, arXiv ID or topic into an interactive explainer you learn from, not just read. It checks what you already know, adds short background sections for the gaps, explains each idea in plain words before naming it, quizzes you on the parts the paper's claims rest on, and publishes the result as a single HTML page (a Claude artifact, or a local file).
+A Claude Code plugin for studying from your own sources and your own code. Three skills that work together:
 
-https://github.com/user-attachments/assets/880d88f2-fd43-4f72-8f44-15e12b5036d7
+| Skill | What it makes | Use it for |
+|---|---|---|
+| **research-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
+| **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, and a hub page linking every compiled page | Code you wrote and will be examined on |
+| **socratic-tutor** | One question at a time, a skill map with levels 0-5, spaced review | Drilling to mastery; in a study pack it quizzes from the compiled pages, highest priority first |
 
-*The explainer was built from four 2026 papers. In the demo you read a section, answer a check, move to a node with a paper figure, then ask the side chat about reward hacking. It answers from the sources and cites them. Recorded from a local build with the chat backed by Claude. On claude.ai the chat runs through the artifact viewer.*
+Concepts before code: read the explainer for an idea, then the code notes that implement it, then let the tutor drill you.
 
 ## Install
 
 ```
-claude plugin marketplace add Austin-Senna/research-explainer
-claude plugin install research-explainer@research-explainer
+claude plugin marketplace add Austin-Senna/agent-studypack
+claude plugin install agent-studypack@agent-studypack
 ```
 
-Manual install: clone this repo and copy or symlink `skills/research-explainer` into `~/.claude/skills/research-explainer`.
+Manual install: clone this repo and copy or symlink each folder under `skills/` into `~/.claude/skills/`.
+
+## Studying a course
+
+```
+/code-explainer my distributed systems homeworks in ../ds, oral review + finals
+/research-explainer lectures 05-06 from ../ds/slides
+/socratic-tutor quiz me for the final
+```
+
+code-explainer keeps a `registry.json` in the study folder listing every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). `scripts/hub.py` renders it as one hub page to publish, and socratic-tutor reads it to choose what to quiz. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
+
+Requirements for code-explainer: Python 3 and Google Chrome (headless, for PDFs).
+
+---
+
+# research-explainer
+
+Turns a paper, arXiv ID or topic into an interactive explainer you learn from, not just read. It checks what you already know, adds short background sections for the gaps, explains each idea in plain words before naming it, quizzes you on the parts the paper's claims rest on, and publishes the result as a single HTML page (a Claude artifact, or a local file).
+
+https://github.com/user-attachments/assets/880d88f2-fd43-4f72-8f44-15e12b5036d7
+
+*The explainer was built from four 2026 papers. In the demo you read a section, answer a check, move to a node with a paper figure, then ask the side chat about reward hacking. It answers from the sources and cites them. Recorded from a local build with the chat backed by Claude. On claude.ai the chat runs through the artifact viewer.*
 
 ## What it's for
 
