@@ -13,7 +13,7 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "script
 sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
-from registry import bundle_name, bundled, pages, resolve  # noqa: E402
+from registry import bundle_name, bundled, check_names, moved_links, pages, resolve  # noqa: E402
 
 
 def registry(**extra) -> dict:
@@ -97,11 +97,63 @@ class PackTest(unittest.TestCase):
         self.assertIs(resolve(reg, self.study), reg)
 
     def test_ids_that_cannot_be_file_names_are_refused(self) -> None:
-        for bad in ("index", "sources", "a/b", "two words"):
+        for bad in ("hub", "index", "sources", "a/b", "two words"):
             reg = registry()
             reg["items"][0]["id"] = bad
             with self.assertRaises(SystemExit, msg=bad):
                 resolve(reg, self.study)
+
+    def test_pages_that_would_share_a_bundle_file_are_refused(self) -> None:
+        reg = registry()
+        reg["items"].append({"id": "mock-1-solutions", "kind": "reference", "title": "x", "html": "finals/x.html"})
+        with self.assertRaisesRegex(SystemExit, "mock-1-solutions.html"):
+            check_names(reg)
+        with self.assertRaises(SystemExit):
+            resolve(reg, self.study)
+        check_names(registry())   # the plain pack is fine
+
+    def test_moved_links_map_old_artifacts_to_bundle_files(self) -> None:
+        reg = registry(hub={"url": "https://claude.ai/artifact/HUB"},
+                       sources={"url": "https://claude.ai/artifact/SRC", "files": [{"key": "L05", "title": "L05", "path": "/x", "asset": "/_blob/1"}]})
+        reg["items"][0]["url"] = "https://claude.ai/artifact/JOINS"
+        reg["items"][1]["url"] = "https://claude.ai/artifact/LATER"   # not built now: no bundle page to send it to
+        reg["items"][2]["solutions_url"] = "https://claude.ai/artifact/SOL"
+        links = moved_links(reg, resolve(reg, self.study))
+        self.assertEqual(links, {"https://claude.ai/artifact/HUB": "index.html", "https://claude.ai/artifact/SRC": "sources.html",
+                                 "https://claude.ai/artifact/JOINS": "joins.html", "https://claude.ai/artifact/SOL": "mock-1-solutions.html"})
+        self.assertEqual(moved_links(reg | {"publish": "pages"}, reg | {"publish": "pages"}), {})
+
+    def test_relink_moves_citations_off_old_artifacts(self) -> None:
+        reg = registry(sources={"url": "https://claude.ai/artifact/SRC", "files": [{"key": "L05", "title": "L05", "path": "/x/l05.pdf", "asset": "/_blob/1"}]})
+        reg["items"][0]["url"] = "https://claude.ai/artifact/JOINS"
+        self.write(reg)
+        d = os.path.join(self.study, "explainers", "joins")
+        node = {"id": "n", "sources": [{"label": "L05", "url": "https://claude.ai/artifact/SRC#L05-18"}],
+                "spiral": {"intuition": "See [L05 s.18](https://claude.ai/artifact/SRC#L05-18), [joins](https://claude.ai/artifact/JOINS), [paper](https://arxiv.org/abs/1) and [L05 s.2](file:///x/l05.pdf#page=2)."}}
+        with open(os.path.join(d, "nodes.json"), "w", encoding="utf-8") as f:
+            json.dump({"meta": {"sources": []}, "nodes": [node]}, f)
+        with open(os.path.join(d, "sources.json"), "w", encoding="utf-8") as f:
+            json.dump([{"label": "L05", "url": "https://claude.ai/artifact/SRC#L05"}], f)
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "sources.py"), self.study, "relink"], check=True, capture_output=True)
+        out = json.loads(read(os.path.join(d, "nodes.json")))["nodes"][0]
+        self.assertEqual(out["sources"][0]["url"], "sources.html#L05-18")
+        self.assertEqual(out["spiral"]["intuition"],
+                         "See [L05 s.18](sources.html#L05-18), [joins](joins.html), [paper](https://arxiv.org/abs/1) and [L05 s.2](sources.html#L05-2).")
+        self.assertEqual(json.loads(read(os.path.join(d, "sources.json")))[0]["url"], "sources.html#L05")
+
+    def test_relink_reads_the_slide_from_a_page_fragment(self) -> None:
+        reg = registry(sources={"files": [{"key": "L05", "title": "L05", "path": "/x/My Course/l05.pdf", "asset": "/_blob/1"}]})
+        self.write(reg)
+        d = os.path.join(self.study, "explainers", "joins")
+        node = {"id": "n", "sources": [{"label": "L05", "url": "file:///x/My%20Course/l05.pdf#page=7"},
+                                       {"label": "L05", "locator": "s.9", "url": "file:///x/My%20Course/l05.pdf#page=7"}],
+                "spiral": {"intuition": "[Lecture 5](file:///x/My%20Course/l05.pdf#page=3)"}}
+        with open(os.path.join(d, "nodes.json"), "w", encoding="utf-8") as f:
+            json.dump({"meta": {"sources": []}, "nodes": [node]}, f)
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "sources.py"), self.study, "relink"], check=True, capture_output=True)
+        out = json.loads(read(os.path.join(d, "nodes.json")))["nodes"][0]
+        self.assertEqual([s["url"] for s in out["sources"]], ["sources.html#L05-7", "sources.html#L05-9"])   # the locator wins
+        self.assertEqual(out["spiral"]["intuition"], "[Lecture 5](sources.html#L05-3)")
 
     def test_assemble_copies_flat_and_drops_stale_files(self) -> None:
         reg = registry()

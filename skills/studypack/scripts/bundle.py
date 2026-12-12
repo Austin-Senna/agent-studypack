@@ -19,7 +19,7 @@ import os
 import shutil
 import sys
 
-from registry import bundle_name, bundled, pages
+from registry import bundle_name, bundled, check_names, pages
 
 # publish_files limits for one call (see its tool description).
 MAX_FILES, MAX_FILE, MAX_CALL = 256, 32 << 20, 64 << 20
@@ -63,6 +63,7 @@ def main() -> None:
     reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
     if not bundled(reg):
         raise SystemExit('registry has "publish": "pages": this pack publishes one artifact per page')
+    check_names(reg)
     files = assemble(study, reg)
     if not any(n == "index.html" for n, _, _ in files):
         raise SystemExit("no hub page: run hub.py first")

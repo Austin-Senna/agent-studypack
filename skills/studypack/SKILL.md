@@ -93,8 +93,13 @@ not one per page, and the reader's ticks are shared by every page.
    before reporting done.
 
 A pack with `"publish": "pages"` in its registry keeps the older one-artifact-per-page flow: pack.py
-then lists each page's slug to republish. To move such a pack to a bundle, delete the key, rebuild,
-publish the bundle, and only then offer to delete the old per-page artifacts (the user confirms).
+then lists each page's slug to republish. To move such a pack (or one published before bundles
+existed) to a bundle: delete the key, keep every item's old `url`, run
+`python3 <base>/scripts/sources.py <study> relink` (it rewrites citations that point at the old
+per-page artifacts, slide viewer included, to bundle file names), then `pack.py`, publish the bundle,
+upload the slides to it, record the new asset urls, relink and republish. Check that no page still
+links to `claude.ai/artifact/` (`grep -l claude.ai/artifact <study>/bundle/*.html`); only then offer
+to delete the old per-page artifacts, and the user confirms.
 
 ## 6. Hand off
 
