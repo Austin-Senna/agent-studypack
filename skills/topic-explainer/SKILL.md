@@ -1,6 +1,6 @@
 ---
 name: topic-explainer
-description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - generating a tailored topic tree with prerequisite scaffolding, spiral explanations and retrieval quizzes. Triggers on "explain this paper", "help me learn X", "make me an explainer".
+description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per section. Triggers on "explain this paper", "help me learn X", "make me an explainer".
 ---
 
 # Building a topic explainer
@@ -39,8 +39,8 @@ is deliberate.
     for the Phase 6b visual check.
   - The Artifact tool (Claude Code connected to claude.ai) for publishing. Without it the result is
     the local `index.html`.
-- **Outside claude.ai:** the chat panel, the tutor and essay grading use the claude.ai viewer's
-  `sample` capability and hide themselves when it is unavailable. Mermaid diagrams load from jsDelivr, so a
+- **Outside claude.ai:** the chat panel (tutor and Ask) uses the claude.ai viewer's `sample`
+  capability and hides itself when it is unavailable; levels, ticks and the quick check still work. Mermaid diagrams load from jsDelivr, so a
   local file needs internet for them.
 
 ## Invocation
@@ -124,8 +124,8 @@ One read producing three artifacts:
 - **prerequisite inventory** — concepts the source assumes without introducing
 - **unexplained claims** — assertions it makes but does not justify. These are the *only*
   legitimate targets for research fan-out
-- **claimSummary draft and central nodes** — the 5 sentences first, then mark as central the few
-  nodes a sentence depends on (authoring rules §7.7). Only those get questions
+- **claimSummary draft and priorities**: the 5 sentences first, then P0 for the few sections a
+  sentence depends on, P1 for what supports them, P2 for extras (authoring rules §7.7)
 
 ### 3. Diagnose
 Two steps, and the second only runs on a yes.
@@ -164,9 +164,9 @@ refresher by default**. When in doubt, include the scaffolding.
 The score sets **defaults**, never forks content.
 
 ### 4. Plan and gate
-Merge failed items into prereq nodes. Prune or extend the tree by depth. Print the tree in plain
-words, with the background sections kept and skipped, and a ★ on each central node with the
-claim it backs, so the user can add or remove one before anything is written.
+Merge failed items into background sections. Prune or extend the tree by depth. Print the tree in
+plain words, with the background sections kept and skipped, each main section's priority, and for
+each P0 the claim it backs, so the user can change one before anything is written.
 
 **Then propose resources and let the user pick.** Run one search for named resources that close
 this reader's gaps: prerequisites they failed or were not probed on, and claims the source asserts
@@ -206,7 +206,7 @@ rather than listing them side by side**. Every place a real reader got stuck tra
 of those three.
 
 Two more come from the same source, a reader who found the pages too long and too dense: **length
-follows importance** (prereq 150 words, extension 200, core 350; §6.8), and **the idea comes before
+follows need, never past 300 words** (§6.8; depth comes from more sections, not longer ones), and **the idea comes before
 its name** (§6.5). Write each node in plain spoken English, as one engineer explains to another: the
 smallest complete account first, then stop.
 
@@ -241,8 +241,8 @@ node <base>/assets/build.mjs <nodes.json> ~/explainers/<slug>
 ```
 Output defaults to `~/explainers/<slug>`; use another folder if the user names one.
 The build reads `sources.json` from beside `nodes.json` and warns if it is missing. Publish with
-`capabilities: {"sample": {}}`: the chat panel, the tutor and the essay check all need it, and all
-hide themselves when it is unavailable. Open the local file, then publish the Artifact. Report both
+`capabilities: {"sample": {"images": true}, "db": {}, "user": {}}`: `sample` runs the chat, and `db`
+with `user` keeps each reader's levels between devices (without them the browser keeps them). Open the local file, then publish the Artifact. Report both
 locations.
 
 **In a study pack.** When the explainer belongs to a course (a `registry.json` exists, made by
@@ -256,37 +256,22 @@ without linking it (a `[label](file://…)` citation shows as its label). In a s
 files to the bundle artifact and relink with studypack's
 `scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
 
-**The tutor** is chosen at build time with `--tutor`:
+**The tutor** is on by default; `--tutor off` builds the page with Ask only.
 
-```bash
-node <base>/assets/build.mjs <nodes.json> <outDir> --tutor first         # default
-node <base>/assets/build.mjs <nodes.json> <outDir> --tutor checkpoints
-node <base>/assets/build.mjs <nodes.json> <outDir> --tutor off
-```
+The page is the reference and the chat is how the reader studies. In Tutor mode Claude asks one
+question at a time, starting with the section on screen, then the ticked ones, then P0 before P1,
+then the rest of the pack. Code decides what counts as a right answer's evidence, when a level moves
+and what comes next; Claude grades one answer into JSON and words the next message. A wrong answer
+gets a narrower question, the third miss an explanation and one re-test. The reader can skip, ask why
+a question is asked, ask for an example or the answer, change the difficulty, or name a section.
 
-- `first` (default): prediction questions before the key sections, and quiz time between big
-  sections. A section that carries `quiz.predict` opens with that question in place of its body;
-  the reader answers or skips, the body appears, and a short note under their guess says where it
-  matched and where it diverged. Give `predict` only to the core nodes carrying the paper's
-  mechanism or main result, answerable from the overview (`meta.claimSummary`) and the node's
-  hook alone (authoring rules §7.10).
-- `checkpoints`: quiz time only, no predictions.
-- `off`: no tutor.
+Every P0 and P1 idea has a level from 0 to 5, shown on the section, in the sidebar and on the hub.
+It rises after two right answers, one of them without help; a failed review lowers it; 4 is
+confirmed. The quick check counts for at most one of the two. "Save state" copies a block that
+restores in the page or after `/agent-studypack:socratic-tutor resume from:` in Claude Code.
 
-**Quiz time** is a skippable block at the end of each big section: a run of top-level sections
-covering at least three core nodes. Nothing is asked until the reader presses Start. A round asks
-one question per section it covers, following the `socratic-tutor` skill: a narrower question
-after a wrong answer, a direct explanation only after repeated misses, devil's advocate on some
-right answers, unannounced review of earlier sections. It ends on a statement, and "Another round"
-starts over. The chat panel is Ask only.
-
-The skill map is the core nodes, each with a level from 0 to 5 shown in the sidebar and under
-Progress, kept in the reader's browser and placed from the Phase 3 diagnostic. A level rises only
-after two right answers, one of them unprompted; a failed review lowers it. The page's own quiz
-counts for at most one of the two, and a prediction never counts. Once every core node is at 4,
-the next right answer starts a final mixed assessment: one question per core node, then one that
-connects them. "Save state" copies a block to paste after `/agent-studypack:socratic-tutor resume from:` in Claude
-Code. Without `sample` every variant is the plain page.
+A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
+`--pack <id>` and writes `pack.json`, `study.js` and `study.css` once for the bundle.
 
 ## Sharing
 
@@ -326,44 +311,48 @@ branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine 
     "items":   [{ "statement", "truth": true, "concept" }],
     "results": [{ "concept", "known": false }]
   },
-  "concepts": { "<concept-id>": { "introducedBy": "<node-id>" } },
+  "concepts": { "<concept-id>": { "introducedBy": "<node-id>" } },   // or "<other-topic>.html#<node-id>" in a pack
   "nodes": [{
     "id", "title",
-    "kind": "prereq | core | extension",
+    "kind": "background | main",
+    "priority": 0,             // 0 main line, 1 supporting, 2 supplemental (folded, never tracked)
+    "role": "idea | example | problem | derivation | result",   // idea when absent; only ideas have a level
     "parent": "<node-id>|null",
     "order": 7,
     "hook": "one sentence: why this node exists at all",
     "assumes": ["<concept-id>"],
-    "spiral": { "intuition": "…", "concrete": "…", "formal": "…" },  // formal: core nodes only
-    "wrongTurn": { "belief": "If you're thinking X here…", "correction": "…why that's wrong" },  // core; optional elsewhere
-    // explanation budget (spiral + wrongTurn): prereq 150 words, extension 200, core 350 (§6.8)
+    "spiral": { "intuition": "…", "concrete": "…", "formal": "…" },  // formal: P0 and P1 ideas; concrete: not for a problem
+    "solution": "…",           // problems only, behind "Show solution"
+    "wrongTurn": { "belief": "If you're thinking X here…", "correction": "…why that's wrong" },  // P0 and P1 ideas; optional elsewhere
+    // at most 300 words of intuition + concrete + wrongTurn; formal 250 and solution 300 on their own (§6.8)
     "diagram": { "svg" | "mermaid", "alt", "cueCount": 7, "kind": "onion|dataflow|comparison|result" },
     //   five or more parts → "steps": [{ "svg" | "mermaid", "alt", "caption" }], each a redraw adding one part (§9.9)
     "figures": [{ "src": "figures/x.png", "alt", "caption", "credit", "url" }],  // inlined by the build
-    "central": true, "supports": [0, 2],  // claimSummary sentences this node backs; only central nodes are quizzed (§7.7)
-    "quiz": {  // central nodes only; shown in quiz time, never on the section page
-      "mcq":   [{ "stem", "options": [{ "text", "correct", "why" }], "explanation" }],  // exactly one, multiple choice
-      "selfExplain": "Conceptualize in one sentence why …",
-      "selfExplainAnswer": "the author's one-sentence model answer",  // required; seeds the tutor's conversational question
-      "predict": "one question the reader can reason about from the overview and this node's hook alone?"  // optional, core nodes only, few of them; opens the node in the default tutor (§7.10)
+    "supports": [0, 2],        // P0: the claimSummary sentences that rest on this section (§7.7)
+    "quiz": {
+      "ask": "one open question for the tutor to build from",        // P0 and P1 ideas
+      "askAnswer": "the author's one-sentence model answer",
+      "check": [{ "type": "mcq | tf", "stem", "options": [{ "text", "correct", "why" }] }]   // P0: exactly one; every option has a why
     },
     "caveats": "what could not be verified, in plain sentences",  // optional; shown collapsed, small and grey (§6.22)
-    "sources": [{ "label", "url", "locator": "§3.2.1" }]  // shown as links under the subtitle; also cite inline as [title](url) (§6.21)
+    "sources": [{ "label", "url", "locator": "§3.2.1", "passage": "the source's own words" }]
+    // numbered on the page, opened in a popover; also cite inline as [title](url) (§6.21). passage is optional and must be verbatim
   }]
 }
 ```
 
-Each sidebar section carries a tick the reader sets when they understand it, kept in their browser
-with the page state. It is their own judgement, never tutor evidence.
+Documents in the old schema (`prereq`, `core`, `extension`, `central`, `mcq`, `selfExplain`) are mapped
+when they are verified or built, so an old explainer rebuilds without editing.
 
-The sidebar groups top-level sections under plain headings by `kind`: **Background** (prereq),
-**Main** (core) and **Going further** (extension). Background exists only because the reader
-missed a diagnostic item; showing it as its own group lets them skip it if the check was wrong
-about them.
+Each sidebar section carries a tick the reader sets when they have read it and think they get it. It
+is their own judgement: it tells the tutor what is fair to ask first and never moves a level. The
+sidebar shows **Background**, then **Main**, with P2 sections folded under "Supplemental". Background
+exists only because the reader missed a diagnostic item; as its own group they can skip it if the
+check was wrong about them.
 
 ## Where to look
 
 - `reference/authoring-rules.md` — what to write and what never to write. Read before Phase 6.
 - `reference/evidence.md` — how much each rule is worth, and which popular claims are hollow.
 - `reference/diagram-subagent.md` — the brief for subagents drawing SVG diagrams (Phase 6b).
-- `docs/2026-09-16-research-explainer-design.md` — the full argument behind every decision.
+- `docs/2026-09-16-research-explainer-design.md`: the argument behind the page.

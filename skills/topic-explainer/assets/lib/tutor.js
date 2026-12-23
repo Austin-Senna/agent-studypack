@@ -33,8 +33,6 @@ const TUTOR_CHECKS = new Set(['recall', 'prompted', 'review']);
 const PAGE_SIGNALS = new Set(['mcq']);
 const RESULTS = new Set(['correct', 'partial', 'wrong', 'offtopic']);
 
-export const DIFFICULTY_LABELS = { '-2': 'much easier', '-1': 'easier', 0: 'normal', 1: 'harder', 2: 'much harder' };
-
 function clampLevel(n) {
   const v = Math.round(Number(n));
   return Number.isFinite(v) ? Math.min(MAX_LEVEL, Math.max(0, v)) : 0;

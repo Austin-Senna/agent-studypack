@@ -5,18 +5,19 @@ matter as much as the rules.
 
 ## Enforced by the verifier — a violation fails the build
 
-1. **Every quiz question carries an explanation.** Without one, a question the reader is likely
+1. **Every option of a quick-check question carries its reason, right and wrong alike.** Without one, a question the reader is likely
    to fail is worth **g = 0.03** instead of **g = 0.73**. (§7.1)
-2. **Every MCQ has exactly three options, one correct, and each distractor carries a `why`**
-   that names a specific misreading. Implausible distractors forfeit the only unique learning
+2. **Every MCQ has exactly three options, one correct; a true/false has True and False.** A wrong
+   option's `why` names a specific misreading. Implausible distractors forfeit the only unique learning
    advantage MCQ has. (§7.2)
 3. **Every node declares what it `assumes`, and nothing may assume a concept introduced later.**
    This is the structural fix for expert blind spot, which does not respond to being told to
    write more clearly. (§6.13)
-4. **Top-level sections run background (prereq), then main (core), then going further
-   (extension).** The sidebar heads each run of one kind, so a core section after an extension
-   repeats "Main" and splits the page. A section that wraps up the core material, such as exam
-   patterns and traps, is core and comes before every extension.
+4. **Every main section has a priority, and a P0 names the claim that rests on it.** P0 and P1 ideas
+   also carry `ask` and `askAnswer`, which the tutor asks and grades from. (§7.7)
+5. **Background sections come before main ones.** The sidebar heads each run of one kind, so a
+   background section after a main one splits the page.
+6. **A `passage` is in the source word for word.** The reader opens it to check you.
 
 ---
 
@@ -31,14 +32,14 @@ first two, the novice reads all three, nobody classifies themselves. Across Dist
 Nicky Case, Bret Victor, 3Blue1Brown, Google PAIR, Seeing Theory, Setosa, Ciechanowski, Lilian
 Weng and Quanta, **not one offers a difficulty toggle.**
 
-All three layers ship to every reader **of a core node**, but not all on screen: the intuition
+All three layers ship to every reader **of a P0 or P1 idea**, but not all on screen: the intuition
 and the concrete instance are the body, and the formal layer renders collapsed under **Details**,
 opened by the reader who wants it (`teach`'s "smallest complete account first, add layers when
 asked"). A reader who wants more than Details asks the chat or the tutor; the page does not try
-to pre-answer every follow-up. A `prereq` or `extension` node is
+to pre-answer every follow-up. A background or P2 section is
 support, not the paper: it gets the intuition and one concrete instance, and a formal layer only
-when the core nodes lean on its notation. What the diagnostic removes is never a whole layer of a
-core node. It is specific *elements* inside one, most often the analogy in the intuition layer.
+when the main sections lean on its notation. What the diagnostic removes is never a whole layer of a
+main section. It is specific *elements* inside one, most often the analogy in the intuition layer.
 
 ### 6.2 Where content differs by expertise, it is these swaps — not "more detail" **[B]**
 Expert values are *negative*: active harm, not indifference.
@@ -101,13 +102,13 @@ the largest and most consistent effect in the corpus. On suspense vs. front-load
 direct experiment found chronological structure consumed *more* cognitive resources and scored
 *lower* on comprehension. **There is no experimental support for suspense.**
 
-### 6.8 Short units, and length follows importance **[C] + [U]**
-Budgets per node, counting the spiral and the wrong turn (the verifier warns `OVER_BUDGET`):
-**prereq 150 words, extension 200, core 350.** A real reader found every section the same
-length and the background as long as the paper's own claims; measured, prereqs averaged 335
-words against 313 for core. Support should be skimmable in under a minute. Spend the words where
-the paper is. If a prereq needs more than 150 words, it is either two prereqs or the reader
-should be sent to a resource at the Phase 4 gate.
+### 6.8 Short units: 300 words, whatever the section **[C] + [U]**
+At most 300 words of intuition, concrete and wrong turn (the verifier warns `OVER_BUDGET`); Details has
+its own 250 and a problem's solution its own 300. A real reader found the pages too long and too
+dense. 300 is a ceiling, not a target: background should be skimmable in under a minute. When a
+section needs more, split it. **Depth comes from more sections, not longer ones**: put the worked example,
+the derivation or the practice problem in a child section with that `role`, so a reader looking the
+idea up finds it in place and one skimming can pass it.
 
 Write in the plain spoken register of a senior engineer explaining to a colleague: the smallest
 complete account first, then stop. No framing labels ("the key insight", "the one idea to hold
@@ -158,8 +159,7 @@ Experts mispredict novice difficulty badly — tappers predicted 50% recognition
 2.5%; **intermediates predict better than experts**; debiasing only partially corrects it. More
 domain education made teachers' predictions *worse*. So don't rely on your own judgment about
 difficulty: emit `assumes` on every node and let the verifier check it. Emit `wrongTurn` on every
-core node; on a prereq or extension only when there is a misconception worth its share of the
-150 or 200 words.
+P0 and P1 idea; elsewhere only when there is a misconception worth its share of the 300 words.
 
 ### 6.14 The and/but/therefore test **[C]**
 If adjacent nodes connect with "and then… and then…", the spine is a list, not an explanation.
@@ -286,8 +286,9 @@ All three are things a half-informed reader actually believes.
 Rephrased g = 0.558 vs verbatim 0.512 — paraphrasing is free and buys validity, since verbatim
 items measure text-matching.
 
-### 7.4 Multiple choice only **[D] + [U]**
-Every question is a three-option MCQ (§7.2). No cloze, no free-text blanks.
+### 7.4 Multiple choice or true/false **[D] + [U]**
+The quick check is three-option MCQs (§7.2) or true/false. No cloze, no free-text blanks. Use
+true/false only for one tempting claim, and give both answers a reason.
 
 The format evidence is weak in every direction: three meta-analyses give three incompatible
 orderings, and four experiments found no significant difference among short-answer, MC and hybrid
@@ -296,7 +297,7 @@ at one week. With format a wash, the observed failure decides it.
 *Observed failure:* a reader got "Not quite." on a cloze ("short ___ loops") whose only accepted
 answer was the author's exact word, and asked for multiple choice instead. A typed blank grades
 recall of one word, so a reader who understood the idea in other words still fails it. MCQ grades
-the idea, and its distractors carry the misreadings (§7.2). A leftover `cloze` fails the build (`CLOZE_UNSUPPORTED`).
+the idea, and its distractors carry the misreadings (§7.2). A leftover `cloze` fails the build (`QUIZ_FIELD_UNSUPPORTED`).
 
 ### 7.5 Ungated, always **[A]**
 High-stakes g = 0.441 vs low-stakes g = 0.477 across 222 studies — **the full retrieval benefit
@@ -304,52 +305,39 @@ comes from ungraded, ungated questions.** Meanwhile **23 of 32 studies found hig
 in the ungated control**, and the achievement gain was checked and is not a survivorship
 artifact. Gating pays completion for nothing. Give mastery *feedback* without mastery *gating*.
 
-### 7.6 Re-ask every miss, no confidence rating **[D] + [U]**
-Any wrong answer is asked again three nodes later; right answers never are. Spend the budget on
-errors (§7.1).
+### 7.6 Misses come back, no confidence rating **[D] + [U]**
+The tutor brings a missed section back by review; the quick check links to the section to reread.
+Spend the budget on errors (§7.1).
 
 Confidence routing (wrong + sure gets a re-ask, wrong + unsure does not) was removed. Its evidence
 was contested on conceptual material, where one study got the reverse, and a reader asked for the extra
 "How sure are you?" step on every question to go.
 
-### 7.7 Questions only where the claims rest: central nodes **[D] + [U]**
-A node is **central** when a sentence of `meta.claimSummary` depends on it: remove the node and
-that claim is left unexplained. Mark it `central: true` with `supports: [i]`, the 0-based indexes
-of those sentences (the verifier fails `CENTRAL_NO_CLAIM` otherwise). Write the claimSummary
-first; centrality follows from it, not from how interesting a node is. Keep it to the few the
-claims rest on, at most about half the core nodes (`TOO_MANY_CENTRAL`).
+### 7.7 Priorities: what the claims rest on **[D] + [U]**
+A main section is **P0** when a sentence of `meta.claimSummary` depends on it: remove the section and
+that claim is left unexplained. Name those sentences in `supports: [i]`, 0-based (`NO_CLAIM` otherwise).
+Write the claimSummary first; P0 follows from it, not from how interesting a section is. Keep it to
+the few the claims rest on, at most about half the main ideas (`TOO_MANY_P0`). **P1** supports a P0:
+the reader would follow the claim without it, but not trust it. **P2** is extra, folded on the page and
+never tracked.
 
-Only central nodes carry questions, and none of them sit on the section page. Each central node
-gets **one** multiple-choice question and a `selfExplain` prompt with its model answer. Quiz time,
-after each big section, asks the multiple choice first (instant, no Claude), then two
-conversational questions aimed at what the multiple choice missed; the `selfExplain` prompt seeds
-the tutor's question for its section. Other nodes carry none (`QUIZ_OFF_CENTRAL`). A real reader
-found a quiz after every section heavy, and the page's quiz duplicated the tutor's.
+Every P0 and P1 idea has one `ask`, the question you would put to someone who says they understand it,
+with the answer you would accept in `askAnswer`. The tutor builds on it and grades against it. Each P0
+also has **one** quick-check question (`check`). The quick check sits on its own at the end of the topic,
+never on a section: a real reader found a quiz after every section heavy, and it duplicated the tutor's.
 Dosage is contested three ways; don't assert a number.
 
-### 7.8 A self-explanation box may be as good as a quiz **[B]**
+### 7.8 `ask` is a self-explanation prompt, and may be as good as a quiz **[B]**
 Retrieval vs. no activity g = 0.610; vs. restudy 0.330; **vs. other elaborative strategies
 0.095.** Self-explanation prompts independently measure g = 0.552 and work the same with or
-without an interface — *the prompt does the work, not the interface.* Include one per core node.
+without an interface — *the prompt does the work, not the interface.*
 Say "conceptualize", not "reflect".
 
-### 7.9 Pre-questions sparingly, never as a gate **[D]**
-2–3 items on central claims only. Field evidence is much weaker than lab: pre-class g = 0.186 vs
-post-class 0.536. And narrow: **specific effect g = 0.54 on prequestioned content, general effect
-g = 0.04 on everything else.** They don't help you learn the document; they help you learn the
-three facts you asked about.
-
-### 7.10 The opening prediction: few, reasoned from the overview, aimed at the central claim **[D] + [U]**
-The default tutor opens a node with `quiz.predict` only when the node has one, and most nodes
-should not. Write it only for **central** nodes (§7.7), and not necessarily all of them (the
-verifier warns `PREDICT_OFF_CENTRAL`). A prediction before every section is a toll on reading, and §7.9's
-evidence says the benefit lands only on what was asked. Everything else opens straight into its
-body. Given §7.9's narrow effect, it targets the
-node's central claim, never a side detail. And because the reader has only read the overview and
-the hook, it must be answerable by reasoning from those two, not by recall: "if you ran RL on a
-model that has only been pretrained, why might it learn almost nothing?", never "on RE-Bench at 32
-hours, how did experts compare?". One question, ending in "?", no options. A wrong guess is fine;
-the follow-up works from it.
+### 7.9 No questions before the reading **[D] + [U]**
+Pre-questions help with exactly what they ask (g = 0.54) and nothing else (g = 0.04), and field evidence
+is weak (pre-class g = 0.186 against 0.536 post-class). The page is looked up as often as it is read, and
+a question in front of a section is a toll on both. The tutor may ask about a section before it is read;
+the page never does.
 
 ---
 

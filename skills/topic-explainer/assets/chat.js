@@ -96,7 +96,7 @@ export async function startChat(app) {
     for (const b of panel.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode()));
     for (const e of panel.querySelectorAll('[data-empty]')) e.hidden = e.dataset.empty !== mode() || thread.childElementCount > 0;
     $('[data-steering]').hidden = mode() !== 'tutor' || !thread.childElementCount;
-    input.placeholder = mode() === 'tutor' ? 'Answer the tutor…' : 'Ask about anything in the pack…';
+    input.placeholder = mode() === 'tutor' ? 'Answer the tutor…' : 'Ask about the pack…';
     input.setAttribute('aria-label', input.placeholder);
     paintAbout();
   }

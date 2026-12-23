@@ -1,4 +1,4 @@
-// Save state: the tutor's state as text Austin can keep, read, and paste back, here or into the
+// Save state: the tutor's state as text the reader can keep, read, and paste back, here or into the
 // socratic-tutor skill. Each row ends in its section's ref, which is what a paste is read by.
 import { skillRows, skillOf, nextSection, askingOrder, createTutor, normalizeSkill } from './tutor.js';
 

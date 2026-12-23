@@ -78,7 +78,7 @@ main { padding: 3.5rem 2.5rem 6rem; }
 pre:not(.mermaid), .scroll-x { max-width: 100%; overflow-x: auto; }
 /* Inline code has no break points of its own: let a long identifier wrap rather than widen the page. */
 :not(pre) > code { overflow-wrap: anywhere; }
-/* The formal layer is the most precise statement, not necessarily notation — it is often
+/* The formal layer is the most precise statement, not necessarily notation: it is often
    prose about method. Mark it with weight and a rule, and let `code` spans carry any maths. */
 .layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }
 .layer code { font-family: var(--mono); font-size: .88em;

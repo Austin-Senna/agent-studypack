@@ -16,19 +16,6 @@ export function buildTree(nodes) {
   return roots;
 }
 
-export function neighbors(nodes, id) {
-  const linear = linearOrder(nodes);
-  const i = linear.findIndex(n => n.id === id);
-  if (i === -1) return { prev: null, next: null };
-  return { prev: linear[i - 1] ?? null, next: linear[i + 1] ?? null };
-}
-
-// The masthead (title, claim summary, sources) is the document's front page, not a banner.
-// Repeating it above every node pushes each node's own content below the fold.
-export function isOpening(nodes, id) {
-  return linearOrder(nodes)[0]?.id === id;
-}
-
 export function ancestorsOf(nodes, id) {
   const byId = new Map(nodes.map(n => [n.id, n]));
   const chain = [];
