@@ -3,7 +3,7 @@ name: research-explainer
 description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - generating a tailored topic tree with prerequisite scaffolding, spiral explanations and retrieval quizzes. Triggers on "explain this paper", "help me learn X", "make me an explainer".
 ---
 
-# Building a research explainer
+# Building a topic explainer
 
 ## Ground rules
 
