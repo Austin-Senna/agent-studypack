@@ -1,10 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { escapeHtml, renderProse, renderSidebar, renderNode, renderMcqs, renderMasthead, renderChat, renderDiagram, stepIndex, renderNodeSources } from '../assets/lib/render.js';
+import { escapeHtml, renderProse } from '../assets/lib/prose.js';
+import { renderSidebar, renderNode, renderSection, renderRefs, renderMasthead, renderDiagram, stepIndex } from '../assets/lib/render.js';
+import { renderPanel, renderNotes, renderRecall, renderProgress, renderSaveSheet } from '../assets/lib/panel.js';
+import { renderLevel, renderLevelStrip, renderTiles, renderLevelChange } from '../assets/lib/levels.js';
+import { buildRefs } from '../assets/lib/refs.js';
+import { buildTree } from '../assets/lib/tree.js';
+import { createTutor } from '../assets/lib/tutor.js';
 
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
 const nodeById = (id) => doc().nodes.find(n => n.id === id);
+const A = 'scaled-dot-product';
+const B = 'multi-head';
+const row = (level, more = {}) => ({ ref: `t#${A}`, title: 'Attention', level, half: false, name: 'x', text: 'Level up needs', ...more });
 
 test('html special characters are escaped', () => {
   assert.equal(escapeHtml('<script>&"'), '&lt;script&gt;&amp;&quot;');
@@ -29,25 +38,14 @@ test('prose renders code spans and lists', () => {
 });
 
 test('the sidebar nests children under their parent', () => {
-  const html = renderSidebar(doc().nodes, { currentId: 'scaled-dot-product', passed: new Set() });
-  const parentIdx = html.indexOf('data-id="scaled-dot-product"');
-  const childIdx  = html.indexOf('data-id="multi-head"');
-  const nextRoot  = html.indexOf('data-id="positional-encoding"');
+  const html = renderSidebar(doc().nodes, { currentId: 'scaled-dot-product' });
+  const parentIdx = html.indexOf('data-row="scaled-dot-product"');
+  const childIdx  = html.indexOf('data-row="multi-head"');
+  const nextRoot  = html.indexOf('data-row="positional-encoding"');
   assert.ok(parentIdx < childIdx && childIdx < nextRoot, 'child must sit between its parent and the next root');
 });
 
-test('the sidebar marks the current node and passed nodes, and groups sections under plain headings', () => {
-  const html = renderSidebar(doc().nodes, { currentId: 'multi-head', passed: new Set(['prereq-dot-product']) });
-  assert.match(html, /data-id="multi-head"[^>]*aria-current="true"/);
-  assert.match(html, /data-id="prereq-dot-product"[^>]*class="[^"]*is-passed/);
-  const b = html.indexOf('>Background<'), m = html.indexOf('>Main<'), g = html.indexOf('>Going further<');
-  assert.ok(b >= 0 && b < html.indexOf('prereq-dot-product') && html.indexOf('prereq-dot-product') < m);
-  assert.ok(m < html.indexOf('data-id="scaled-dot-product"') && html.indexOf('data-id="multi-head"') < g);
-  assert.ok(g < html.indexOf('data-id="positional-encoding"'));
-  assert.doesNotMatch(html, /⚡/);
-});
-
-test('a node renders all three spiral layers in reading order', () => {
+test('a node renders all three layers in reading order', () => {
   const html = renderNode(nodeById('scaled-dot-product'));
   const i = html.indexOf('Every token asks');
   const c = html.indexOf('With three tokens');
@@ -59,25 +57,6 @@ test('a node renders its wrong turn', () => {
   const html = renderNode(nodeById('scaled-dot-product'));
   assert.match(html, /numerical overflow/);
   assert.match(html, /variance proportional/);
-});
-
-test('a section page carries no quiz: questions live in quiz time', () => {
-  const html = renderNode(nodeById('scaled-dot-product'));
-  assert.doesNotMatch(html, /data-kind="mcq"|data-kind="self"|Conceptualize in one sentence/);
-});
-
-test('mcq options render with exactly three choices each and no correct answer leaked', () => {
-  const node = nodeById('scaled-dot-product');
-  const html = renderMcqs(node);
-  assert.match(html, /data-node="scaled-dot-product" data-mcq="0"/);
-  assert.equal((html.match(/data-option=/g) ?? []).length, 3 * node.quiz.mcq.length);
-  assert.ok(!html.includes('data-correct="true"'), 'correctness must not be in the initial markup');
-});
-
-test('the quiz is multiple choice only, with no confidence toggle or free-text blank', () => {
-  const html = renderMcqs(nodeById('scaled-dot-product'));
-  assert.doesNotMatch(html, /data-confidence|type="radio"|class="blank"/);
-  assert.doesNotMatch(html, /data-kind="cloze"/);
 });
 
 test('the masthead front-loads the claim summary', () => {
@@ -125,16 +104,6 @@ test('the masthead lists the sources it was built from', () => {
   assert.match(html, /href="https:\/\/arxiv\.org\/abs\/1706\.03762"/);
 });
 
-
-test('the chat is not rendered inside a node; it is one collapsible panel', () => {
-  assert.doesNotMatch(renderNode(nodeById('scaled-dot-product')), /data-ask-form/);
-  const chat = renderChat();
-  assert.match(chat, /data-ask-form/);
-  assert.match(chat, /data-chat-close/);
-  assert.match(chat, /data-chat-section/);
-  assert.match(chat, /<textarea data-ask-input/);
-});
-
 test('a list directly under a sentence renders as a list, not literal dashes', () => {
   const html = renderProse('Two things:\n- alpha\n- beta');
   assert.match(html, /<p>Two things:<\/p><ul><li>alpha<\/li><li>beta<\/li><\/ul>/);
@@ -149,13 +118,6 @@ test('numbered lists, headings and fenced code render', () => {
 
 test('bold at the start of a line is not mistaken for a bullet', () => {
   assert.match(renderProse('**Static features** cost little'), /^<p><strong>Static features<\/strong>/);
-});
-
-test('the chat panel carries a model picker with the saved tier selected', () => {
-  const html = renderChat({ sourceCount: 7, tier: 'complex' });
-  assert.match(html, /<option value="complex" selected>Deep<\/option>/);
-  assert.match(html, /read the 7 sources/);
-  assert.match(html, /data-chat-clear/);
 });
 
 test('a paper figure renders with alt text, caption and a linked credit', () => {
@@ -197,9 +159,9 @@ test('quotes render as blockquotes and stay escaped', () => {
 
 test('a node without a formal layer renders no empty formal block', () => {
   const d = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
-  const n = d.nodes.find(x => x.kind === 'prereq');
+  const n = d.nodes.find(x => x.kind === 'background');
   delete n.spiral.formal;
-  assert.ok(!renderNode(n, d).includes('layer-formal'));
+  assert.ok(!renderNode(n).includes('layer-formal'));
 });
 
 test('prose links to http(s) sources only', () => {
@@ -212,20 +174,6 @@ test('a local file citation shows its label, never the raw markdown or a dead li
   const html = renderProse('Cost is linear [L21 s.3](file:///Users/me/lect21.pdf#page=3) here.');
   assert.match(html, /Cost is linear L21 s\.3 here\./);
   assert.doesNotMatch(html, /file:|\]\(/);
-});
-
-test('a study-pack bundle sibling page is a link', () => {
-  assert.match(renderProse('See [L05 s.18](sources.html#L05-18).'), /<a href="sources\.html#L05-18">L05 s\.18<\/a>/);
-  assert.match(renderNodeSources({ sources: [{ label: 'SQL', url: 'sql.html' }] }), /<a href="sql\.html">SQL<\/a>/);
-  assert.equal(renderNodeSources({ sources: [{ label: 'L05', url: 'file:///x/l05.pdf' }] }), '<p class="node-sources">From L05</p>');
-  assert.equal(renderNodeSources({ sources: [{ label: 'Up', url: '../up.html' }] }), '<p class="node-sources">From Up</p>');
-});
-
-test('each section lists its sources as links under the subtitle', () => {
-  const n = doc().nodes[1];
-  const html = renderNode(n);
-  assert.match(html, /<p class="hook">[\s\S]*<p class="node-sources">From <a href="https?:/);
-  assert.equal(renderNodeSources({ sources: [{ label: 'Notes', url: 'ftp://x' }] }), '<p class="node-sources">From Notes</p>');
 });
 
 test('caveats render collapsed under their own small heading, and nothing renders without them', () => {
@@ -243,6 +191,123 @@ test('a wrong turn renders links and emphasis like the body does', () => {
   assert.match(html, /<p class="correction"><a href="https:\/\/arxiv.org\/abs\/2406.03689">Vafa et al.<\/a> show otherwise/);
 });
 
-test('the chat panel carries a keyboard-focusable resize handle', () => {
-  assert.match(renderChat(), /class="chat-resize" data-chat-resize role="separator" aria-orientation="vertical"[^>]*tabindex="0"/);
+test('a study-pack bundle sibling page is a link', () => {
+  assert.match(renderProse('See [L05 s.18](sources.html#L05-18).'), /<a href="sources\.html#L05-18">L05 s\.18<\/a>/);
+  assert.match(renderRefs([{ n: 1, label: 'SQL', url: 'sql.html' }]), /<a href="sql\.html">/);
+  for (const url of ['file:///x/l05.pdf', '../up.html', 'ftp://x']) assert.doesNotMatch(renderRefs([{ n: 1, label: 'L', url }]), /<a /, url);
+});
+
+test('the sidebar marks the current section and folds supplemental ones, under plain headings', () => {
+  const html = renderSidebar(doc().nodes, { currentId: B });
+  assert.match(html, /href="#multi-head" class="tree-item is-current" aria-current="true"/);
+  const at = (text) => html.indexOf(text);
+  assert.ok(at('>Background<') < at('#prereq-dot-product') && at('#prereq-dot-product') < at('>Main<'));
+  assert.ok(at(`#${B}`) < at('Supplemental (1)') && at('Supplemental (1)') < at('#positional-encoding'));
+  assert.doesNotMatch(html, /tree-extra" open/);
+  assert.match(renderSidebar(doc().nodes, { currentId: 'positional-encoding' }), /tree-extra" open/, 'open when the reader is in it');
+});
+
+test('every sidebar section has a tick the reader sets, and progress counts ticks, not levels', () => {
+  const { nodes } = doc();
+  const rows = new Map([[A, row(4)], [B, row(0)]]);
+  const html = renderSidebar(nodes, { currentId: A, rows, ticked: new Set([A]) });
+  assert.equal(html.match(/data-mark="/g).length, nodes.length);
+  assert.match(html, new RegExp(`data-mark="${A}" aria-pressed="true"`));
+  assert.match(html, /Background<span>0\/1 read/);
+  assert.match(html, /Main<span>1\/3 read/);
+  assert.match(html, /<b>1<\/b> of 2 confirmed/);
+});
+
+test('the sidebar shows levels only when the tutor is in use, and only on tracked sections', () => {
+  assert.doesNotMatch(renderSidebar(doc().nodes, { currentId: A }), /class="lvl/);
+  const html = renderSidebar(doc().nodes, { currentId: A, rows: new Map([[A, row(3)], [B, row(0)]]) });
+  assert.match(html, /data-level="3"[^>]*aria-label="Level 3 of 5: can do with help"/);
+  assert.equal(html.match(/data-level=/g).length, 2);
+});
+
+test('a level reads as n/5 with five pips, and half-earned progress fills half a pip', () => {
+  const html = renderLevel({ level: 3, half: true });
+  assert.match(html, /<b>3<\/b>\/5/);
+  assert.equal(html.match(/class="on"/g).length, 3);
+  assert.equal(html.match(/class="half"/g).length, 1);
+  assert.match(html, /halfway to 4/);
+  assert.doesNotMatch(html, /is-confirmed/);
+  assert.match(renderLevel({ level: 4 }), /is-confirmed/);
+});
+
+test('a topic shows one tile per section, linked, and how many are confirmed', () => {
+  const html = renderTiles([row(4), row(1, { half: true, title: 'B <i>' })]);
+  assert.match(html, new RegExp(`href="#${A}"`));
+  assert.match(html, /--fill:80%/);
+  assert.match(html, /--fill:30%/);
+  assert.match(html, /B &lt;i&gt;: 1\/5/);
+  assert.match(html, /<b>1<\/b> of 2 confirmed/);
+});
+
+test('a level change is a card: up says what was reached, down says it comes back', () => {
+  assert.match(renderLevelChange({ from: 2, to: 3 }, 'A <i>'), /Level up[\s\S]*A &lt;i&gt;[\s\S]*<s>2<\/s> <b>3<\/b>\/5[\s\S]*Can do with help/);
+  assert.match(renderLevelChange({ from: 3, to: 4 }, 'A'), /is-confirmed[\s\S]*Confirmed/);
+  const down = renderLevelChange({ from: 3, to: 2 }, 'A');
+  assert.match(down, /Level down[\s\S]*comes back soon/);
+  assert.doesNotMatch(down, /is-up/);
+});
+
+test('a tracked section shows its level and what raises it; others show none', () => {
+  assert.match(renderNode(nodeById(A), { row: row(2) }), /lvl-strip[\s\S]*Level up needs/);
+  assert.doesNotMatch(renderNode(nodeById('prereq-dot-product')), /lvl-strip/);
+  assert.match(renderLevelStrip(row(2), { quiz: true }), /data-quiz-me="t#scaled-dot-product"/);
+  assert.doesNotMatch(renderLevelStrip(row(2)), /data-quiz-me/, 'no button when the chat cannot ask');
+});
+
+test('a section is labeled with its priority and role, and a problem hides its solution', () => {
+  assert.match(renderNode(nodeById(A)), /<b>P0<\/b> main line/);
+  const problem = { ...nodeById('positional-encoding'), role: 'problem', solution: 'Shift **both**.' };
+  const html = renderNode(problem);
+  assert.match(html, /<b>P2<\/b> supplemental[\s\S]*role-problem/);
+  assert.match(html, /<details class="layer solution">\s*<summary>Show solution<\/summary>[\s\S]*<strong>both<\/strong>/);
+  assert.match(renderNode(nodeById('prereq-dot-product')), /class="kicker">Background/);
+});
+
+test('a section page shows its children in place, with supplemental ones folded', () => {
+  const { nodes } = doc();
+  nodes.push({ ...nodeById('positional-encoding'), id: 'extra', parent: A, order: 9 });
+  const tree = buildTree(nodes).find(t => t.node.id === A);
+  const html = renderSection(tree, { refs: buildRefs(nodes) });
+  assert.match(html, /<div class="child" id="multi-head">/);
+  assert.match(html, /<details class="extra" id="extra">/);
+});
+
+test('references are numbered across the page in reading order, and the same source keeps its number', () => {
+  const { nodes } = doc();
+  nodes[2].sources = [structuredClone(nodes[1].sources[0]), { label: 'Other', url: 'https://x.org', passage: 'the <words>' }];
+  const { list, byNode } = buildRefs(nodes);
+  assert.deepEqual(list.map(r => r.n), list.map((_, i) => i + 1));
+  assert.equal(byNode.get(nodes[2].id)[0].n, byNode.get(nodes[1].id)[0].n);
+  const mine = byNode.get(nodes[2].id);
+  const html = renderNode({ ...nodes[2], spiral: { intuition: 'Shown by [Other](https://x.org).' } }, { refs: mine });
+  assert.doesNotMatch(html, /the &lt;words&gt;/, 'the page quotes nothing');
+  assert.match(html, new RegExp(`class="ref" data-ref="${mine[1].n}"`));
+  assert.match(renderRefs(mine), /<blockquote>the &lt;words&gt;<\/blockquote>[\s\S]*href="https:\/\/x\.org">Open the source/);
+});
+
+test('the chat panel is one frame with both modes, the steering and a model picker', () => {
+  const html = renderPanel({ tier: 'complex' });
+  for (const a of ['skip', 'why', 'example', 'tell', 'easier', 'harder', 'start']) assert.ok(html.includes(`data-act="${a}"`), a);
+  for (const x of ['data-mode="tutor"', 'data-mode="ask"', 'data-ask-about', 'data-chat-close', 'data-chat-clear', '<textarea data-input']) assert.ok(html.includes(x), x);
+  assert.match(html, /<option value="complex" selected>Deep<\/option>/);
+  assert.match(html, /class="chat-resize" data-chat-resize role="separator" aria-orientation="vertical"[^>]*tabindex="0"/);
+  const plain = renderPanel({ tutor: false });
+  assert.ok(!plain.includes('data-mode="tutor"') && !plain.includes('data-sheet='));
+});
+
+test('what the panel shows from the reader or the model is escaped', () => {
+  const tutor = createTutor({ skills: { 't#a': { level: 4 } }, misconceptions: [{ node: 't#a', text: '<b>' }] });
+  const topics = [{ id: 't', title: 'T <i>', sections: [{ ref: 't#a', title: 'A <i>' }] }];
+  const map = renderProgress(topics, tutor, (ref) => `#${ref}`);
+  assert.match(map, /T &lt;i&gt;[\s\S]*A &lt;i&gt;[\s\S]*&lt;b&gt;/);
+  assert.match(renderNotes('<x>', tutor.misconceptions, () => 'A'), /&lt;x&gt;[\s\S]*&lt;b&gt;/);
+  assert.match(renderSaveSheet('<x>'), /&lt;x&gt;/);
+  const recall = renderRecall(topics, [{ node: 't#a', q: 'Why <q>?', a: 'Because.' }]);
+  assert.match(recall, /<summary>Why &lt;q&gt;\?<\/summary><p>Because\.<\/p>/);
+  assert.doesNotMatch(recall, /<details[^>]*open/, 'the answer waits for a click');
 });

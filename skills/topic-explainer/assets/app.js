@@ -1,0 +1,78 @@
+// What every page of a pack shares: which page this is, the reader's state, and the pack itself.
+// A page built alone is a pack of one topic.
+import { createDocs, loadOld } from './lib/storage.js';
+import { docNames, readTutor, writeTutor, ticksOf, takeOver } from './lib/state.js';
+import { upgrade } from './lib/schema.js';
+import { skillRows } from './lib/tutor.js';
+import { createPack, outline } from './lib/pack.js';
+
+export function createApp() {
+  const bundle = window.PACK ?? null; // written into every bundle page by studypack's nav.py
+  const doc = window.NODES ? upgrade(window.NODES) : null;
+  const slug = doc?.meta?.slug ?? 'explainer';
+  const topicId = doc ? bundle?.page ?? slug : null;
+  const topics = bundle?.topics ?? [outline(topicId, doc)];
+  const key = bundle?.key ?? slug;
+  const topicIds = topics.map(t => t.id);
+  const docs = createDocs(key, docNames(topicIds));
+  if (docs.get('ui').theme) document.documentElement.dataset.theme = docs.get('ui').theme;
+  if (doc) takeOver(docs, topicId, loadOld(slug));
+
+  let pack = null;
+  async function loadPack() {
+    pack ??= createPack(bundle ? await fetchPack() : { topics: [{ ...doc, id: topicId }], sources: window.SOURCES ?? [] });
+    return pack;
+  }
+
+  if (bundle) syncPageTicks(docs, `sp-done:${key}:`);
+  addEventListener('storage', (e) => { if (e.key?.startsWith(`topic-explainer:${key}:`)) docs.reload(); });
+  connectDb(docs);
+
+  return {
+    doc, topicId, topics, docs, loadPack,
+    title: bundle?.title ?? doc?.meta?.title ?? '',
+    tutorMode: window.TUTOR !== 'off',
+    tutor: () => readTutor(docs, topics),
+    ticks: () => ticksOf(docs, topics),
+    // Level changes are announced so the page can show them move.
+    saveTutor(tutor, changes = []) {
+      writeTutor(docs, topics, tutor);
+      for (const detail of changes) document.dispatchEvent(new CustomEvent('level-change', { detail }));
+    },
+    rows: (topicId) => skillRows(readTutor(docs, topics), topics.find(t => t.id === topicId).sections),
+    href: (ref) => ref.startsWith(`${topicId}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
+    // What the reader has open; the topic page replaces this with the section in view.
+    here: () => ({ ref: null, title: document.title, text: (document.querySelector('.view.on, main') ?? document.body).innerText.slice(0, 8000) }),
+    quizMe: null, // set by the chat once it can ask
+  };
+}
+
+async function fetchPack() {
+  const res = await fetch('pack.json').catch(() => null);
+  if (!res?.ok) throw { code: 'pack_unavailable' };
+  return res.json();
+}
+
+async function connectDb(docs) {
+  const [db, user] = await Promise.all(['db', 'user'].map(name => window.claude?.use?.(name)));
+  const id = db && await user?.id();
+  if (id) docs.connect(db.collection(`data/users/${id}`));
+}
+
+// The hub and the rail keep a tick per page (notes, mocks) in localStorage; carry those along too.
+function syncPageTicks(docs, prefix) {
+  const local = () => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(prefix))
+    .map(k => [k.slice(prefix.length), localStorage.getItem(k) === '1']));
+  const push = () => { try { docs.set('pages', { ticks: { ...docs.get('pages').ticks, ...local() } }); } catch { /* no storage here */ } };
+  const pull = () => {
+    try {
+      const now = local();
+      const changed = Object.entries(docs.get('pages').ticks ?? {}).filter(([id, on]) => on !== Boolean(now[id]));
+      for (const [id, on] of changed) localStorage.setItem(prefix + id, on ? '1' : '0');
+      if (changed.length) dispatchEvent(new Event('sp-ticks'));
+    } catch { /* no storage here */ }
+  };
+  push();
+  addEventListener('sp-ticks', push);
+  docs.onChange(pull);
+}

@@ -125,25 +125,12 @@ test('a list whose axis is stated in the plural or as levels does not warn', () 
 
 const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
 
-test('length follows importance: a prereq over 220 visible words warns, a core node at the same length does not', () => {
-  const d = doc();
-  const prereq = d.nodes.find(n => n.kind === 'prereq');
-  const core = d.nodes.find(n => n.kind === 'core');
-  for (const n of [prereq, core]) {
-    n.spiral = { intuition: words(120), concrete: words(120), ...(n.kind === 'core' ? { formal: 'x.' } : {}) };
-    delete n.wrongTurn;
-  }
-  const { warnings } = verify(d, src());
-  assert.ok(warnings.some(w => w.code === 'OVER_BUDGET' && w.nodeId === prereq.id));
-  assert.ok(!warnings.some(w => w.code === 'OVER_BUDGET' && w.nodeId === core.id));
-});
-
 test('the wrong turn counts toward the budget', () => {
   const d = doc();
-  const prereq = d.nodes.find(n => n.kind === 'prereq');
-  prereq.spiral = { intuition: words(90), concrete: words(90) };
-  prereq.wrongTurn = { belief: words(20), correction: words(30) };
-  assert.ok(verify(d, src()).warnings.some(w => w.code === 'OVER_BUDGET' && w.nodeId === prereq.id));
+  const background = d.nodes.find(n => n.kind === 'background');
+  background.spiral = { intuition: words(130), concrete: words(130) };
+  background.wrongTurn = { belief: words(20), correction: words(30) };
+  assert.ok(verify(d, src()).warnings.some(w => w.code === 'OVER_BUDGET' && w.nodeId === background.id));
 });
 
 test('an intuition that opens by naming a bold term warns; naming it after the idea does not', () => {
@@ -154,20 +141,9 @@ test('an intuition that opens by naming a bold term warns; naming it after the i
   assert.ok(!verify(d, src()).warnings.some(w => w.code === 'NAME_FIRST'));
 });
 
-test('predictions belong on central nodes, and a document with none warns once', () => {
-  const d = doc();
-  const prereq = d.nodes.find(n => n.kind === 'prereq');
-  prereq.quiz = { predict: 'What would you expect?' };
-  assert.ok(verify(d, src()).warnings.some(w => w.code === 'PREDICT_OFF_CENTRAL' && w.nodeId === prereq.id));
-  for (const n of d.nodes) delete n.quiz?.predict;
-  const none = verify(d, src()).warnings.filter(w => w.code === 'NO_PREDICT');
-  assert.equal(none.length, 1);
-  assert.equal(none[0].nodeId, null);
-});
-
 test('the collapsed Details block does not count toward the visible budget but has its own cap', () => {
   const d = doc();
-  const core = d.nodes.find(n => n.kind === 'core');
+  const core = d.nodes.find(n => n.kind === 'main');
   core.spiral = { intuition: words(100), concrete: words(100), formal: words(240) };
   delete core.wrongTurn;
   let w = verify(d, src()).warnings;
@@ -175,20 +151,6 @@ test('the collapsed Details block does not count toward the visible budget but h
   core.spiral.formal = words(260);
   w = verify(d, src()).warnings;
   assert.ok(w.some(x => x.code === 'LONG_DETAILS' && x.nodeId === core.id));
-});
-
-test('page questions sit on central nodes, one multiple-choice each', () => {
-  const d = doc();
-  const prereq = d.nodes.find(n => n.kind === 'prereq');
-  const core = d.nodes.find(n => n.kind === 'core');
-  prereq.quiz = { mcq: [structuredClone(core.quiz.mcq[0])] };
-  core.quiz.mcq.push(structuredClone(core.quiz.mcq[0]));
-  const { warnings, errors } = verify(d, src());
-  assert.ok(warnings.some(x => x.code === 'QUIZ_OFF_CENTRAL' && x.nodeId === prereq.id));
-  assert.ok(warnings.some(x => x.code === 'TOO_MANY_MCQ' && x.nodeId === core.id));
-  delete core.quiz.mcq;
-  assert.ok(verify(d, src()).errors.some(e => e.code === 'NO_MCQ' && e.nodeId === core.id));
-  assert.ok(!errors.some(e => e.code === 'NO_MCQ' && e.nodeId === prereq.id));
 });
 
 test('narration, em dashes, unnamed sources and all-at-once diagrams each warn', () => {
@@ -228,21 +190,42 @@ test('a verification note in the explanation warns; in caveats it does not', () 
   assert.ok(!verify(d, src()).warnings.some(w => w.code === 'CAVEAT_IN_BODY'));
 });
 
-test('a central node must name the claim it supports', () => {
-  const d = doc();
-  const n = d.nodes.find(x => x.central);
-  n.supports = [9];
-  assert.ok(verify(d, src()).errors.some(e => e.code === 'CENTRAL_NO_CLAIM' && e.nodeId === n.id));
-  delete n.supports;
-  assert.ok(verify(d, src()).errors.some(e => e.code === 'CENTRAL_NO_CLAIM'));
+
+test('every section has the same 300-word budget, and a solution has its own', () => {
+  for (const id of ['prereq-dot-product', 'scaled-dot-product', 'positional-encoding']) {
+    const d = doc();
+    const n = d.nodes.find(x => x.id === id);
+    delete n.wrongTurn;
+    const over = () => verify(d, src()).warnings.filter(w => w.code === 'OVER_BUDGET' && w.nodeId === id).length;
+    Object.assign(n.spiral, { intuition: words(150), concrete: words(150) });
+    assert.equal(over(), 0, id);
+    n.spiral.concrete = words(151);
+    assert.equal(over(), 1, id);
+    n.spiral.concrete = words(10);
+    n.solution = words(301);
+    assert.equal(over(), 1, id);
+  }
 });
 
-test('central is a few nodes; none at all warns and falls back to core', () => {
+test('one quick-check question per section', () => {
   const d = doc();
-  for (const n of d.nodes) { delete n.central; delete n.supports; }
-  const w = verify(d, src()).warnings;
-  assert.ok(w.some(x => x.code === 'NO_CENTRAL'));
-  assert.ok(!w.some(x => x.code === 'QUIZ_OFF_CENTRAL'), 'the core fallback keeps old documents quiet');
-  for (const n of d.nodes) { n.central = true; n.supports = [0]; n.quiz = { ...(n.quiz ?? {}), mcq: d.nodes[1].quiz.mcq }; }
-  assert.ok(verify(d, src()).warnings.some(x => x.code === 'TOO_MANY_CENTRAL'));
+  d.nodes[1].quiz.check.push(structuredClone(d.nodes[1].quiz.check[0]));
+  assert.ok(verify(d, src()).warnings.some(w => w.code === 'TOO_MANY_CHECKS' && w.nodeId === d.nodes[1].id));
+});
+
+test('a P0 section must name the claim it supports', () => {
+  const d = doc();
+  const n = d.nodes.find(x => x.priority === 0);
+  n.supports = [9];
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'NO_CLAIM' && e.nodeId === n.id));
+  delete n.supports;
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'NO_CLAIM'));
+});
+
+test('P0 is a few sections; none at all warns', () => {
+  const d = doc();
+  for (const n of d.nodes) if (n.priority === 0) n.priority = 1;
+  assert.ok(verify(d, src()).warnings.some(w => w.code === 'NO_P0'));
+  const many = Array.from({ length: 6 }, (_, i) => ({ ...structuredClone(doc().nodes[1]), id: `s${i}`, order: i + 1, priority: i < 4 ? 0 : 1 }));
+  assert.ok(verify({ ...doc(), nodes: many }, src()).warnings.some(w => w.code === 'TOO_MANY_P0'));
 });

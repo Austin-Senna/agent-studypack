@@ -13,6 +13,8 @@ SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "script
 sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
+from nav import rail  # noqa: E402
+from packdata import page_block, write_shared  # noqa: E402
 from registry import bundle_name, bundled, check_names, moved_links, pages, resolve  # noqa: E402
 
 
@@ -186,6 +188,53 @@ class PackTest(unittest.TestCase):
         joins = read(os.path.join(self.study, "bundle", "joins.html"))
         self.assertIn('href="index.html"', joins)   # the rail leads back to the hub
         self.assertNotIn("file://", hub + joins)
+
+    def test_shared_files_give_the_chat_the_whole_pack(self) -> None:
+        reg = registry()
+        reg["items"].append({"id": "code", "kind": "notes", "title": "My code", "html": "notes/code.html"})
+        self.write_topic("joins")
+        source = [{"label": "Paper", "url": "https://x.org", "text": "full text"}]
+        for name in ("joins", "later"):
+            os.makedirs(os.path.join(self.study, "explainers", name), exist_ok=True)
+            with open(os.path.join(self.study, "explainers", name, "sources.json"), "w", encoding="utf-8") as f:
+                json.dump(source, f)
+        with open(os.path.join(self.study, "a.py"), "w", encoding="utf-8") as f:
+            f.write("def one():\n    return 1\n\n\ndef two():\n    return 2\n")
+        with open(os.path.join(self.study, "books.json"), "w", encoding="utf-8") as f:
+            json.dump({"books": {"code.pdf": {"sections": [["Part 1", "a.py"], ["Intro", "missing.md"]]}}}, f)
+        with tempfile.TemporaryDirectory() as out:
+            names = [name for name, _, _ in write_shared(self.study, reg, out)]
+            pack = json.loads(read(os.path.join(out, "pack.json")))
+        self.assertEqual(names, ["pack.json", "study.js", "study.css"])
+        self.assertEqual([t["id"] for t in pack["topics"]], ["joins"])
+        self.assertEqual(pack["sources"], source, "a source two topics share is kept once")
+        self.assertEqual(list(pack["code"][0]["functions"]), ["one", "two"])
+        self.assertIn("return 1", pack["code"][0]["functions"]["one"])
+
+    def test_every_page_gets_the_outlines_only_once_a_topic_is_built(self) -> None:
+        self.assertEqual(page_block(self.study, registry(), "hub"), "")
+        self.write_topic("joins")
+        block = page_block(self.study, registry(), "mock-1")
+        self.assertIn('src="study.js"', block)
+        data = json.loads(block.split("window.PACK=")[1].split("</script>")[0].replace("<\\/", "</"))
+        self.assertEqual((data["page"], [t["id"] for t in data["topics"]]), ("mock-1", ["joins"]))
+
+    def test_a_topic_shows_levels_where_other_pages_keep_their_tick(self) -> None:
+        self.write_topic("joins")
+        self.assertRegex(rail(registry(), "joins", {"joins"}), 'data-id="joins"[^>]* hidden>')
+        self.assertNotRegex(rail(registry(), "mock-1", {"joins"}), 'data-id="mock-1"[^>]* hidden>')
+        self.write(registry())
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "hub.py"), self.study], check=True, capture_output=True)
+        hub = read(os.path.join(self.study, "explainers", "hub", "index.html"))
+        self.assertIn('data-topic-levels="joins"', hub)
+        self.assertIn("data-pack-levels", hub)
+
+    def write_topic(self, name: str) -> None:
+        """The topic.json a pack build of one topic leaves beside its page."""
+        path = os.path.join(self.study, "explainers", name, "site", "topic.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({"outline": {"id": name, "title": name, "sections": [{"ref": f"{name}#a", "topic": name, "title": "A", "priority": 0}], "known": []},
+                       "topic": {"id": name, "meta": {"title": name}, "nodes": []}}, f)
 
 
 if __name__ == "__main__":

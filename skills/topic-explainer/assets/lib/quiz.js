@@ -1,20 +1,15 @@
-// Pure grading. No DOM, no storage.
+// The quick check: one low-stakes question per P0 section that has one. No DOM, no storage.
+import { trackedNodes } from './schema.js';
 
-export function gradeMcq(mcq, chosenIndex) {
-  const options = mcq.options ?? [];
-  const correctIndex = options.findIndex(o => o.correct);
-  const chosen = options[chosenIndex];
-  return {
-    correct: chosenIndex === correctIndex,
-    correctIndex,
-    why: chosen?.why ?? '',
-  };
+export function quickCheck(nodes) {
+  return trackedNodes(nodes).filter(n => n.priority === 0 && n.quiz?.check?.length)
+    .map(node => ({ node, check: node.quiz.check[0] }));
 }
 
-// A node can carry several questions, so its result is kept per question and the node counts
-// as passed only when every question answered so far is right. Answering again (a re-ask)
-// overwrites that one question, so a later correct answer can clear an earlier miss.
-export function recordAnswer(previous, index, correct) {
-  const questions = { ...(previous?.questions ?? {}), [index]: correct };
-  return { questions, correct: Object.values(questions).every(Boolean) };
+export function isRight(check, chosen) { return Boolean(check.options[chosen]?.correct); }
+
+// `answers` maps a section id to the option index picked, -1 for "I don't know".
+export function checkCounts(questions, answers) {
+  const done = questions.filter(q => q.node.id in answers);
+  return { total: questions.length, answered: done.length, right: done.filter(q => isRight(q.check, answers[q.node.id])).length };
 }

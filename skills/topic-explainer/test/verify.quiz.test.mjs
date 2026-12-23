@@ -8,51 +8,51 @@ const src = () => readFileSync(new URL('./fixtures/attention.source.txt', import
 
 test('an mcq with four options is rejected', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq[0].options.push({ text: 'None of the above', correct: false, why: 'filler' });
+  d.nodes[1].quiz.check[0].options.push({ text: 'None of the above', correct: false, why: 'filler' });
   const { errors } = verify(d, src());
   assert.ok(errors.some(e => e.code === 'MCQ_OPTION_COUNT' && e.nodeId === 'scaled-dot-product'));
 });
 
 test('an mcq with two correct answers is rejected', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq[0].options[1].correct = true;
+  d.nodes[1].quiz.check[0].options[1].correct = true;
   const { errors } = verify(d, src());
   assert.ok(errors.some(e => e.code === 'MCQ_CORRECT_COUNT'));
 });
 
 test('a distractor with no why is rejected', () => {
   const d = doc();
-  delete d.nodes[1].quiz.mcq[0].options[1].why;
+  delete d.nodes[1].quiz.check[0].options[1].why;
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'MCQ_DISTRACTOR_WHY'));
+  assert.ok(errors.some(e => e.code === 'NO_WHY'));
 });
 
 test('a throwaway distractor why is rejected', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq[0].options[1].why = 'wrong';
+  d.nodes[1].quiz.check[0].options[1].why = 'wrong';
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'MCQ_DISTRACTOR_WHY'));
+  assert.ok(errors.some(e => e.code === 'NO_WHY'));
 });
 
-test('a missing mcq explanation is rejected', () => {
+test('a correct option without its reason is rejected', () => {
   const d = doc();
-  delete d.nodes[1].quiz.mcq[0].explanation;
+  delete d.nodes[1].quiz.check[0].options[0].why;
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'NO_EXPLANATION'));
+  assert.ok(errors.some(e => e.code === 'NO_WHY'));
 });
 
 test('a leftover cloze is rejected rather than silently dropped', () => {
   const d = doc();
   d.nodes[1].quiz.cloze = { prompt: 'The key dimension is ___.', answers: ['d_k'], explanation: 'x' };
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'CLOZE_UNSUPPORTED'));
+  assert.ok(errors.some(e => e.code === 'QUIZ_FIELD_UNSUPPORTED'));
 });
 
-test('a node without a multiple-choice question is rejected', () => {
+test('a P0 section without a quick-check question is rejected', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq = [];
+  d.nodes[1].quiz.check = [];
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'NO_MCQ'));
+  assert.ok(errors.some(e => e.code === 'NO_CHECK'));
 });
 
 test('a locator absent from the node sources is rejected', () => {
@@ -64,7 +64,7 @@ test('a locator absent from the node sources is rejected', () => {
 
 test('a stem quoting more than eight words verbatim is rejected', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq[0].stem =
+  d.nodes[1].quiz.check[0].stem =
     'We suspect that for large values of d_k, the dot products grow large in magnitude?';
   const { errors } = verify(d, src());
   assert.ok(errors.some(e => e.code === 'VERBATIM'));
@@ -72,16 +72,16 @@ test('a stem quoting more than eight words verbatim is rejected', () => {
 
 test('an eight word overlap is allowed', () => {
   const d = doc();
-  d.nodes[1].quiz.mcq[0].stem = 'Why do the dot products grow large in magnitude here?';
+  d.nodes[1].quiz.check[0].stem = 'Why do the dot products grow large in magnitude here?';
   const { errors } = verify(d, src());
   assert.ok(!errors.some(e => e.code === 'VERBATIM'));
 });
 
-test('a self-explanation without a model answer is rejected', () => {
+test('an open question without a model answer is rejected', () => {
   const d = doc();
-  delete d.nodes[1].quiz.selfExplainAnswer;
+  delete d.nodes[1].quiz.askAnswer;
   const { errors } = verify(d, src());
-  assert.ok(errors.some(e => e.code === 'NO_MODEL_ANSWER'));
+  assert.ok(errors.some(e => e.code === 'NO_ASK'));
 });
 
 test('a borrowed figure without alt text or credit is rejected', () => {
@@ -103,4 +103,34 @@ test('with images on, a node without any visual is flagged', () => {
   d.meta.images = 'full';
   d.nodes[1].diagram = null; d.nodes[1].figures = [];
   assert.ok(verify(d, src()).warnings.some(w => w.code === 'NO_VISUAL' && w.nodeId === d.nodes[1].id));
+});
+
+test('a true/false check has exactly True and False, each with a reason', () => {
+  const d = doc();
+  const why = 'The scores grow with the key dimension, so softmax saturates.';
+  d.nodes[1].quiz.check = [{ type: 'tf', stem: 'Scaling matters only for speed.', options: [{ text: 'True', why }, { text: 'False', correct: true, why }] }];
+  assert.deepEqual(verify(d, src()).errors, []);
+  d.nodes[1].quiz.check[0].options[0].text = 'Yes';
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'TF_OPTIONS'));
+  d.nodes[1].quiz.check[0].type = 'essay';
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'BAD_CHECK_TYPE'));
+});
+
+test('a P1 section needs its open question but neither a claim nor a check', () => {
+  const d = doc();
+  const n = d.nodes[2];
+  n.priority = 1;
+  delete n.supports;
+  delete n.quiz.check;
+  assert.deepEqual(verify(d, src()).errors, []);
+  delete n.quiz.ask;
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'NO_ASK' && e.nodeId === n.id));
+});
+
+test('a passage must be in the source word for word', () => {
+  const d = doc();
+  d.nodes[1].sources[0].passage = 'the dot products grow large in magnitude';
+  assert.deepEqual(verify(d, src()).errors, []);
+  d.nodes[1].sources[0].passage = 'the dot products become very big';
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'PASSAGE_NOT_FOUND' && e.nodeId === d.nodes[1].id));
 });

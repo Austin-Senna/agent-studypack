@@ -27,14 +27,14 @@ test('assuming a concept the reader passed the diagnostic on is allowed', () => 
   assert.ok(!errors.some(e => e.code?.startsWith('ASSUMES')));
 });
 
-test('a core node without a wrongTurn is rejected', () => {
+test('a P0 or P1 section without a wrongTurn is rejected', () => {
   const d = doc();
   delete d.nodes[1].wrongTurn;
   const { errors } = verify(d, src());
   assert.ok(errors.some(e => e.code === 'NO_WRONG_TURN' && e.nodeId === 'scaled-dot-product'));
 });
 
-test('a prereq node without a wrongTurn is allowed', () => {
+test('a background section without a wrongTurn is allowed', () => {
   const d = doc();
   delete d.nodes[0].wrongTurn;
   const { errors } = verify(d, src());
@@ -54,4 +54,12 @@ test('an oversimplification corrected before it is declared is rejected', () => 
   d.meta.oversimplifications[0].correctedIn = 'scaled-dot-product';
   const { errors } = verify(d, src());
   assert.ok(errors.some(e => e.code === 'UNCORRECTED'));
+});
+
+test('a concept, or a correction, may live in another topic of the pack', () => {
+  const d = doc();
+  d.concepts = { ...d.concepts, softmaxing: { introducedBy: 'basics.html#softmax' } };
+  d.nodes[1].assumes = ['softmaxing'];
+  d.meta.oversimplifications[0].correctedIn = 'later.html#positions';
+  assert.deepEqual(verify(d, src()).errors, []);
 });

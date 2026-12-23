@@ -30,6 +30,7 @@ import os
 import sys
 
 from look import CHECK, FONTS_LINK as FONTS, THEME
+from packdata import topics
 from registry import bundled, course_key, resolve
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
@@ -57,20 +58,27 @@ def tick(id: str, label: str) -> str:
             f'aria-label="Understood: {esc(label)}" title="Tick when you understand this">{CHECK}</button>')
 
 
-def row(e: dict, notes: list) -> str:
-    """One explainer row, with the code notes paired to it beside the title, each with a tick."""
+def row(e: dict,
+    notes: list,
+    levelled: set,
+) -> str:
+    """One explainer row, with the code notes paired to it beside the title. A topic the tutor levels
+    shows its levels (painted by study.js); any other page keeps its tick."""
     side = "".join(f'<span class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</span>' for n in notes)
+    if e["id"] in levelled:
+        return (f'<li class="topic"><div><div class="t">{link(e.get("url"), e["title"])}</div>'
+                f'<div class="m">{esc(e.get("covers") or e.get("why"))}</div>{side}</div><div data-topic-levels="{esc(e["id"])}"></div></li>')
     return (f'<li>{tick(e["id"], e["title"])}<div><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
             f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></div></li>')
 
 
-def sections(reg: dict) -> list:
+def sections(reg: dict, levelled: set) -> list:
     """The hub's sections in reading order: tiers, unpaired notes, mocks, reference."""
     items = reg["items"]
     kind = lambda k: [i for i in items if i["kind"] == k]
     notes, out = kind("notes"), []
     for t, (name, desc) in sorted(reg["tiers"].items()):
-        rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]])
+        rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]], levelled)
                        for e in kind("explainer") if str(e["tier"]) == t)
         out.append(f'<section><h2>{esc(name)}</h2><p class="d">{esc(desc)}</p><ul>{rows}</ul></section>')
     loose = [n for n in notes if not n.get("pairs")]
@@ -106,8 +114,15 @@ def main() -> None:
     reg = resolve(json.load(open(os.path.join(STUDY, "registry.json"))), STUDY)
     WIP = "not built yet" if bundled(reg) else WIP
     done, total = counts(reg["items"])
-    ticks = sum(1 + sum(1 for n in reg["items"] if n["kind"] == "notes" and n.get("pairs") == i["id"]) if i["kind"] == "explainer"
-                else (1 if not (i["kind"] == "notes" and i.get("pairs")) else 0) for i in reg["items"])
+    levelled = {t["outline"]["id"] for t in topics(STUDY, reg)} if bundled(reg) else set()
+    body = "".join(sections(reg, levelled))
+    ticks = body.count('class="tick"')
+    built = f'{done} of {total} pages {"built" if bundled(reg) else "published"}'
+    progress = (f'<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {built}</div>'
+                if ticks else f'<div class="count">{built}</div>')
+    lede = ("Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests."
+            if any(i["kind"] == "mock" for i in reg["items"]) or not levelled else
+            "Topics in learning order. Study with the tutor on any page; it sets the level of each section from your answers.")
     course = esc(reg.get("course", "Course"))
     theme = open(THEME, encoding="utf-8").read()
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -123,6 +138,10 @@ h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.0
 .lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
 .bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
 .count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
+.pack-levels{{margin:2.2rem 0 .6rem;padding-bottom:.9rem;font-family:var(--sans);font-size:1.15rem;background:linear-gradient(var(--ok),var(--ok)) 0 100%/var(--done,0%) 6px no-repeat,linear-gradient(var(--border),var(--border)) 0 100%/100% 6px no-repeat}}
+.pack-levels b{{font-size:1.8rem;letter-spacing:-.03em}}.pack-levels span{{font-size:.9rem;color:var(--ink-soft)}}
+li.topic{{grid-template-columns:minmax(0,1fr) 17rem;gap:2rem;align-items:center}}
+@media(max-width:720px){{li.topic{{grid-template-columns:1fr;gap:.8rem}}}}
 section{{margin-top:3.5rem}}
 h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .3rem;font-weight:750}}
 h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}
@@ -142,17 +161,18 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 .mock a{{color:var(--accent)}}
 </style></head><body><main>
 <h1>{course} study hub</h1>
-<p class="lede">Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests.</p>
+<p class="lede">{lede}</p>
 {f'<p class="lede">Every slide and exam the pages cite is in <a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">course sources</a>.</p>' if reg.get("sources", {}).get("url") else ""}
-<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {done} of {total} pages {"built" if bundled(reg) else "published"}</div>
-{"".join(sections(reg))}
+{'<p class="pack-levels" data-pack-levels></p>' if levelled else ""}
+{progress}
+{body}
 </main><script>
 {{const C={json.dumps(course_key(reg))},K=id=>'sp-done:'+C+':'+id,ts=[...document.querySelectorAll('.tick')];
 const get=id=>{{try{{return localStorage.getItem(K(id))==='1'}}catch(e){{return false}}}};
-const paint=()=>{{let n=0;for(const t of ts){{const on=get(t.dataset.done);n+=on;t.setAttribute('aria-pressed',on)}}
+const paint=()=>{{if(!ts.length)return;let n=0;for(const t of ts){{const on=get(t.dataset.done);n+=on;t.setAttribute('aria-pressed',on)}}
  document.getElementById('ticked').textContent=n;document.querySelector('.bar i').style.width=(100*n/Math.max(1,ts.length))+'%'}};
 for(const t of ts)t.addEventListener('click',()=>{{try{{localStorage.setItem(K(t.dataset.done),get(t.dataset.done)?'0':'1')}}catch(e){{}}paint();dispatchEvent(new Event('sp-ticks'))}});
-paint();addEventListener('storage',paint);}}
+paint();addEventListener('storage',paint);addEventListener('sp-ticks',paint);}}
 </script></body></html>"""
     out = os.path.join(STUDY, "explainers", "hub")
     os.makedirs(out, exist_ok=True)

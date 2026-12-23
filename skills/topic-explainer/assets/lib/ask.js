@@ -1,5 +1,5 @@
 // "Ask about this" — pure helpers for the sample capability.
-// Everything here is testable without a browser; the DOM wiring lives in explainer.js.
+// Everything here is testable without a browser; the DOM wiring lives in chat.js.
 
 // sample takes at most 64 KiB of text per call (sample.d.ts) and rejects prompt_too_large beyond
 // it, which this page treats as fatal. Every call is fitted under a budget below that cap; the page
@@ -28,6 +28,8 @@ export function isFatal(code) { return FATAL.has(code) || PAGE_BUG.has(code); }
 
 export function copyForError(code) {
   switch (code) {
+    case 'image_rejected':   return 'That image could not be read. Try a JPEG, PNG, WebP or GIF.';
+    case 'pack_unavailable': return 'The rest of the pack could not be loaded. Reload the page and try again.';
     case 'rate_limited':     return 'That was a lot of questions at once. Give it a minute and try again.';
     case 'session_expired':  return 'Your session expired — sign in again and retry.';
     case 'refused':          return 'Claude declined to answer that one. Try asking it differently.';
@@ -54,6 +56,7 @@ export function nodeContext(meta, node) {
   if (node.wrongTurn) {
     parts.push('', `A common wrong turn: ${node.wrongTurn.belief} — ${node.wrongTurn.correction}`);
   }
+  if (node.solution) parts.push('', `Solution: ${node.solution}`);
   const sources = (node.sources ?? [])
     .map(s => `- ${s.label}${s.locator ? `, ${s.locator}` : ''}${s.url ? ` <${s.url}>` : ''}`).join('\n');
   if (sources) parts.push('', 'This section was written from:', sources);
@@ -61,10 +64,10 @@ export function nodeContext(meta, node) {
 }
 
 export const INSTRUCTIONS = [
-  'Someone is reading the explainer section below and has a question about it.',
+  'Someone is studying from a pack of pages, has the one below open, and has a question.',
   '',
-  'You have the section, the list of sources it was written from, and excerpts from those sources that match the question. Where tools are offered, search_sources and read_source let you read more of any source; use them when the excerpts do not settle the question.',
-  'Answer from the section and the sources. When a claim comes from a source, name it and where in it, e.g. (TuneAhead, Table 1). Where neither covers the question, say so in a few words and answer from general knowledge, marked as such. Never attribute to a source something it does not say.',
+  'You have the open section, the list of sources the pack was written from, and excerpts from those sources that match the question. Where tools are offered, list_pack, read_section and read_code reach every other part of the pack, and search_sources and read_source let you read more of any source; use them when what you have does not settle the question.',
+  'Answer from the pack and the sources. When a claim comes from a source, name it and where in it, e.g. (TuneAhead, Table 1). Where neither covers the question, say so in a few words and answer from general knowledge, marked as such. Never attribute to a source something it does not say.',
   'Lead with the answer in one or two sentences. If that settles it, stop there.',
   'When the answer has parts, organize it so it can be scanned: "- " bullets (indent two spaces to nest a detail under a point), "1." for steps in order, a short "### " subheading when there are two or more distinct parts, **bold** for the key term in a bullet, and a small table (| a | b |) when comparing things on the same attributes. Keep it tight: a few bullets beat a long paragraph, and a subheading needs at least two bullets under it.',
   'Plain language. No preamble, no restating their question back, no "great question".',
@@ -74,11 +77,11 @@ export const INSTRUCTIONS = [
 
 // Turn list for the sample call: a standing instructions turn that is never dropped,
 // then the trimmed conversation, ending on the new question with its retrieved excerpts.
-export function buildTurns(context, history, question, { catalog = '', excerpts = '', maxBytes = promptBudget() } = {}) {
+export function buildTurns(context, history, question, { catalog = '', excerpts = '', notes = '', maxBytes = promptBudget() } = {}) {
   return fitTurns(({ history, excerpts, context }) => {
     const lead = {
       role: 'user',
-      content: `${INSTRUCTIONS}\n\n--- THE SECTION THEY ARE READING ---\n${context}\n--- END OF SECTION ---`
+      content: `${INSTRUCTIONS}${notes ? `\n\nWhat is known about them: ${notes}` : ''}\n\n--- THE SECTION THEY ARE READING ---\n${context}\n--- END OF SECTION ---`
         + (catalog ? `\n\n--- SOURCES (index, label, url) ---\n${catalog}\n--- END OF SOURCES ---` : ''),
     };
     const tail = excerpts
@@ -136,9 +139,9 @@ export function tierLabel(id) {
   return MODEL_TIERS.find(t => t.id === id)?.label ?? 'Balanced';
 }
 
-// One conversation for the whole document, kept in the viewer's browser across reloads. Capped so
-// storage stays small; Claude only ever sees the last few turns anyway.
-export const MAX_STORED_TURNS = 80;
+// One conversation for the whole pack, saved with the reader's state. Capped so its document stays
+// well under the db's 256 KiB; Claude only ever sees the last few turns anyway.
+export const MAX_STORED_TURNS = 60;
 export function appendTurns(thread, ...entries) {
   return [...(thread ?? []), ...entries].slice(-MAX_STORED_TURNS);
 }
@@ -152,6 +155,8 @@ export function nextTier(id) {
 // What the reader sees while a tool runs, so a long answer never looks frozen.
 export function toolStatus(name, input, sources) {
   if (name === 'search_sources') return `Searching sources for \u201c${String(input?.query ?? '').slice(0, 60)}\u201d`;
+  if (name === 'read_section') return 'Reading another section';
+  if (name === 'read_code') return `Reading ${String(input?.function ?? 'the code')}`;
   if (name === 'read_source') return `Reading ${sources?.[Number(input?.source)]?.label ?? 'a source'}`;
   return 'Working';
 }

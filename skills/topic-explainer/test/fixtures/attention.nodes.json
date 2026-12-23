@@ -56,7 +56,7 @@
     {
       "id": "prereq-dot-product",
       "title": "Dot products",
-      "kind": "prereq",
+      "kind": "background",
       "parent": null,
       "order": 1,
       "hook": "You need one operation before any of this makes sense.",
@@ -77,12 +77,13 @@
           "url": "https://arxiv.org/abs/1706.03762",
           "locator": "background"
         }
-      ]
+      ],
+      "priority": 1
     },
     {
       "id": "scaled-dot-product",
       "title": "Scaled dot-product attention",
-      "kind": "core",
+      "kind": "main",
       "parent": null,
       "order": 2,
       "hook": "Therefore the whole mechanism reduces to one weighted average.",
@@ -120,9 +121,21 @@
           }
         ]
       },
+      "sources": [
+        {
+          "label": "Vaswani et al. 2017",
+          "url": "https://arxiv.org/abs/1706.03762",
+          "locator": "3.2.1"
+        }
+      ],
+      "supports": [
+        0
+      ],
+      "priority": 0,
       "quiz": {
-        "mcq": [
+        "check": [
           {
+            "type": "mcq",
             "stem": "Why is the score divided by the square root of the key dimension?",
             "options": [
               {
@@ -140,30 +153,17 @@
                 "correct": false,
                 "why": "A real motivation for other attention variants, but a scalar divide changes no complexity."
               }
-            ],
-            "explanation": "Large d_k inflates dot-product variance, pushing softmax into regions with very small gradients. Dividing by the square root holds the variance roughly constant."
+            ]
           }
         ],
-        "selfExplain": "Conceptualize in one sentence what breaks if the scaling is removed.",
-        "selfExplainAnswer": "Dot products grow with the key dimension, and dividing by its square root keeps the scores in a range where softmax still spreads attention instead of saturating.",
-        "predict": "If every word gets to look at every other word and blend them, how might it decide how much of each one to take?"
-      },
-      "sources": [
-        {
-          "label": "Vaswani et al. 2017",
-          "url": "https://arxiv.org/abs/1706.03762",
-          "locator": "3.2.1"
-        }
-      ],
-      "central": true,
-      "supports": [
-        0
-      ]
+        "ask": "Conceptualize in one sentence what breaks if the scaling is removed.",
+        "askAnswer": "Dot products grow with the key dimension, and dividing by its square root keeps the scores in a range where softmax still spreads attention instead of saturating."
+      }
     },
     {
       "id": "multi-head",
       "title": "Multi-head attention",
-      "kind": "core",
+      "kind": "main",
       "parent": "scaled-dot-product",
       "order": 3,
       "hook": "But one attention pattern cannot represent several relationships at once.",
@@ -180,9 +180,21 @@
         "correction": "The per-head dimension shrinks to compensate, so total cost is roughly unchanged."
       },
       "diagram": null,
+      "sources": [
+        {
+          "label": "Vaswani et al. 2017",
+          "url": "https://arxiv.org/abs/1706.03762",
+          "locator": "3.2.2"
+        }
+      ],
+      "supports": [
+        0
+      ],
+      "priority": 0,
       "quiz": {
-        "mcq": [
+        "check": [
           {
+            "type": "mcq",
             "stem": "What happens to the head outputs before the final projection?",
             "options": [
               {
@@ -200,30 +212,17 @@
                 "correct": false,
                 "why": "Summing mixes the heads with fixed equal weights, which is the job the output projection learns instead."
               }
-            ],
-            "explanation": "They are joined along the feature axis, restoring the model dimension."
+            ]
           }
         ],
-        "selfExplain": "Conceptualize in one sentence why one head is not enough.",
-        "selfExplainAnswer": "Each head can attend to a different kind of relationship, and concatenating them lets the projection combine several views of the sequence at once.",
-        "predict": "If one attention pattern can only weight words one way at a time, what would you do so a word can attend to its subject and its object at once?"
-      },
-      "sources": [
-        {
-          "label": "Vaswani et al. 2017",
-          "url": "https://arxiv.org/abs/1706.03762",
-          "locator": "3.2.2"
-        }
-      ],
-      "central": true,
-      "supports": [
-        0
-      ]
+        "ask": "Conceptualize in one sentence why one head is not enough.",
+        "askAnswer": "Each head can attend to a different kind of relationship, and concatenating them lets the projection combine several views of the sequence at once."
+      }
     },
     {
       "id": "positional-encoding",
       "title": "Positional encoding",
-      "kind": "extension",
+      "kind": "main",
       "parent": null,
       "order": 4,
       "hook": "But attention alone is blind to order, so position has to be injected.",
@@ -244,7 +243,8 @@
           "url": "https://arxiv.org/abs/1706.03762",
           "locator": "3.5"
         }
-      ]
+      ],
+      "priority": 2
     }
   ]
 }

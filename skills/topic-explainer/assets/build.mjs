@@ -1,24 +1,21 @@
+// Build one topic page, or the script and styles a study pack's pages share.
 import { readFileSync, writeFileSync, mkdirSync, cpSync, existsSync } from 'node:fs';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { resolve, dirname, extname } from 'node:path';
-import { TUTOR_VARIANTS } from './lib/tutor.js';
+import { parseArgs } from 'node:util';
+import { upgrade } from './lib/schema.js';
+import { outline } from './lib/pack.js';
+import { escapeHtml } from './lib/prose.js';
 
 const here = (p) => new URL(p, import.meta.url);
 const read = (p) => readFileSync(here(p), 'utf8');
 
-// Dependency order. tree and storage depend on nothing; quiz and render depend on tree;
-// explainer depends on all four.
+// Dependency order: a module's top-level constants must exist before a later one reads them.
 const MODULES = [
-  'lib/tree.js',
-  'lib/storage.js',
-  'lib/quiz.js',
-  'lib/sources.js',
-  'lib/typing.js',
-  'lib/ask.js',
-  'lib/tutor.js',
-  'lib/render.js',
-  'lib/layout.js',
-  'explainer.js',
+  'lib/tree.js', 'lib/storage.js', 'lib/schema.js', 'lib/refs.js', 'lib/quiz.js', 'lib/sources.js', 'lib/typing.js',
+  'lib/layout.js', 'lib/prose.js', 'lib/ask.js', 'lib/tutor.js', 'lib/prompts.js', 'lib/pack.js', 'lib/state.js',
+  'lib/savestate.js', 'lib/levels.js', 'lib/render.js', 'lib/panel.js',
+  'app.js', 'explainer.js', 'hub.js', 'chat.js', 'main.js',
 ];
 
 export function bundle() {
@@ -54,43 +51,62 @@ export function inlineFigures(doc, baseDir) {
   return out;
 }
 
-// `sources` is the full text of every source ([{label, url, text}]). A published page cannot
-// fetch, so this is the only way the chat can read them.
-//
-// `tutor` picks how the tutor appears: 'first' (the default: prediction questions before the key
-// sections, and skippable quiz-time checkpoints between big sections), 'checkpoints' (the
-// checkpoints alone) or 'off'. One list, shared with the page.
-export const TUTOR_MODES = TUTOR_VARIANTS;
-
-export function buildHtml(doc, sources = null, { tutor = 'first' } = {}) {
-  if (!TUTOR_MODES.includes(tutor)) throw new Error(`--tutor must be one of ${TUTOR_MODES.join(', ')}; got ${tutor}`);
-  return read('template.html')
-    .replace('/*<!--INLINE:theme.css-->*/', () => read('theme.css'))
-    .replace('/*<!--INLINE:explainer.css-->*/', () => read('explainer.css'))
-    .replace('/*<!--NODES-->*/ null', () => embedJson(doc))
-    .replace('/*<!--SOURCES-->*/ null', () => embedJson(sources))
-    .replace('/*<!--TUTOR-->*/ null', () => embedJson(tutor))
-    .replace('/*<!--INLINE:explainer.js-->*/', () => bundle())
-    .replace('<title>Explainer</title>', `<title>${String(doc.meta?.title ?? 'Explainer').replace(/</g, '&lt;')}</title>`);
+// What the tutor and Ask read of a topic: everything but the drawings, whose alt text stays.
+function readable(doc) {
+  const out = structuredClone(doc);
+  for (const n of out.nodes) {
+    for (const d of [n.diagram, ...(n.diagram?.steps ?? [])]) if (d) delete d.svg;
+    for (const f of n.figures ?? []) delete f.src;
+  }
+  return out;
 }
 
+const fill = (parts) => Object.entries(parts).reduce((html, [slot, text]) => html.replace(slot, () => text), read('template.html'));
+
+// A page built alone is one self-contained file: script, styles and the full text of every source
+// ([{label, url, text}]). A page built for a pack leaves those to the bundle, which loads one
+// study.js and study.css everywhere and keeps the sources in pack.json.
+export function buildHtml(doc, sources = null, { tutor = 'on', pack = false } = {}) {
+  return fill({
+    '/*<!--INLINE:theme.css-->*/': read('theme.css'),
+    '/*<!--INLINE:study.css-->*/': pack ? '' : read('study.css'),
+    '/*<!--INLINE:explainer.css-->*/': read('explainer.css'),
+    '/*<!--NODES-->*/ null': embedJson(doc),
+    '<!--STANDALONE-->': pack ? '' : `<script>window.SOURCES = ${embedJson(sources)}; window.TUTOR = ${embedJson(tutor)};</script>\n<script>${bundle()}</script>`,
+    '<title>Explainer</title>': `<title>${escapeHtml(doc.meta?.title ?? 'Explainer')}</title>`,
+    '<!--SEARCH-->': `<meta name="claude:search" content="${escapeHtml(`An interactive explainer on ${doc.meta?.title ?? 'one topic'}: ${doc.meta?.claimSummary ?? ''}`.slice(0, 400))}">`,
+  });
+}
+
+const USAGE = `usage: node assets/build.mjs <nodes.json> <outDir> [--tutor on|off] [--pack <page id>]
+       node assets/build.mjs --shared <outDir>     study.js and study.css, for a pack's bundle`;
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const args = process.argv.slice(2);
-  const flag = args.indexOf('--tutor');
-  const tutor = flag === -1 ? 'first' : args[flag + 1];
-  if (flag !== -1) args.splice(flag, 2);
-  const [docPath, outDir] = args;
-  if (!docPath || !outDir || !TUTOR_MODES.includes(tutor)) {
-    console.error(`usage: node assets/build.mjs <nodes.json> <outDir> [--tutor ${TUTOR_MODES.join('|')}]`);
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
+    tutor: { type: 'string', default: 'on' }, pack: { type: 'string' }, shared: { type: 'string' } } });
+  if (values.shared) {
+    writeFileSync(`${values.shared}/study.js`, bundle());
+    writeFileSync(`${values.shared}/study.css`, read('study.css'));
+    process.exit();
+  }
+  const [docPath, outDir] = positionals;
+  if (!docPath || !outDir || !['on', 'off'].includes(values.tutor)) {
+    console.error(USAGE);
     process.exit(2);
   }
-  const doc = inlineFigures(JSON.parse(readFileSync(docPath, 'utf8')), dirname(resolve(docPath)));
+  const raw = upgrade(JSON.parse(readFileSync(docPath, 'utf8')));
+  const doc = inlineFigures(raw, dirname(resolve(docPath)));
   const sourcesPath = new URL('sources.json', pathToFileURL(docPath));
   const sources = existsSync(sourcesPath) ? JSON.parse(readFileSync(sourcesPath, 'utf8')) : null;
   if (!sources) console.warn('no sources.json beside the nodes: the chat will only see section text');
   mkdirSync(outDir, { recursive: true });
   const out = `${outDir}/index.html`;
-  writeFileSync(out, buildHtml(doc, sources, { tutor }));
+  writeFileSync(out, buildHtml(doc, sources, { tutor: values.tutor, pack: Boolean(values.pack) }));
+
+  // For a pack: this topic's part of pack.json, and the outline every page shows levels from.
+  if (values.pack) {
+    writeFileSync(`${outDir}/topic.json`, JSON.stringify({ outline: outline(values.pack, raw), topic: { id: values.pack, ...readable(raw) } }));
+  }
 
   // Raster figures extracted in Phase 1 sit beside the page and are referenced relatively.
   // When the build writes back into the source directory they are already in place, and
@@ -105,5 +121,5 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
       console.log('copied figures/');
     }
   }
-  console.log(`wrote ${out} (tutor: ${tutor})`);
+  console.log(`wrote ${out} ${values.pack ? `(page ${values.pack} of a pack)` : `(tutor: ${values.tutor})`}`);
 }

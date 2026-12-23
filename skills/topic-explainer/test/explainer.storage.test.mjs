@@ -45,7 +45,7 @@ test('a backing that throws on write reports false rather than throwing', () => 
 
 test('corrupt stored JSON yields an empty object', () => {
   const backing = memoryBacking();
-  backing.setItem('research-explainer:slug', '{not json');
+  backing.setItem('topic-explainer:slug', '{not json');
   assert.deepEqual(createStore('slug', backing).load(), {});
 });
 

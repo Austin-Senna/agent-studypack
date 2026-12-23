@@ -18,14 +18,14 @@ test('bundling strips import and export keywords', () => {
 
 test('bundling preserves the function bodies', () => {
   const out = bundle();
-  for (const fn of ['function buildTree', 'function gradeMcq', 'function createStore', 'function renderNode']) {
+  for (const fn of ['function buildTree', 'function quickCheck', 'function createStore', 'function renderNode']) {
     assert.ok(out.includes(fn), `${fn} missing from bundle`);
   }
 });
 
 test('dependencies are concatenated before their consumers', () => {
   const out = bundle();
-  assert.ok(out.indexOf('function linearOrder') < out.indexOf('function checkpointsFor'));
+  assert.ok(out.indexOf('function linearOrder') < out.indexOf('function trackedNodes'));
   assert.ok(out.indexOf('function buildTree') < out.indexOf('function renderSidebar'));
 });
 
@@ -95,4 +95,25 @@ test('local figures are inlined as data URIs; a missing one fails the build', as
   assert.equal(d.nodes[0].figures[0].src, 'a.png', 'the input document is not mutated');
   d.nodes[0].figures = [{ src: 'missing.png', alt: 'x', credit: 'y' }];
   assert.throws(() => inlineFigures(d, dir), /does not exist/);
+});
+
+test('modules share one scope in the bundle, so no two may declare the same name', () => {
+  const names = [...bundle().matchAll(/^(?:async )?(?:const|let|function\*?) (?:\{[^}]*\}|([A-Za-z_$][\w$]*))/gm)].map(m => m[1]).filter(Boolean);
+  assert.deepEqual(names.filter((n, i) => names.indexOf(n) !== i), []);
+});
+
+test('a page built for a pack leaves script and sources to the bundle, and writes its topic', () => {
+  const { mkdtempSync } = require('node:fs');
+  const dir = mkdtempSync(join(tmpdir(), 'explainer-pack-'));
+  const fixture = new URL('./fixtures/attention.nodes.json', import.meta.url).pathname;
+  execFileSync(process.execPath, ['assets/build.mjs', fixture, dir, '--pack', 'attention']);
+  const html = readFileSync(join(dir, 'index.html'), 'utf8');
+  assert.ok(!html.includes('function buildTree') && !html.includes('window.SOURCES'));
+  const { outline, topic } = JSON.parse(readFileSync(join(dir, 'topic.json'), 'utf8'));
+  assert.deepEqual(outline.sections.map(s => [s.ref, s.priority]), [['attention#scaled-dot-product', 0], ['attention#multi-head', 0]]);
+  assert.equal(topic.id, 'attention');
+  assert.ok(!JSON.stringify(topic).includes('<svg'), 'the chat reads the alt text, not the drawing');
+  execFileSync(process.execPath, ['assets/build.mjs', '--shared', dir]);
+  assert.match(readFileSync(join(dir, 'study.js'), 'utf8'), /function startChat/);
+  assert.match(readFileSync(join(dir, 'study.css'), 'utf8'), /#chat/);
 });

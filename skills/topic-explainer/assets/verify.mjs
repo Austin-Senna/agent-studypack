@@ -1,23 +1,13 @@
 // Spec §8 verification. Blocking errors fail the build; warnings are reported only.
 // Deliberately deterministic code, never an LLM judge — see the design doc's cost notes.
 
+import { KINDS, ROLES, roleOf, isTracked, isLegacy, upgrade } from './lib/schema.js';
+import { claimSentences } from './lib/pack.js';
+
 const NODE_REQUIRED = ['id', 'title', 'kind', 'order', 'hook', 'spiral', 'sources'];
 const SPIRAL_LAYERS = ['intuition', 'concrete', 'formal'];
-const KINDS = new Set(['prereq', 'core', 'extension']);
 
 function err(list, code, nodeId, message) { list.push({ code, nodeId, message }); }
-
-// Rule 7.7: the nodes quiz time asks about. Marked `central` (each backs a claimSummary sentence);
-// older documents without any marks fall back to the core nodes.
-export function isQuizzed(doc, n) {
-  const marked = (doc.nodes ?? []).some(x => x.central === true);
-  return marked ? n.central === true : n.kind === 'core';
-}
-
-// The claimSummary split into sentences, for `supports` indexes.
-export function claimSentences(doc) {
-  return String(doc.meta?.claimSummary ?? '').split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean);
-}
 
 export function checkStructure(doc, errors) {
   const nodes = Array.isArray(doc.nodes) ? doc.nodes : [];
@@ -31,12 +21,16 @@ export function checkStructure(doc, errors) {
     for (const f of NODE_REQUIRED) {
       if (n[f] === undefined || n[f] === null) err(errors, 'MISSING_FIELD', id, `${f} is absent`);
     }
-    if (n.kind && !KINDS.has(n.kind)) err(errors, 'BAD_KIND', id, `kind "${n.kind}" is not one of prereq/core/extension`);
-    // Rule 6.1: only core nodes carry all three layers. A prerequisite or extension is the
-    // intuition and one concrete instance; a formal layer there is optional.
+    if (n.kind && !KINDS.includes(n.kind)) err(errors, 'BAD_KIND', id, `kind "${n.kind}" is not one of ${KINDS.join('/')}`);
+    if (![0, 1, 2].includes(n.priority)) err(errors, 'BAD_PRIORITY', id, `priority ${n.priority} is not 0, 1 or 2`);
+    if (!ROLES.includes(roleOf(n))) err(errors, 'BAD_ROLE', id, `role "${n.role}" is not one of ${ROLES.join('/')}`);
+    if ((roleOf(n) === 'problem') !== Boolean(n.solution)) err(errors, 'BAD_SOLUTION', id, 'a problem needs a solution, and only a problem has one');
+    // Rule 6.1: tracked sections carry all three layers; elsewhere the formal one is optional. A
+    // problem's statement is its intuition.
     if (n.spiral) {
       for (const layer of SPIRAL_LAYERS) {
-        if (layer === 'formal' && n.kind !== 'core') continue;
+        if (layer === 'formal' && !isTracked(n)) continue;
+        if (layer === 'concrete' && roleOf(n) === 'problem') continue;
         if (!n.spiral[layer]) err(errors, 'MISSING_FIELD', id, `spiral.${layer} is absent`);
       }
     }
@@ -69,8 +63,11 @@ function ngrams(words, n) {
   return out;
 }
 
-export function checkQuizzes(doc, sourceText, errors) {
+// `required` collects what the tutor needs on tracked sections. Documents mapped from the old schema
+// never had some of it, so there it is a warning and they still build.
+export function checkQuizzes(doc, sourceText, errors, required = errors) {
   const sourceGrams = ngrams(normalizeWords(sourceText), NGRAM);
+  const sourceWords = ` ${normalizeWords(sourceText).join(' ')} `;
   const quotesSource = (text) => {
     for (const g of ngrams(normalizeWords(text), NGRAM)) if (sourceGrams.has(g)) return true;
     return false;
@@ -80,50 +77,46 @@ export function checkQuizzes(doc, sourceText, errors) {
     const q = n.quiz ?? {};
     const locators = (n.sources ?? []).map(s => s.locator).filter(Boolean);
 
-    // Quizzes are multiple choice only. A leftover cloze would be silently dropped by the
-    // renderer, so it fails loudly here instead.
-    if (q.cloze) err(errors, 'CLOZE_UNSUPPORTED', n.id, 'cloze is no longer supported; rewrite it as an mcq');
-    // Rule 7.7: quiz time asks about the central nodes, so each needs its multiple-choice question.
-    if (isQuizzed(doc, n) && (!Array.isArray(q.mcq) || q.mcq.length === 0)) {
-      err(errors, 'NO_MCQ', n.id, 'central node has no multiple-choice question');
+    // A field the page no longer reads would be silently dropped, so it fails loudly here instead.
+    for (const f of ['cloze', 'mcq', 'selfExplain', 'predict']) {
+      if (f in q) err(errors, 'QUIZ_FIELD_UNSUPPORTED', n.id, `quiz.${f} is no longer supported; write quiz.check, ask and askAnswer`);
     }
-    // A central node is central because a claim rests on it: name the claimSummary sentence(s).
-    if (n.central === true) {
+    // The tutor starts from `ask` and grades against `askAnswer`.
+    if (isTracked(n)) for (const f of ['ask', 'askAnswer']) {
+      if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a P${n.priority} section needs quiz.${f}`);
+    }
+    if (isTracked(n) && n.priority === 0) {
+      if (!q.check?.length) err(required, 'NO_CHECK', n.id, 'a P0 section needs a quiz.check question');
+      // P0 means a claim rests on it: name the claimSummary sentence(s).
       const count = claimSentences(doc).length;
       const ok = Array.isArray(n.supports) && n.supports.length
         && n.supports.every(i => Number.isInteger(i) && i >= 0 && i < count);
-      if (!ok) err(errors, 'CENTRAL_NO_CLAIM', n.id, `central needs supports: indexes into the ${count} claimSummary sentences`);
+      if (!ok) err(required, 'NO_CLAIM', n.id, `P0 needs supports: indexes into the ${count} claimSummary sentences`);
     }
-    // Spec §7.8: the self-explanation gets feedback like every other question, and the model
-    // answer is what the reader compares against when Claude cannot judge it.
-    if (q.selfExplain && !String(q.selfExplainAnswer ?? '').trim()) {
-      err(errors, 'NO_MODEL_ANSWER', n.id, 'selfExplain has no selfExplainAnswer');
-    }
-    if ('predict' in q && !(typeof q.predict === 'string' && q.predict.trim().endsWith('?'))) {
-      err(errors, 'BAD_PREDICT', n.id, 'quiz.predict must be a single question ending in "?"');
+    for (const s of n.sources ?? []) {
+      if (s.passage && sourceText && !sourceWords.includes(` ${normalizeWords(s.passage).join(' ')} `)) {
+        err(errors, 'PASSAGE_NOT_FOUND', n.id, `passage "${s.passage.slice(0, 60)}" is not in the source text; copy it verbatim`);
+      }
     }
 
     if (locators.length === 0) {
       err(errors, 'UNGROUNDED', n.id, 'node has no source locator to ground its explanations');
     }
 
-    for (const [i, m] of (q.mcq ?? []).entries()) {
-      const where = `mcq[${i}]`;
-      if (!m.explanation) err(errors, 'NO_EXPLANATION', n.id, `${where} has no explanation`);
-
+    for (const [i, m] of (q.check ?? []).entries()) {
+      const where = `check[${i}]`;
       const opts = m.options ?? [];
-      if (opts.length !== 3) err(errors, 'MCQ_OPTION_COUNT', n.id, `${where} has ${opts.length} options, expected exactly 3`);
+      if (m.type === 'tf') {
+        if (opts.map(o => o.text).join() !== 'True,False') err(errors, 'TF_OPTIONS', n.id, `${where} options must be exactly True and False`);
+      } else if (m.type !== 'mcq') err(errors, 'BAD_CHECK_TYPE', n.id, `${where} type "${m.type}" is not mcq or tf`);
+      else if (opts.length !== 3) err(errors, 'MCQ_OPTION_COUNT', n.id, `${where} has ${opts.length} options, expected exactly 3`);
 
       const correct = opts.filter(o => o.correct).length;
       if (correct !== 1) err(errors, 'MCQ_CORRECT_COUNT', n.id, `${where} has ${correct} correct options, expected exactly 1`);
 
       for (const [j, o] of opts.entries()) {
-        if (o.correct) continue;
-        const why = (o.why ?? '').trim();
-        // A why must name a specific misreading, not restate that the option is wrong.
-        if (normalizeWords(why).length < 6) {
-          err(errors, 'MCQ_DISTRACTOR_WHY', n.id, `${where}.options[${j}] has no substantive why`);
-        }
+        // Every option shows its reason, so each must say something: why it holds, or the misreading.
+        if (normalizeWords(o.why ?? '').length < 6) err(errors, 'NO_WHY', n.id, `${where}.options[${j}] has no substantive why`);
       }
 
       if (quotesSource(m.stem ?? '')) err(errors, 'VERBATIM', n.id, `${where} stem quotes the source verbatim`);
@@ -150,6 +143,7 @@ export function checkGraph(doc, errors) {
         err(errors, 'ASSUMES_UNKNOWN', n.id, `assumes "${c}" but nothing introduces it and the diagnostic did not clear it`);
         continue;
       }
+      if (intro.includes('.html#')) continue; // an earlier topic of the pack introduces it
       const introNode = byId.get(intro);
       if (!introNode) {
         err(errors, 'ASSUMES_UNKNOWN', n.id, `assumes "${c}", introduced by missing node "${intro}"`);
@@ -179,8 +173,8 @@ export function checkGraph(doc, errors) {
       if (!String(f.credit ?? '').trim()) err(errors, 'FIGURE_NO_CREDIT', n.id, `figures[${i}] has no credit`);
     }
 
-    if (n.kind === 'core' && !n.wrongTurn) {
-      err(errors, 'NO_WRONG_TURN', n.id, 'core nodes must declare one common wrong turn');
+    if (isTracked(n) && !n.wrongTurn) {
+      err(errors, 'NO_WRONG_TURN', n.id, 'P0 and P1 sections must declare one common wrong turn');
     }
   }
 
@@ -188,7 +182,7 @@ export function checkGraph(doc, errors) {
     const d = byId.get(o.declaredIn);
     const c = byId.get(o.correctedIn);
     if (!d) err(errors, 'UNCORRECTED', o.declaredIn, `oversimplification declared in missing node "${o.declaredIn}"`);
-    if (!c) err(errors, 'UNCORRECTED', o.declaredIn ?? null, `oversimplification corrected in missing node "${o.correctedIn}"`);
+    if (!c && !o.correctedIn?.includes('.html#')) err(errors, 'UNCORRECTED', o.declaredIn ?? null, `oversimplification corrected in missing node "${o.correctedIn}"`);
     if (d && c && c.order <= d.order) {
       err(errors, 'UNCORRECTED', o.declaredIn, `oversimplification is corrected at order ${c.order}, before or at its declaration (${d.order})`);
     }
@@ -197,8 +191,8 @@ export function checkGraph(doc, errors) {
 
 const MAX_CUES = 10;
 const MAX_BLOCK_WORDS = 250;
-// Rule 6.8: explanation words per node, by kind. Core carries the paper; support stays short.
-export const WORD_BUDGET = { prereq: 220, extension: 220, core: 300 };
+// Rule 6.8: explanation words per section; a problem's solution has the same budget to itself.
+export const WORD_BUDGET = 300;
 // The collapsed Details block (spiral.formal) is opt-in depth, but still capped.
 export const DETAILS_BUDGET = 250;
 // What the reader sees: a [title](url) link shows its title, not its URL, whether it renders as a
@@ -206,7 +200,6 @@ export const DETAILS_BUDGET = 250;
 export function visibleWords(text) {
   return normalizeWords(String(text ?? '').replace(/\[([^\]]+)\]\(([a-z]+:\/\/[^\s)]+|[A-Za-z0-9_-]+\.html(?:#[A-Za-z0-9-]+)?)\)/g, '$1')).length;
 }
-const MAX_MCQ = 1;
 const STEP_CUES = 5;
 const CAVEAT_PHRASE = /\b(?:could not be (?:checked|opened|verified|confirmed|read|found)|not found in anything|search snippet|was not seen|do not rely on (?:it|this))\b/i;
 const NARRATION = /\bI(?:'m| am| will|'ll| asked| want you)\b|\b(?:the key insight|the one idea to hold onto|the thing to walk away with|here is where it gets interesting|this is the tricky part|worth (?:slowing down|pausing) on|at its core|TL;DR)\b|\bwill feel (?:slower|harder|worse)\b/i;
@@ -217,41 +210,25 @@ function warn(list, code, nodeId, message) { list.push({ code, nodeId, message }
 
 export function checkWarnings(doc, warnings) {
   const nodes = [...(doc.nodes ?? [])].sort((a, b) => a.order - b.order);
-  // Rule 7.10: the default tutor opens only the sections that carry quiz.predict, and those
-  // should be the few core ones worth predicting. None at all means it never opens with one.
   for (const n of nodes) {
-    const q = n.quiz ?? {};
-    if (!isQuizzed(doc, n) && ((q.mcq ?? []).length || q.selfExplain)) {
-      warn(warnings, 'QUIZ_OFF_CENTRAL', n.id, 'questions on a node quiz time does not ask about; only central nodes are quizzed');
-    }
-    if (isQuizzed(doc, n) && (q.mcq ?? []).length > MAX_MCQ) {
-      warn(warnings, 'TOO_MANY_MCQ', n.id, `${q.mcq.length} multiple-choice questions; a central node gets ${MAX_MCQ}`);
-    }
+    if (n.quiz?.check?.length > 1) warn(warnings, 'TOO_MANY_CHECKS', n.id, `${n.quiz.check.length} quick-check questions; the page asks one`);
   }
-  // Central means the claims rest on it: a few nodes, not most of the paper.
-  const core = nodes.filter(n => n.kind === 'core').length;
-  const central = nodes.filter(n => n.central === true).length;
-  if (!central) warn(warnings, 'NO_CENTRAL', null, 'no node is marked central; quiz time falls back to every core node');
-  else if (central > Math.max(2, Math.ceil(core / 2))) {
-    warn(warnings, 'TOO_MANY_CENTRAL', null, `${central} central nodes of ${core} core; keep it to the ones the claims rest on`);
-  }
-  if (nodes.length && !nodes.some(n => String(n.quiz?.predict ?? '').trim())) {
-    warn(warnings, 'NO_PREDICT', null, 'no node has quiz.predict; the tutor-first page never opens with a prediction');
-  }
-  for (const n of nodes) {
-    if (!isQuizzed(doc, n) && String(n.quiz?.predict ?? '').trim()) {
-      warn(warnings, 'PREDICT_OFF_CENTRAL', n.id, 'quiz.predict on a node that is not central');
-    }
+  // P0 means the claims rest on it: a few sections, not most of the topic.
+  const tracked = nodes.filter(isTracked);
+  const top = tracked.filter(n => n.priority === 0).length;
+  if (!top) warn(warnings, 'NO_P0', null, 'no section is P0; the quick check and the final assessment have nothing to ask');
+  else if (top > Math.max(2, Math.ceil(tracked.length / 2))) {
+    warn(warnings, 'TOO_MANY_P0', null, `${top} P0 sections of ${tracked.length} tracked; keep it to the ones the claims rest on`);
   }
 
-  // Rule 6.8: length follows importance. Visible words are the intuition, the concrete layer and
+  // Rule 6.8: depth is more sections, not longer ones. Visible words are the intuition, the concrete layer and
   // the wrong turn; the formal layer sits collapsed under Details and has its own cap.
   for (const n of nodes) {
-    const budget = WORD_BUDGET[n.kind];
-    if (!budget) continue;
     const words = [n.spiral?.intuition, n.spiral?.concrete, n.wrongTurn?.belief, n.wrongTurn?.correction]
       .reduce((sum, t) => sum + visibleWords(t), 0);
-    if (words > budget) warn(warnings, 'OVER_BUDGET', n.id, `${words} visible words; a ${n.kind} node gets ${budget}`);
+    if (words > WORD_BUDGET) warn(warnings, 'OVER_BUDGET', n.id, `${words} visible words; a section gets ${WORD_BUDGET}`);
+    const solution = visibleWords(n.solution);
+    if (solution > WORD_BUDGET) warn(warnings, 'OVER_BUDGET', n.id, `${solution} words in the solution; it gets ${WORD_BUDGET}`);
     const details = visibleWords(n.spiral?.formal);
     if (details > DETAILS_BUDGET) warn(warnings, 'LONG_DETAILS', n.id, `${details} words under Details; cap is ${DETAILS_BUDGET}`);
   }
@@ -358,27 +335,25 @@ export function checkWarnings(doc, warnings) {
   }
 }
 
-// Top-level sections read Background, then Main, then Going further: the sidebar puts a heading
-// wherever the kind changes, so an extension between two core sections repeats "Main".
-const KIND_RANK = { prereq: 0, core: 1, extension: 2 };
+// Top-level sections read Background, then Main: the sidebar groups them, and the arrow keys follow
+// `order`, so the two must agree.
 function checkKindOrder(doc, errors) {
-  const top = (doc.nodes ?? []).filter(n => !n.parent && n.kind in KIND_RANK).sort((a, b) => a.order - b.order);
-  let last = null;
+  const top = (doc.nodes ?? []).filter(n => !n.parent).sort((a, b) => a.order - b.order);
+  const firstMain = top.find(n => n.kind === 'main');
   for (const n of top) {
-    if (last && KIND_RANK[n.kind] < KIND_RANK[last.kind]) {
-      err(errors, 'KIND_ORDER', n.id, `a ${n.kind} section comes after the ${last.kind} section "${last.id}"; ` +
-        'order top-level sections background, then main (core), then going further (extension)');
+    if (n.kind === 'background' && firstMain && n.order > firstMain.order) {
+      err(errors, 'KIND_ORDER', n.id, `a background section comes after the main section "${firstMain.id}"`);
     }
-    if (!last || KIND_RANK[n.kind] >= KIND_RANK[last.kind]) last = n;
   }
 }
 
-export function verify(doc, sourceText) {
+export function verify(input, sourceText) {
+  const doc = upgrade(input);
   const errors = [];
   const warnings = [];
   checkStructure(doc, errors);
   checkKindOrder(doc, errors);
-  checkQuizzes(doc, sourceText ?? '', errors);
+  checkQuizzes(doc, sourceText ?? '', errors, isLegacy(input) ? warnings : errors);
   checkGraph(doc, errors);
   checkWarnings(doc, warnings);
   return { errors, warnings };

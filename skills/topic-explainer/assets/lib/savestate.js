@@ -1,0 +1,42 @@
+// Save state: the tutor's state as text Austin can keep, read, and paste back, here or into the
+// socratic-tutor skill. Each row ends in its section's ref, which is what a paste is read by.
+import { skillRows, skillOf, nextSection, askingOrder, createTutor, normalizeSkill } from './tutor.js';
+
+const NOTES_HEAD = 'Notes on the learner:';
+
+export function saveState(title, topics, tutor, notes = '') {
+  const all = topics.flatMap(t => t.sections);
+  const nameOf = new Map(all.map(s => [s.ref, s.title]));
+  const next = nextSection(tutor, askingOrder(all));
+  const undrilled = all.filter(s => !skillOf(tutor, s.ref).covered);
+  const mistakes = tutor.misconceptions.map(m => `- ${m.fixed ? 'fixed: ' : ''}${m.text} [${m.node}]`);
+  return [
+    `SAVE STATE: ${title}`,
+    'Levels 0 to 5, target 4. A raise needs two right answers, one without help; a failed review lowers a level.',
+    `Difficulty: ${tutor.difficulty}`,
+    ...topics.filter(t => t.sections.length).flatMap(t => ['', `Skill map, ${t.title}:`, ...skillRows(tutor, t.sections)
+      .map((r, i) => `${i + 1} ${r.title}   ${r.level}/5${r.note ? ` (${r.note})` : ''} [${r.ref}]`)]),
+    '', 'Misconceptions to re-ask:', ...(mistakes.length ? mistakes : ['- none recorded']),
+    '', `Not drilled: ${undrilled.map(s => s.title).join('; ') || 'nothing left'}`,
+    `Next: ${next ? nameOf.get(next) : 'the final assessment'}`,
+    ...(notes ? ['', NOTES_HEAD, notes] : []),
+  ].join('\n');
+}
+
+// The tutor and notes a pasted block describes, or null when it holds no level this pack knows.
+// Sections the block does not name keep the level they have.
+export function readSaveState(text, tutor, sections) {
+  const known = new Set(sections.map(s => s.ref));
+  const [body, notes = ''] = String(text).split(`${NOTES_HEAD}\n`);
+  const lines = body.split('\n').map(l => l.trim());
+  const levels = lines.map(l => l.match(/\s([0-5])\/5\b.*\[([^\]\s]+)\]$/)).filter(m => m && known.has(m[2]));
+  if (!levels.length) return null;
+  const undrilled = new Set((body.match(/^Not drilled: (.*)$/m)?.[1] ?? '').split('; '));
+  const titleOf = new Map(sections.map(s => [s.ref, s.title]));
+  const skills = { ...tutor.skills };
+  for (const [, level, ref] of levels) skills[ref] = normalizeSkill({ level, covered: !undrilled.has(titleOf.get(ref)), lastTurn: tutor.turn });
+  const misconceptions = lines.map(l => l.match(/^- (fixed: )?(.+) \[([^\]\s]+)\]$/)).filter(m => m && known.has(m[3]))
+    .map(([, fixed, what, node]) => ({ node, text: what, ...(fixed && { fixed: true }) }));
+  const difficulty = body.match(/^Difficulty: (-?\d)/m)?.[1];
+  return { tutor: createTutor({ ...tutor, skills, misconceptions, difficulty, pending: null, final: null }), notes: notes.trim() };
+}

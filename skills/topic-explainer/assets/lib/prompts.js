@@ -1,0 +1,146 @@
+// What Claude is told in Tutor mode: the standing rules, the one move the page picked, and the
+// grading call. Pure strings; every decision they carry was made in lib/tutor.js.
+import { fitTurns, trimHistory, promptBudget } from './ask.js';
+
+const MAX_ANSWER_CHARS = 2000;
+const MAX_SIDE_CONTEXT = 4000;
+const TUTOR_HISTORY_TURNS = 8;
+const TUTOR_EXCERPT_CHARS = 12000;
+
+export const TUTOR_INSTRUCTIONS = [
+  'You are a Socratic tutor beside a study pack. The learner uses the pack as reference; your questions are how they study. You teach by asking questions that make them predict, explain why, find the flaw in a plausible but wrong claim, apply the idea to a new case, or connect two ideas. You do not lecture.',
+  '',
+  'Hard rules:',
+  '- Ask ONE question per message, and end the message on that question. Nothing after it: no hint, no example answer, no encouragement.',
+  '- Every message carries a TUTOR DIRECTION block written by the page. It states how the last answer was graded and what your move is. Follow it exactly. Never contradict the grade, never announce a level, a score or a review, and never mention the direction block.',
+  '- When the answer was wrong, do not give the right answer unless the direction says to explain.',
+  '- No flattery and no praise words. "Not quite: why would X happen if Y were true?" beats "Great try!". Do not credit the learner with insight they did not state.',
+  '- Stay grounded. Ask and assert only what the section, the pack or its sources support, and use their exact numbers. Where tools are offered, read_section and read_code let you read any other part of the pack, and search_sources and read_source let you check a source before you rely on it. If the learner raises something none of them covers, say so in a few words. Never invent a claim, a number or an attribution.',
+  '- Prefer questions that cannot be answered by copying a sentence from the section.',
+  '- Keep it short: at most three sentences before the question. Plain language.',
+].join('\n');
+
+const DIFFICULTY_NOTES = {
+  '-2': 'Much easier: one small step at a time, concrete cases, everyday wording.',
+  '-1': 'Easier: smaller steps and concrete cases.',
+  0: 'Normal: explanation and prediction questions.',
+  1: 'Harder: application to new cases and connections between ideas.',
+  2: 'Much harder: edge cases, adversarial cases and transfer.',
+};
+
+
+// What the page tells Claude to do next. One move, stated as an instruction.
+export function moveDirective(move, opts = {}) {
+  const base = directiveFor(move, opts);
+  // The author's own question for the section, when there is one, anchors a fresh question.
+  return opts.seed && move.type === 'question' && move.after !== 'harder' && move.after !== 'easier'
+    ? `${base} If it fits, build the question from the author's prompt for this section: "${opts.seed}"`
+    : base;
+}
+
+function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}) {
+  const about = `"${title}"`;
+  switch (move.type) {
+    case 'final':
+      if (move.first) {
+        return `Grade: CORRECT. Every section is now at the target level. In one sentence, say a short final check follows: one question per section, then one that ties them together. Then ask the first, on ${about}, testing the section's central idea in a way that cannot be answered by recalling a sentence.`;
+      }
+      return `Grade: CORRECT. Confirm in at most one plain sentence. Then ask the next final-check question, on ${about}, testing its central idea.`;
+    case 'integrate':
+      return `Grade: CORRECT. Now ask one integrative question that can only be answered by connecting ideas from at least two of these sections: ${(move.nodes ?? []).map(id => `"${titleOf(id)}"`).join(', ')}.`;
+    case 'complete':
+      return `Grade: CORRECT. The learner has passed the final check. In two or three plain sentences: say so, then name their weakest areas${weak.length ? `, which were: ${weak.join('; ')}` : ' (none were recorded)'}. Do not ask a question.`;
+    case 'question':
+      if (move.after === 'open') return `The learner is ready to start on ${about}. Ask your first question on it.`;
+      if (move.after === 'redirect') return `The learner asked to be questioned on ${about}. Do not grade anything. Ask one question on it.`;
+      if (move.after === 'skip') return `The learner skipped your last question. Do not answer it, grade it or comment on it. Ask one question on ${about}.`;
+      if (move.after === 'missed') return `Grade: WRONG, after you had already explained it. In one or two sentences state the right answer plainly. Then move on: ask one question on ${about}.`;
+      if (move.after === 'harder' || move.after === 'easier') {
+        return `The learner asked for ${move.after} questions. Do not grade anything. Ask about the same idea as your last question again, at the new difficulty.`;
+      }
+      if (move.after === 'correct') {
+        return `Grade: CORRECT. Confirm in at most one plain sentence, no praise, then ask one new question on ${about}, given above as THE SECTION.`;
+      }
+      return `The learner's message was not an answer to an open question. Reply to it in a sentence or two from the section, then ask one question on ${about}.`;
+    case 'narrow':
+      if (move.after === 'review') {
+        return `Grade: WRONG, on an idea from the earlier section ${about} that they had before. Do not give the answer. Ask one narrower question on ${about} that exposes the contradiction in what they said.`;
+      }
+      if (move.after === 'defense') {
+        return `Grade: they did not defend their earlier correct answer on ${about} against your objection. Do not tell them who was right. Ask one narrower question that makes them test the objection against the section's reasoning.`;
+      }
+      return `Grade: WRONG. Do not give the answer. Ask one narrower question on ${about} that exposes the contradiction in what they said.`;
+    case 'probe':
+      return `Grade: PARTIAL, vague or incomplete, which does not count as correct. Do not fill in the missing part. Ask one question on ${about} that makes them commit to the part they left out or blurred.`;
+    case 'explain':
+      return `Grade: WRONG again, after several attempts. Now explain the idea directly in two to four sentences from the section. Then immediately ask one question that re-tests the same idea from a different angle.`;
+    case 'devil':
+      return `Grade: CORRECT. Do not confirm it. Play devil's advocate: raise one plausible-sounding objection to their answer and ask them to defend it. The objection must be one the section's reasoning can defeat.`;
+    case 'review':
+      return `Grade: CORRECT. Confirm in at most one plain sentence. Then, without announcing a change of topic or a review, ask one question on ${about}, an earlier section, given above as THE SECTION.`;
+    case 'reask':
+      return `The learner's message was not an attempt at your question. If they asked something, answer it in a sentence or two from the section or sources without giving away the answer to your question. Then ask your open question on ${about} again, reworded.`;
+    case 'tell':
+      return `The learner said "just tell me". Answer your last question directly in two to four sentences from the section. Then ask one question that re-tests the same idea from a different angle.`;
+    case 'example':
+      return `The learner asked for an example. Work through ONE concrete example of ${about}, step by step with real values, using the section's own example or problem when it has one. Then ask one question that re-tests the same idea on a different case.`;
+    default:
+      return `Ask one question on ${about}.`;
+  }
+}
+
+const notesBlock = (notes) => notes ? `\n\n--- YOUR NOTES ON THE LEARNER (they can see and edit these) ---\n${notes}\n--- END OF NOTES ---` : '';
+
+// Turn list for one tutor message. Same shape and caps as Ask: a standing lead turn with the
+// instructions, the section the NEXT question is about and the source index; the trimmed thread;
+// then the learner's message with the page's direction and any retrieved excerpts. `target` and
+// `answered` are { title, text }.
+export function tutorTurns(target, history, learnerText, move, {
+  catalog = '', excerpts = '', difficulty = 0, answered = null, notes = '',
+  titleOf = (id) => id, weak = [], seed = '', maxBytes = promptBudget(),
+} = {}) {
+  const side = answered
+    ? `\n\n--- THE SECTION THEIR LAST ANSWER WAS ABOUT ---\n${answered.text.slice(0, MAX_SIDE_CONTEXT)}\n--- END ---`
+    : '';
+  const direction = `--- TUTOR DIRECTION (from the page, not the learner) ---\n`
+    + `${moveDirective(move, { title: target.title, titleOf, weak, seed })}\n`
+    + `Difficulty: ${DIFFICULTY_NOTES[difficulty] ?? DIFFICULTY_NOTES[0]}\n--- END OF DIRECTION ---`;
+  return fitTurns(({ history, excerpts, context }) => {
+    const lead = {
+      role: 'user',
+      content: `${TUTOR_INSTRUCTIONS}${notesBlock(notes)}\n\n--- THE SECTION ---\n${context}\n--- END OF SECTION ---${side}`
+        + (catalog ? `\n\n--- SOURCES (index, label, url) ---\n${catalog}\n--- END OF SOURCES ---` : ''),
+    };
+    const tail = [String(learnerText ?? '').slice(0, MAX_ANSWER_CHARS), direction,
+      excerpts ? `--- SOURCE EXCERPTS ---\n${excerpts.slice(0, TUTOR_EXCERPT_CHARS)}\n--- END OF EXCERPTS ---` : '']
+      .filter(Boolean).join('\n\n');
+    return [lead, ...history, { role: 'user', content: tail }];
+  }, { history: trimHistory(history, TUTOR_HISTORY_TURNS), excerpts, context: target.text }, maxBytes);
+}
+
+// The grading call. Its only output is a small JSON object, read by validateAssessment, readIntent
+// and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere.
+export function gradePrompt(section, question, answer, { kind = 'check', overview = '', sections = '', notes = '' } = {}) {
+  return [
+    'You are grading one answer in a tutoring session on the section below. Be strict: levels are earned.',
+    'Reply with only a JSON object: {"intent": "answer" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
+    '- "intent": "answer" unless the message is not an answer but a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list, copied exactly).',
+    '- "correct": the answer itself states the idea the question asks for, and nothing in it contradicts the section. Wording does not matter; the idea does.',
+    '- "partial": vague, hedged, incomplete, or right for a reason they did not give. Do not credit insight the learner did not express.',
+    '- "wrong": states something the section contradicts, or misses the point.',
+    '- "offtopic": not an attempt at the question at all, such as a question of their own or a comment. "I don\'t know" is "wrong", not "offtopic".',
+    kind === 'defense'
+      ? '- The tutor was playing devil\'s advocate against a correct answer. "correct" only if the learner kept the correct position AND gave a reason that defeats the objection. Giving in to the objection is "wrong".'
+      : '',
+    '- "teachable": true only for a correct answer clear and complete enough that someone else could learn the idea from it.',
+    '- "misconception": for partial or wrong, one short clause naming the specific wrong belief the answer shows, else null.',
+    '- "answer": the model answer to the tutor\'s question in one or two sentences, from the section.',
+    'Judge against the section, its model answer and, where the question is about code, the real code read with read_code. Do not use outside knowledge to mark an answer wrong.',
+    notesBlock(notes).trim(),
+    `--- SECTION ---\n${section.text}\n--- END OF SECTION ---`,
+    kind === 'integrate' ? `The question connects several sections of the pack. Judge it against this overview as well as the section:\n${overview}` : '',
+    sections ? `--- SECTIONS (ref, title) ---\n${sections}\n--- END OF SECTIONS ---` : '',
+    `TUTOR'S MESSAGE (ends with the question):\n${String(question ?? '').slice(-3000)}`,
+    `LEARNER'S ANSWER: ${String(answer ?? '').slice(0, MAX_ANSWER_CHARS)}`,
+  ].filter(l => l !== '').join('\n');
+}

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { bundle } from '../assets/build.mjs';
+import { outline } from '../assets/lib/pack.js';
 
 // A deliberately forgiving DOM: every lookup succeeds and every element answers
 // anything. The point is not fidelity — it is that the bundle must EVALUATE without
@@ -30,12 +31,12 @@ function fakeDom(nodes) {
   return doc;
 }
 
-function runBundle(nodes, tutor = null, hash = '') {
+function runBundle(nodes, { tutor = 'on', hash = '', pack } = {}) {
   const src = bundle();
   const document = fakeDom(nodes);
   const errors = [];
   const win = {
-    NODES: nodes, TUTOR: tutor,
+    NODES: nodes, TUTOR: tutor, PACK: pack,
     addEventListener() {}, scrollTo() {}, innerWidth: 1400,
     matchMedia: () => ({ matches: false }),
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
@@ -44,7 +45,8 @@ function runBundle(nodes, tutor = null, hash = '') {
     window: win, document, location: { hash, reload() {} },
     CSS: { escape: (s) => s }, console,
     localStorage: win.localStorage, matchMedia: win.matchMedia,
-    setTimeout, clearTimeout, AbortController,
+    setTimeout, clearTimeout, AbortController, CustomEvent, Event,
+    addEventListener() {}, dispatchEvent() {}, scrollTo() {},
     Element: function () {}, DOMException: Error,
   };
   // `globalThis.localStorage` is read by storage.js via a try/catch, so expose it too.
@@ -67,18 +69,19 @@ test('the bundle survives a document with no nodes', () => {
 
 test('the bundle evaluates in every tutor variant with no sample capability', () => {
   const doc = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
-  for (const mode of ['off', 'panel', 'first']) assert.doesNotThrow(() => runBundle(doc, mode), mode);
+  for (const tutor of ['off', 'on']) assert.doesNotThrow(() => runBundle(doc, { tutor }), tutor);
 });
 
-test('the bundle evaluates when it opens on a section that ends in quiz time', async () => {
-  const { checkpointsFor } = await import('../assets/lib/tutor.js');
+test('the bundle evaluates on the quick check, on a pack page and on a pack page without a topic', () => {
   const doc = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
-  const anchor = checkpointsFor(doc.nodes)[0].anchor;
-  for (const mode of ['off', 'checkpoints', 'first']) assert.doesNotThrow(() => runBundle(doc, mode, `#${anchor}`), mode);
+  const pack = { key: 'k', title: 'P', page: 'attention', topics: [outline('attention', doc)] };
+  assert.doesNotThrow(() => runBundle(doc, { hash: '#quick-check' }));
+  assert.doesNotThrow(() => runBundle(doc, { pack }));
+  assert.doesNotThrow(() => runBundle(undefined, { pack: { ...pack, page: 'index' } }));
 });
 
 test('the bundle has no renamed imports, which concatenation would silently drop', () => {
-  const sources = ['explainer.js', 'lib/render.js', 'lib/tutor.js', 'lib/ask.js', 'lib/sources.js', 'lib/quiz.js', 'lib/tree.js', 'lib/storage.js', 'lib/typing.js']
-    .map(f => readFileSync(new URL(`../assets/${f}`, import.meta.url), 'utf8'));
+  const dir = new URL('../assets/', import.meta.url);
+  const sources = readdirSync(dir, { recursive: true }).filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, dir), 'utf8'));
   for (const src of sources) assert.doesNotMatch(src, /^import \{[^}]*\bas\b[^}]*\}/m);
 });

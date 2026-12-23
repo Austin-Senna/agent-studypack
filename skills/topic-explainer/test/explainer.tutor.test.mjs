@@ -1,37 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { trackedNodes, upgrade } from '../assets/lib/schema.js';
 import {
-  checkpointsFor, createRound, startRound, applyRound, recordRoundMcq, talkTargets, TALK_PER_ROUND,
-  trackedNodes, placement, placeTutor, diagnosticLine, weakestAreas, PLACEMENT_LEVEL,
-  tutorVariant, createTutor, skillOf, levelOf, validateAssessment, canRaise, applyAssessment, applyPageSignal,
-  pickReview, openMove, tellMove, difficultyMove, parseCommand, pretestQuestion, needsPretest, recordPretest,
-  pretestMove, skillRows, overallPercent, levelChangeCopy, saveState, tutorTurns, gradePrompt, moveDirective,
-  explainAfter, TUTOR_INSTRUCTIONS, LEVEL_NAMES,
+  placement, diagnosticLine, weakestAreas, createTutor, skillOf, levelOf, validateAssessment, readIntent, modelAnswer,
+  canRaise, nextLevel, askingOrder, nextSection, pickReview, applyAssessment, applyPageSignal, openMove, tellMove,
+  difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, LEVEL_NAMES,
 } from '../assets/lib/tutor.js';
-import { renderMcqs, renderSidebar, renderChat, renderNode, renderSkillMap, renderSaveState, renderCheckpoint } from '../assets/lib/render.js';
+import { TUTOR_INSTRUCTIONS, tutorTurns, gradePrompt, moveDirective } from '../assets/lib/prompts.js';
+import { nodeContext } from '../assets/lib/ask.js';
 import { buildHtml } from '../assets/build.mjs';
 
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
 const ids = () => doc().nodes.map(n => n.id);
+const sectionOf = (id) => { const n = doc().nodes.find(x => x.id === id); return { title: n.title, text: nodeContext(doc().meta, n) }; };
 const A = 'scaled-dot-product';
 const B = 'multi-head';
 const right = { result: 'correct', teachable: false, misconception: null };
 const wrong = { result: 'wrong', teachable: false, misconception: 'thinks scaling prevents overflow' };
 
-// Open a question on `id`, then feed verdicts; returns the last step.
-function run(start, id, verdicts, { focus = id, order = ids() } = {}) {
-  let step = openMove(start, id);
-  for (const v of verdicts) step = applyAssessment(step.tutor, v, { focus, order });
+// Ask about `id` and feed verdicts, asking about it again whenever the tutor has moved on; returns
+// the last step.
+function run(start, id, verdicts, { order = ids() } = {}) {
+  let step = { tutor: start };
+  for (const v of verdicts) {
+    if (step.tutor.pending?.node !== id) step = openMove(step.tutor, id);
+    step = applyAssessment(step.tutor, v, { order });
+  }
   return step;
 }
-
-test('the variant falls back to tutor-first for anything unknown', () => {
-  assert.equal(tutorVariant('first'), 'first');
-  assert.equal(tutorVariant('off'), 'off');
-  assert.equal(tutorVariant(undefined), 'first');
-  assert.equal(tutorVariant('nonsense'), 'first');
-});
 
 test('state restored from storage is normalized, whatever storage held', () => {
   const t = createTutor({ skills: { x: { level: 99, evidence: [{ kind: 'bogus' }, { kind: 'recall' }] } }, difficulty: 7, pending: { node: 3 } });
@@ -39,7 +36,7 @@ test('state restored from storage is normalized, whatever storage held', () => {
   assert.deepEqual(t.skills.x.evidence, [{ kind: 'recall' }]);
   assert.equal(t.difficulty, 2);
   assert.equal(t.pending, null);
-  assert.deepEqual(createTutor('garbage').thread, []);
+  assert.deepEqual(createTutor('garbage').recall, []);
   assert.equal(levelOf(createTutor(null), 'missing'), 0);
 });
 
@@ -56,7 +53,7 @@ test('a grade that is not exactly the expected shape is no grade', () => {
 test('no grade and an off-topic message change nothing and re-ask the open question', () => {
   const opened = openMove(createTutor(), A);
   for (const verdict of [null, { result: 'offtopic', teachable: false, misconception: null }]) {
-    const step = applyAssessment(opened.tutor, verdict, { focus: A, order: ids() });
+    const step = applyAssessment(opened.tutor, verdict, { order: ids() });
     assert.equal(step.move.type, 'reask');
     assert.deepEqual(step.changes, []);
     assert.deepEqual(step.tutor.skills[A], opened.tutor.skills[A]);
@@ -80,7 +77,7 @@ test('two unprompted right answers raise exactly one level and spend the evidenc
 test('the transition does not mutate the state it was given', () => {
   const opened = openMove(createTutor(), A).tutor;
   const snapshot = structuredClone(opened);
-  applyAssessment(opened, right, { focus: A, order: ids() });
+  applyAssessment(opened, right, { order: ids() });
   assert.deepEqual(opened, snapshot);
 });
 
@@ -93,11 +90,11 @@ test('a right answer after a miss is prompted, and two prompted answers do not r
 
 test('a right answer straight after "just tell me" is not unprompted recall', () => {
   let step = openMove(createTutor(), A);
-  step = tellMove(step.tutor, A);
+  step = tellMove(step.tutor);
   assert.equal(step.move.type, 'tell');
-  step = applyAssessment(step.tutor, right, { focus: A, order: ids() });
+  step = applyAssessment(step.tutor, right, { order: ids() });
   assert.deepEqual(skillOf(step.tutor, A).evidence.map(e => e.kind), ['prompted']);
-  step = applyAssessment(step.tutor, right, { focus: A, order: ids() });
+  step = run(step.tutor, A, [right]);
   assert.deepEqual(step.changes, [{ node: A, from: 0, to: 1 }], 'the next clean answer is recall and completes the pair');
 });
 
@@ -109,7 +106,7 @@ test('wrong answers narrow first and explain only on the third miss, then re-tes
   const three = run(createTutor(), A, [wrong, wrong, wrong]);
   assert.equal(three.move.type, 'explain');
   assert.equal(skillOf(three.tutor, A).told, true);
-  const after = applyAssessment(three.tutor, right, { focus: A, order: ids() });
+  const after = applyAssessment(three.tutor, right, { order: ids() });
   assert.deepEqual(skillOf(after.tutor, A).evidence.map(e => e.kind), ['prompted']);
   assert.equal(levelOf(three.tutor, A), 0, 'ordinary misses never lower a level');
 });
@@ -125,17 +122,17 @@ test('"easier" explains one miss sooner', () => {
   assert.equal(explainAfter(0), 3);
   assert.equal(explainAfter(-1), 2);
   let step = openMove(createTutor(), A);
-  step = difficultyMove(step.tutor, -1, A);
+  step = difficultyMove(step.tutor, -1);
   assert.equal(step.tutor.difficulty, -1);
   assert.equal(step.move.after, 'easier');
-  step = applyAssessment(step.tutor, wrong, { focus: A, order: ids() });
-  step = applyAssessment(step.tutor, wrong, { focus: A, order: ids() });
+  step = applyAssessment(step.tutor, wrong, { order: ids() });
+  step = applyAssessment(step.tutor, wrong, { order: ids() });
   assert.equal(step.move.type, 'explain');
 });
 
 test('difficulty is clamped and changing it grades nothing', () => {
-  let t = createTutor();
-  for (let i = 0; i < 5; i++) t = difficultyMove(t, 1, A).tutor;
+  let t = openMove(createTutor(), A).tutor;
+  for (let i = 0; i < 5; i++) t = difficultyMove(t, 1).tutor;
   assert.equal(t.difficulty, 2);
   assert.equal(t.turn, 0);
   assert.deepEqual(skillOf(t, A).evidence, []);
@@ -150,7 +147,7 @@ test('every third unprompted right answer is pushed back on', () => {
 test('an answer abandoned under pressure loses the credit it earned', () => {
   const pushed = run(createTutor(), A, [right, right, right]); // level 1, one recall banked, devil open
   assert.deepEqual(skillOf(pushed.tutor, A).evidence.map(e => e.kind), ['recall']);
-  const caved = applyAssessment(pushed.tutor, wrong, { focus: A, order: ids() });
+  const caved = applyAssessment(pushed.tutor, wrong, { order: ids() });
   assert.deepEqual(skillOf(caved.tutor, A).evidence, []);
   assert.equal(caved.move.type, 'narrow');
   assert.equal(levelOf(caved.tutor, A), 1, 'a failed defense takes the credit back, not the level');
@@ -158,10 +155,10 @@ test('an answer abandoned under pressure loses the credit it earned', () => {
 
 test('a held defense marks the answer it defended and adds no second check', () => {
   const pushed = run(createTutor(), A, [right, right, right]); // level 1, one recall banked, devil open
-  const held = applyAssessment(pushed.tutor, right, { focus: A, order: ids() });
+  const held = applyAssessment(pushed.tutor, right, { order: ids() });
   assert.deepEqual(held.changes, [], 'one question pushed on is still one check');
   assert.deepEqual(skillOf(held.tutor, A).evidence, [{ kind: 'recall', defended: true }]);
-  const next = applyAssessment(held.tutor, right, { focus: A, order: ids() });
+  const next = run(held.tutor, A, [right]);
   assert.deepEqual(next.changes, [{ node: A, from: 1, to: 2 }], 'a second, independent question raises');
 });
 
@@ -170,10 +167,10 @@ test('a raise waits on the defense: caving takes the credit back before it is sp
   const pushed = run(at1, A, [right]); // this recall would raise, but it is the third: devil first
   assert.equal(pushed.move.type, 'devil');
   assert.deepEqual(pushed.changes, []);
-  const caved = applyAssessment(pushed.tutor, wrong, { focus: A, order: ids() });
+  const caved = applyAssessment(pushed.tutor, wrong, { order: ids() });
   assert.equal(levelOf(caved.tutor, A), 1);
   assert.deepEqual(skillOf(caved.tutor, A).evidence, [{ kind: 'prompted' }]);
-  const held = applyAssessment(pushed.tutor, right, { focus: A, order: ids() });
+  const held = applyAssessment(pushed.tutor, right, { order: ids() });
   assert.deepEqual(held.changes, [{ node: A, from: 1, to: 2 }]);
 });
 
@@ -191,27 +188,29 @@ test('a review comes due on an expanding interval and never for the section in f
     a: { level: 1, covered: true, lastTurn: 6 },  // interval 3, overdue 1.33
     b: { level: 2, covered: true, lastTurn: 1 },  // interval 6, overdue 1.5
     c: { level: 3, covered: true, lastTurn: 2 },  // interval 12, not due
-    d: { level: 0, covered: true, lastTurn: 0 },  // nothing to lose yet
+    d: { level: 0, covered: true, lastTurn: 9 },  // answered a moment ago
   } });
   assert.equal(pickReview(t, ['a', 'b', 'c', 'd'], 'x'), 'b');
   assert.equal(pickReview(t, ['a', 'b', 'c', 'd'], 'b'), 'a');
   assert.equal(pickReview({ ...t, lastReviewTurn: 9 }, ['a', 'b', 'c', 'd'], 'x'), null, 'reviews are spaced apart');
+  const missed = { ...t, skills: { ...t.skills, d: { level: 0, covered: true, lastTurn: 0 } } };
+  assert.equal(pickReview(missed, ['a', 'b', 'c', 'd'], 'x'), 'd', 'a section missed at level 0 comes back too');
   assert.equal(pickReview(createTutor(), ['a'], 'x'), null);
 });
 
 test('a due review is interleaved after a right answer, and passing it counts as unprompted', () => {
   const start = createTutor({ turn: 9, skills: { [A]: { level: 2, covered: true, lastTurn: 1, evidence: [{ kind: 'prompted' }] } } });
-  const step = run(start, B, [right], { focus: B });
+  const step = run(start, B, [right]);
   assert.equal(step.move.type, 'review');
   assert.deepEqual(step.tutor.pending, { node: A, kind: 'review' });
-  const passed = applyAssessment(step.tutor, right, { focus: B, order: ids() });
+  const passed = applyAssessment(step.tutor, right, { order: ids() });
   assert.deepEqual(passed.changes, [{ node: A, from: 2, to: 3 }]);
-  assert.equal(passed.move.node, B, 'after the review the tutor returns to the section in focus');
+  assert.equal(passed.move.type, 'question', 'after the review the tutor goes on to the next section');
 });
 
 test('a failed review lowers the level, clears the evidence and revisits the section', () => {
   const start = createTutor({ turn: 9, skills: { [A]: { level: 2, covered: true, lastTurn: 1, evidence: [{ kind: 'recall' }] } } });
-  const step = run(start, B, [right, wrong], { focus: B });
+  const step = applyAssessment(run(start, B, [right]).tutor, wrong, { order: ids() });
   assert.deepEqual(step.changes, [{ node: A, from: 2, to: 1 }]);
   assert.equal(levelOf(step.tutor, A), 1);
   assert.deepEqual(skillOf(step.tutor, A).evidence, []);
@@ -254,104 +253,34 @@ test('quiz signals stop counting at level 3', () => {
 });
 
 test('commands are matched whole, never found inside an answer', () => {
-  assert.equal(parseCommand('Harder'), 'harder');
-  assert.equal(parseCommand(' just tell me. '), 'tell');
-  assert.equal(parseCommand('show progress'), 'progress');
-  assert.equal(parseCommand('save state'), 'save');
+  for (const [text, action] of [['Harder', 'harder'], [' just tell me. ', 'tell'], ['show progress', 'progress'], ['save state', 'save'],
+    ['Skip', 'skip'], ['why this question?', 'why'], ['show me an example', 'example']]) assert.deepEqual(parseCommand(text), { action });
+  assert.deepEqual(parseCommand('Quiz me on multi-head attention'), { action: 'redirect', about: 'multi head attention' });
   assert.equal(parseCommand('it gets harder to train'), null);
   assert.equal(parseCommand(''), null);
 });
 
-test('a pretest guess is never evidence and never moves a level', () => {
-  const t = recordPretest(createTutor(), A, { guess: 'softmax saturates', question: 'Why scale?' });
-  assert.deepEqual(t.pretests[A], { guess: 'softmax saturates', question: 'Why scale?' });
-  assert.deepEqual(skillOf(t, A).evidence, []);
-  assert.equal(levelOf(t, A), 0);
-  assert.equal(t.turn, 0);
-  const step = pretestMove(t, A);
-  assert.equal(step.move.type, 'pretest');
-  assert.deepEqual(step.changes, []);
-  assert.equal(step.tutor.pending, null, 'the reply to a prediction is a statement, not a question');
-  // The section was just revealed, so the first right answer after it is prompted.
-  const after = run(step.tutor, A, [right]);
-  assert.deepEqual(skillOf(after.tutor, A).evidence.map(e => e.kind), ['prompted']);
-});
-
-test('a pretest is asked once per section, skipping counts as done, and it can be turned off', () => {
-  const t = createTutor();
-  const nodeA = doc().nodes.find(n => n.id === A);
-  const nodeB = doc().nodes.find(n => n.id === B);
-  assert.equal(needsPretest(t, nodeA), true);
-  const skipped = recordPretest(t, A, { guess: '   ' });
-  assert.deepEqual(skipped.pretests[A], { skipped: true });
-  assert.equal(needsPretest(skipped, nodeA), false);
-  assert.equal(needsPretest(skipped, nodeB), true);
-  assert.equal(needsPretest({ ...t, pretestOff: true }, nodeB), false);
-});
-
-test("\"I don't know\" on a prediction is recorded as its own answer, never as evidence", () => {
-  const nodeA = doc().nodes.find(x => x.id === A);
-  const t = recordPretest(createTutor(), A, { guess: 'ignored', question: 'Why scale?', unknown: true });
-  assert.deepEqual(t.pretests[A], { unknown: true, question: 'Why scale?' });
-  assert.deepEqual(skillOf(t, A).evidence, []);
-  assert.equal(skillOf(t, A).told, false, 'nothing was guessed, so nothing was told');
-  assert.equal(needsPretest(t, nodeA), false);
-  const html = renderNode(nodeA, { prediction: t.pretests[A] });
-  assert.match(html, /you did not know yet/);
-});
-
-test("every quiz question offers a real \"I don't know\" option", () => {
-  const nodeA = doc().nodes.find(x => x.id === A && x.quiz?.mcq?.length) ?? doc().nodes.find(x => x.quiz?.mcq?.length);
-  assert.match(renderMcqs(nodeA), /data-option-unknown>I don't know</);
-});
-
-test('a section without quiz.predict opens straight into its body', () => {
-  const found = doc().nodes.find(x => x.id === A);
-  const plain = { ...found, quiz: { ...found.quiz, predict: undefined } };
-  assert.equal(pretestQuestion(plain), null);
-  assert.equal(needsPretest(createTutor(), plain), false);
-  assert.equal(pretestQuestion({ quiz: { predict: '   ' } }), null);
-});
-
-test('the skill map lists every section in reading order with depth, level and focus', () => {
-  const t = createTutor({ skills: { [A]: { level: 3, covered: true } } });
-  const rows = skillRows(t, doc().nodes, A);
-  assert.equal(rows.length, doc().nodes.length);
-  const a = rows.find(r => r.id === A);
-  assert.deepEqual([a.level, a.name, a.focus, a.depth], [3, 'can do with help', true, 0]);
-  assert.equal(rows.find(r => r.id === B).depth, 1);
-  assert.equal(overallPercent(t, doc().nodes), Math.round(300 / (5 * doc().nodes.length)));
-  assert.equal(overallPercent(t, []), 0);
-});
-
-test('level changes are announced with the scale wording', () => {
-  assert.equal(levelChangeCopy({ from: 2, to: 3 }, 'Attention'), 'Level up: Attention 2 → 3 (can do with help)');
-  assert.match(levelChangeCopy({ from: 2, to: 1 }, 'Attention'), /^Level down/);
+test('the skill map gives every section its level and what raises it, and counts the confirmed', () => {
+  const t = createTutor({ skills: { a: { level: 3, covered: true, evidence: [{ kind: 'recall' }] }, b: { level: 4 } }, misconceptions: [{ node: 'a', text: 'x', fixed: true }] });
+  const rows = skillRows(t, [{ ref: 'a', title: 'A' }, { ref: 'b', title: 'B' }, { ref: 'c', title: 'C' }]);
+  assert.deepEqual([rows[0].level, rows[0].name, rows[0].half, rows[0].text, rows[0].note], [3, 'can do with help', true, 'Level 4: one more right answer', 'fixed: x']);
+  assert.equal(rows[2].text, 'Level 1: two right answers, one without help');
+  assert.equal(confirmedCount(rows), 1);
   assert.equal(LEVEL_NAMES.length, 6);
 });
 
-test('save state carries topic, levels, misconceptions and coverage for a terminal resume', () => {
-  const t = createTutor({
-    skills: { [A]: { level: 3, covered: true } },
-    misconceptions: [{ node: A, text: 'thinks scaling prevents overflow' }],
-    difficulty: 1,
-  });
-  const block = saveState(doc().meta, doc().nodes, t, A);
-  assert.match(block, /^Topic: Attention Is All You Need/);
-  assert.match(block, /Target: 4\/5 \. Difficulty: harder/);
-  assert.match(block, /- \[3\/5\] Scaled dot-product attention {2}<- current focus/);
-  assert.match(block, /\n {2}- \[0\/5\] /, 'children are indented under their parent');
-  assert.match(block, /- Scaled dot-product attention: thinks scaling prevents overflow/);
-  assert.match(block, /Covered \(at least one graded answer\): Scaled dot-product attention/);
-  assert.match(block, /Not yet covered: /);
-  assert.ok(!block.includes('—'), 'no em dashes');
-  assert.match(saveState(doc().meta, doc().nodes, createTutor(), A), /- none recorded/);
+test('what the next level needs follows the evidence rules exactly', () => {
+  const skill = (level, ...kinds) => skillOf({ skills: { x: { level, evidence: kinds.map(kind => ({ kind })) } } }, 'x');
+  assert.deepEqual(nextLevel(skill(1, 'prompted')), { half: true, text: 'Level 2: one right answer without help' });
+  assert.deepEqual(nextLevel(skill(2, 'mcq')), { half: true, text: 'Level 3: one right answer without help' });
+  assert.equal(nextLevel(skill(3, 'mcq')).half, false, 'the quick check no longer counts here');
+  assert.match(nextLevel(skill(4)).text, /pushback/);
+  assert.equal(nextLevel(skill(5)).text, 'Top level');
 });
 
 test('the tutor prompt leads with the rules and the section, and ends on the direction', () => {
-  const n = doc().nodes.find(x => x.id === A);
-  const turns = tutorTurns(doc().meta, n, [], 'because of overflow', { type: 'narrow', node: A, kind: 'check' },
-    { catalog: '[0] Paper <u>', excerpts: 'EXCERPT', difficulty: 1 });
+  const turns = tutorTurns(sectionOf(A), [], 'because of overflow', { type: 'narrow', node: A, kind: 'check' },
+    { catalog: '[0] Paper <u>', excerpts: 'EXCERPT', difficulty: 1, notes: 'NOTES' });
   assert.equal(turns[0].role, 'user');
   assert.ok(turns[0].content.includes(TUTOR_INSTRUCTIONS));
   assert.match(turns[0].content, /Scaled dot-product attention/);
@@ -361,6 +290,7 @@ test('the tutor prompt leads with the rules and the section, and ends on the dir
   assert.match(tail, /Grade: WRONG\. Do not give the answer/);
   assert.match(tail, /Difficulty: Harder/);
   assert.match(tail, /EXCERPT/);
+  assert.match(turns[0].content, /YOUR NOTES ON THE LEARNER[^\n]*\nNOTES/);
 });
 
 test('the rules cover one question, no flattery, grounding and the source tools', () => {
@@ -372,11 +302,10 @@ test('the rules cover one question, no flattery, grounding and the source tools'
 });
 
 test('history is trimmed, level notes never reach Claude, and a review carries both sections', () => {
-  const nodes = doc().nodes;
   const history = [{ role: 'note', content: 'Level up' }];
   for (let i = 0; i < 12; i++) history.push({ role: 'user', content: 'u' + i }, { role: 'assistant', content: 'a' + i, tier: 'quick' });
-  const turns = tutorTurns(doc().meta, nodes.find(n => n.id === A), history, 'answer',
-    { type: 'review', node: A, kind: 'review' }, { answered: nodes.find(n => n.id === B) });
+  const turns = tutorTurns(sectionOf(A), history, 'answer',
+    { type: 'review', node: A, kind: 'review' }, { answered: sectionOf(B) });
   assert.equal(turns.length, 10);
   assert.ok(turns.every(t => t.role === 'user' || t.role === 'assistant'));
   assert.deepEqual(Object.keys(turns[2]), ['role', 'content']);
@@ -384,59 +313,52 @@ test('history is trimmed, level notes never reach Claude, and a review carries b
   assert.match(turns.at(-1).content, /without announcing a change of topic or a review/);
 });
 
-test('every move has a direction, and the pretest one carries the prediction', () => {
-  for (const type of ['question', 'narrow', 'probe', 'explain', 'devil', 'review', 'reask', 'tell', 'pretest']) {
+test('every move has a direction', () => {
+  for (const type of ['question', 'narrow', 'probe', 'explain', 'devil', 'review', 'reask', 'tell', 'example']) {
     assert.ok(moveDirective({ type }, { title: 'T' }).length > 20, type);
   }
-  const d = moveDirective({ type: 'pretest' }, { title: 'T', guess: 'my guess', question: 'the q' });
-  assert.match(d, /my guess/);
-  assert.match(d, /the q/);
-  assert.match(d, /without grading it/);
   assert.match(moveDirective({ type: 'explain' }, { title: 'T' }), /re-tests the same idea from a different angle/);
   assert.match(moveDirective({ type: 'devil' }, { title: 'T' }), /Do not confirm it/);
 });
 
 test('the grading prompt asks for JSON only, is strict, and tightens for a defense', () => {
-  const n = doc().nodes.find(x => x.id === A);
-  const p = gradePrompt(doc().meta, n, 'Why divide by sqrt(d_k)?', 'to stop overflow');
+  const n = sectionOf(A);
+  const p = gradePrompt(n, 'Why divide by sqrt(d_k)?', 'to stop overflow');
   assert.match(p, /Reply with only a JSON object/);
   assert.match(p, /"correct" \| "partial" \| "wrong" \| "offtopic"/);
   assert.match(p, /Do not credit insight the learner did not express/);
   assert.match(p, /LEARNER'S ANSWER: to stop overflow/);
   assert.ok(!/devil's advocate/.test(p));
-  assert.match(gradePrompt(doc().meta, n, 'q', 'a', 'defense'), /devil's advocate/);
+  assert.match(gradePrompt(n, 'q', 'a', { kind: 'defense' }), /devil's advocate/);
 });
 
-test('the sidebar shows levels only when the tutor is in use', () => {
-  const plain = renderSidebar(doc().nodes, { currentId: A });
-  assert.ok(!plain.includes('class="lvl"'));
-  const html = renderSidebar(doc().nodes, { currentId: A, levels: new Map([[A, 3], [B, 0]]) });
-  assert.match(html, /data-lvl="3"[^>]*aria-label="Level 3 of 5: can do with help"/);
-  assert.match(html, /data-lvl="0"/);
-  assert.equal(html.match(/data-lvl=/g).length, 2, 'untracked sections carry no meter');
+test('tracked sections are the P0 and P1 ideas, in reading order', () => {
+  const d = doc();
+  assert.deepEqual(trackedNodes(d.nodes).map(n => n.id), [A, B], 'background and P2 are never tracked');
+  d.nodes.find(n => n.id === B).role = 'example';
+  assert.deepEqual(trackedNodes(d.nodes).map(n => n.id), [A]);
 });
 
-test('the skill map tracks central nodes, falling back to core, then to every node', () => {
-  const nodes = doc().nodes;
-  assert.deepEqual(trackedNodes(nodes).map(n => n.id), nodes.filter(n => n.central).map(n => n.id));
-  const unmarked = nodes.map(({ central, supports, ...n }) => n);
-  assert.deepEqual(trackedNodes(unmarked).map(n => n.kind), unmarked.filter(n => n.kind === 'core').map(() => 'core'));
-  const legacy = unmarked.map(n => ({ ...n, kind: 'prereq' }));
-  assert.equal(trackedNodes(legacy).length, nodes.length);
+test('an old document maps once: kinds to priorities, quiz fields to the new ones', () => {
+  const old = JSON.parse(readFileSync(new URL('./fixtures/attention.legacy.nodes.json', import.meta.url)));
+  const up = upgrade(old);
+  assert.deepEqual(up.nodes.map(n => [n.kind, n.priority]), [['background', 1], ['main', 0], ['main', 0], ['main', 2]]);
+  const [was, now] = [old, up].map(d => d.nodes.find(n => n.id === A).quiz);
+  assert.equal(now.ask, was.selfExplain);
+  assert.equal(now.askAnswer, was.selfExplainAnswer);
+  assert.equal(now.check[0].type, 'mcq');
+  assert.equal(now.check[0].options.find(o => o.correct).why, was.mcq[0].options.find(o => o.correct).why || was.mcq[0].explanation);
+  assert.ok(!('predict' in now) && !('mcq' in now));
+  assert.equal(upgrade(up), up, 'a new document is left alone');
+  delete old.nodes[2].central;
+  assert.equal(upgrade(old).nodes[2].priority, 1);
 });
 
-test('the diagnostic places a known core concept at level 2, once, and never lowers a level', () => {
+test('the diagnostic places a known main section at level 2, never a background one', () => {
   const d = doc();
   d.concepts = { ...d.concepts, attention: { introducedBy: A }, dots: { introducedBy: 'prereq-dot-product' } };
   d.diagnostic = { results: [{ concept: 'attention', known: true }, { concept: 'dots', known: true }, { concept: 'x', known: false }] };
-  assert.deepEqual(placement(d), { [A]: PLACEMENT_LEVEL }, 'prereqs are not placed: they are not tracked');
-  const placed = placeTutor(createTutor(), placement(d));
-  assert.equal(levelOf(placed, A), 2);
-  assert.equal(placed.placed, true);
-  const earned = createTutor({ skills: { [A]: { level: 4 } } });
-  assert.equal(levelOf(placeTutor(earned, placement(d)), A), 4);
-  const again = placeTutor({ ...placed, skills: { [A]: { level: 0 } } }, placement(d));
-  assert.equal(levelOf(again, A), 0, 'placement happens once');
+  assert.deepEqual(placement(d, trackedNodes(d.nodes)), [A]);
   assert.match(diagnosticLine(d), /knows attention, dots; did not know x/);
 });
 
@@ -447,12 +369,12 @@ test('with every tracked node at target, a right answer starts the final assessm
   assert.equal(step.move.type, 'final');
   assert.equal(step.move.first, true);
   assert.deepEqual(step.tutor.pending, { node: A, kind: 'final' });
-  const second = applyAssessment(step.tutor, right, { focus: A, order });
+  const second = applyAssessment(step.tutor, right, { order });
   assert.deepEqual(second.move, { type: 'final', node: B, kind: 'final' });
-  const integrate = applyAssessment(second.tutor, right, { focus: A, order });
+  const integrate = applyAssessment(second.tutor, right, { order });
   assert.equal(integrate.move.type, 'integrate');
   assert.deepEqual(integrate.move.nodes, order);
-  const done = applyAssessment(integrate.tutor, right, { focus: A, order });
+  const done = applyAssessment(integrate.tutor, right, { order });
   assert.equal(done.move.type, 'complete');
   assert.equal(done.tutor.pending, null);
   assert.equal(done.tutor.final.done, true);
@@ -464,56 +386,24 @@ test('a miss in the final assessment lowers that level and returns to the loop',
   const order = [A, B];
   const t = createTutor({ skills: { [A]: { level: 4, covered: true }, [B]: { level: 4, covered: true } } });
   const started = run(t, A, [right], { order });
-  const missed = applyAssessment(started.tutor, wrong, { focus: A, order });
+  const missed = applyAssessment(started.tutor, wrong, { order });
   assert.deepEqual(missed.changes, [{ node: A, from: 4, to: 3 }]);
   assert.equal(missed.tutor.final, null);
   assert.equal(missed.move.type, 'narrow');
 });
 
 test('the closing summary names misconceptions first, then the lowest levels', () => {
-  const nodes = doc().nodes.filter(n => n.kind === 'core');
+  const sections = [{ ref: A, title: 'One' }, { ref: B, title: 'Two' }];
   const t = createTutor({ skills: { [A]: { level: 5 }, [B]: { level: 4 } }, misconceptions: [{ node: A, text: 'x' }] });
-  const weak = weakestAreas(t, nodes);
-  assert.equal(weak[0], nodes.find(n => n.id === A).title);
+  const weak = weakestAreas(t, sections);
+  assert.deepEqual(weak, ['One', 'Two']);
   assert.match(moveDirective({ type: 'complete' }, { weak }), /weakest areas, which were/);
   assert.match(moveDirective({ type: 'integrate', nodes: [A, B] }, { titleOf: (id) => `T-${id}` }), /"T-scaled-dot-product", "T-multi-head"/);
 });
 
-test('the chat panel is Ask only: the tutor lives in quiz time', () => {
-  const html = renderChat();
-  assert.match(html, /<h3>Ask Claude<\/h3>/);
-  assert.ok(!html.includes('data-mode=') && !html.includes('data-tutor-') && !html.includes('data-thread="tutor"'));
-});
-
-test('a pretest replaces the body, and always offers a way straight to reading', () => {
-  const n = doc().nodes.find(x => x.id === A);
-  const gated = renderNode(n, { pretest: 'Why scale?' });
-  assert.match(gated, /data-pretest-skip/);
-  assert.match(gated, /Why scale\?/);
-  assert.ok(!gated.includes('layer-intuition'));
-  const open = renderNode(n, { prediction: { guess: 'a <b>guess</b>', reply: 'Close: the **scale** matters.' }, checkpoint: '<section data-checkpoint="cp-x"></section>' });
-  assert.match(open, /layer-intuition/);
-  assert.match(open, /Your prediction:<\/strong> a &lt;b&gt;guess/);
-  assert.match(open, /data-prediction-reply[^>]*>[\s\S]*<strong>scale<\/strong>/);
-  assert.match(open, /data-checkpoint="cp-x"/);
-  const plain = renderNode(n);
-  assert.ok(!plain.includes('data-checkpoint') && !plain.includes('prediction') && !plain.includes('data-pretest'));
-});
-
-test('the skill map and the save sheet render escaped', () => {
-  const map = renderSkillMap([{ id: 'a', title: 'A <i>', depth: 1, level: 2, name: 'can follow along', focus: true }], 40);
-  assert.match(map, /40% overall/);
-  assert.match(map, /A &lt;i&gt;/);
-  assert.match(map, /2\/5 can follow along · current focus/);
-  assert.match(renderSaveState('Topic: <x>'), /Topic: &lt;x&gt;/);
-});
-
-test('the build embeds the chosen variant, defaults to tutor-first, and rejects anything else', () => {
-  assert.match(buildHtml(doc()), /window\.TUTOR = "first"/);
-  assert.match(buildHtml(doc(), null, { tutor: 'checkpoints' }), /window\.TUTOR = "checkpoints"/);
-  assert.throws(() => buildHtml(doc(), null, { tutor: 'panel' }), /--tutor must be one of/, 'the panel tutor is gone');
+test('the build turns the tutor on by default, and off on request', () => {
+  assert.match(buildHtml(doc()), /window\.TUTOR = "on"/);
   assert.match(buildHtml(doc(), null, { tutor: 'off' }), /window\.TUTOR = "off"/);
-  assert.throws(() => buildHtml(doc(), null, { tutor: 'loud' }), /--tutor must be one of/);
 });
 
 test('the build command takes --tutor in any position and refuses an unknown value', async () => {
@@ -523,10 +413,10 @@ test('the build command takes --tutor in any position and refuses an unknown val
   const { join } = await import('node:path');
   const fixture = new URL('./fixtures/attention.nodes.json', import.meta.url).pathname;
   const dir = mkdtempSync(join(tmpdir(), 'explainer-tutor-'));
-  execFileSync(process.execPath, ['assets/build.mjs', '--tutor', 'checkpoints', fixture, dir]);
-  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /window\.TUTOR = "checkpoints"/);
+  execFileSync(process.execPath, ['assets/build.mjs', '--tutor', 'off', fixture, dir]);
+  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /window\.TUTOR = "off"/);
   execFileSync(process.execPath, ['assets/build.mjs', fixture, dir]);
-  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /window\.TUTOR = "first"/);
+  assert.match(readFileSync(join(dir, 'index.html'), 'utf8'), /window\.TUTOR = "on"/);
   const bad = spawnSync(process.execPath, ['assets/build.mjs', fixture, dir, '--tutor', 'loud']);
   assert.equal(bad.status, 2);
 });
@@ -537,108 +427,96 @@ test('an answer shown by the page quiz makes the next tutor answer prompted', ()
   assert.deepEqual(skillOf(step.tutor, A).evidence, [{ kind: 'prompted' }]);
 });
 
-test('the opening prediction is the authored quiz.predict', () => {
-  const n = doc().nodes[1];
-  assert.equal(pretestQuestion(n), n.quiz.predict);
-});
-
-// --- Quiz time ---
-
-const tree = (spec) => spec.map(([id, kind, parent = null], i) => ({ id, kind, parent, order: i + 1, title: id.toUpperCase() }));
-
-test('checkpoints group top-level sections until they cover three tracked ones', () => {
-  // The shape of the AI research agents explainer: prereqs, then six core subtrees.
-  const nodes = tree([['p1', 'prereq'], ['p2', 'prereq', 'p1'], ['q', 'core'], ['m', 'core'], ['m1', 'core', 'm'], ['m2', 'core', 'm'],
-    ['nums', 'core'], ['rpm', 'core'], ['rpm1', 'core', 'rpm'], ['con', 'core'], ['un', 'core']]);
-  const cps = checkpointsFor(nodes);
-  assert.deepEqual(cps.map(c => c.anchor), ['m2', 'rpm1', 'un']);
-  assert.deepEqual(cps[0].nodes, ['q', 'm', 'm1', 'm2']);
-  assert.equal(cps[0].title, '4 sections');
-  assert.deepEqual(cps[2].nodes, ['con', 'un'], 'a final run of two stands alone');
-});
-
-test('a final run of one gets its own quiz time, and central nodes set the groups', () => {
-  const nodes = tree([['a', 'core'], ['b', 'core'], ['c', 'core'], ['d', 'extension']]);
-  assert.deepEqual(checkpointsFor(nodes).map(c => c.anchor), ['b', 'c'], 'a short last run stands alone, right after its section');
-  const marked = tree([['a', 'core'], ['b', 'core'], ['c', 'core'], ['d', 'core']]).map(n => ({ ...n, central: ['b', 'd'].includes(n.id) }));
-  assert.deepEqual(trackedNodes(marked).map(n => n.id), ['b', 'd'], 'only central nodes are tracked');
-  assert.deepEqual(checkpointsFor(marked).map(c => [c.anchor, c.nodes]), [['d', ['b', 'd']]]);
-  assert.deepEqual(checkpointsFor(tree([['x', 'core']])).map(c => c.nodes), [['x']], 'a lone section still gets one');
-  assert.equal(checkpointsFor(tree([['x', 'core']]))[0].title, 'X', 'a one-section checkpoint is named after it');
-});
-
-test('the conversation targets missed multiple choice first, then the weakest sections', () => {
-  const cp = { id: 'cp', anchor: 'c', nodes: ['a', 'b', 'c'], title: '3 sections' };
-  let round = createRound();
-  round = recordRoundMcq(round, 'a', true);
-  round = recordRoundMcq(round, 'c', false);
-  round = recordRoundMcq(round, 'c', true);
-  assert.deepEqual(round.mcq, { a: true, c: false }, 'the first answer is the one that counts');
-  const t = createTutor({ skills: { a: { level: 3 }, b: { level: 1 } } });
-  assert.deepEqual(talkTargets(round, cp, t), ['c', 'b'].slice(0, TALK_PER_ROUND));
-});
-
-test('a round talks through its targets, moves on after a right answer, and closes on a statement', () => {
-  const cp = { id: 'cp', anchor: B, nodes: [A, B], title: 'T' };
-  const order = [A, B];
-  let step = startRound(createTutor(), createRound(), cp);
-  assert.deepEqual(step.round.targets, [A, B]);
-  assert.deepEqual(step.tutor.pending, { node: A, kind: 'check' });
-  step = applyRound(step.tutor, step.round, wrong, { order });
-  assert.equal(step.move.type, 'narrow');
-  assert.deepEqual(step.round.done, []);
-  step = applyRound(step.tutor, step.round, right, { order });
-  assert.deepEqual(step.round.done, [A]);
-  assert.deepEqual(step.tutor.pending, { node: B, kind: 'check' });
-  step = applyRound(step.tutor, step.round, right, { order });
-  assert.equal(step.move.type, 'round-done');
-  assert.equal(step.round.finished, true);
-  assert.equal(step.tutor.pending, null);
-  assert.match(moveDirective(step.move, { title: 'T' }), /Do not ask a question/);
-});
-
 test('the author\'s own prompt seeds a fresh question, never a harder or easier retry', () => {
   assert.match(moveDirective({ type: 'question', after: 'open' }, { title: 'T', seed: 'Why scale?' }), /author's prompt for this section: "Why scale\?"/);
   assert.doesNotMatch(moveDirective({ type: 'question', after: 'harder' }, { title: 'T', seed: 'Why scale?' }), /author's prompt/);
   assert.doesNotMatch(moveDirective({ type: 'narrow' }, { title: 'T', seed: 'Why scale?' }), /author's prompt/);
 });
 
-test('another round after a finished one starts over and keeps the multiple-choice results', () => {
-  const cp = { id: 'cp', anchor: B, nodes: [A, B], title: 'T' };
-  const finished = createRound({ done: [A, B], finished: true, mcq: { [B]: false }, thread: [{ role: 'assistant', content: 'q' }] });
-  const step = startRound(createTutor(), finished, cp);
-  assert.deepEqual(step.round.done, []);
-  assert.deepEqual(step.round.mcq, { [B]: false });
-  assert.deepEqual(step.round.targets[0], B, 'the miss comes first');
-  assert.equal(step.round.finished, false);
-  assert.deepEqual(step.tutor.pending, { node: B, kind: 'check' });
+// --- What to ask next ---
+
+const S = (ref, priority = 1) => ({ ref, topic: ref.split('#')[0], priority, title: ref });
+const PACK = [S('a#1', 1), S('a#2', 0), S('b#1', 0), S('b#2', 1)];
+const ctx = { order: ['a#1', 'a#2', 'b#1'], finals: ['a#2'], known: (ref) => PACK.some(s => s.ref === ref) };
+
+test('questions start in the open topic, with ticked sections first, then P0 before P1', () => {
+  assert.deepEqual(askingOrder(PACK), ['a#2', 'a#1', 'b#1', 'b#2']);
+  assert.deepEqual(askingOrder(PACK, { topic: 'b' }), ['b#1', 'b#2', 'a#2', 'a#1']);
+  assert.deepEqual(askingOrder(PACK, { topic: 'b', ticks: new Set(['b#2', 'a#1']) }), ['b#2', 'b#1', 'a#1', 'a#2']);
 });
 
-test('quiz time shows multiple choice first, offers the tutor only when it can talk, and is skippable', () => {
-  const d = doc();
-  const nodes = new Map(d.nodes.map(n => [n.id, n]));
-  const cp = { id: 'cp-x', anchor: B, nodes: [A, B], title: '2 sections' };
-  const offline = renderCheckpoint(cp, createRound(), { nodes, talk: false });
-  assert.match(offline, /data-state="mcq"/);
-  assert.equal((offline.match(/data-kind="mcq"/g) ?? []).length, 2);
-  assert.match(offline, /data-cp-skip/);
-  assert.ok(!offline.includes('data-cp-start'), 'without Claude there is no tutor to start');
-  const online = renderCheckpoint(cp, createRound(), { nodes, talk: true });
-  assert.match(online, /data-cp-start>Next: 2 questions from the tutor/);
-  const talking = renderCheckpoint(cp, createRound({ active: true, mcq: { [A]: true, [B]: false } }), { nodes, talk: true });
-  assert.match(talking, /Multiple choice: 1 of 2 right/);
-  assert.match(talking, /data-cp-form/);
-  assert.ok(!talking.includes('data-kind="mcq"'), 'the questions give way to the conversation');
-  for (const a of ['tell', 'easier', 'harder', 'map', 'save']) assert.ok(talking.includes(`data-cp-action="${a}"`), a);
-  assert.match(renderCheckpoint(cp, createRound({ finished: true }), { nodes, talk: true }), /Another round/);
-  assert.match(renderCheckpoint(cp, createRound({ skipped: true }), { nodes, talk: true }), /data-cp-reopen/);
+test('the next section is one not asked yet, then the one left longest ago, never one at target', () => {
+  const t = createTutor({ skills: { 'a#1': { level: 1, left: true, lastTurn: 5 }, 'a#2': { level: 4 } } });
+  assert.equal(nextSection(t, ctx.order), 'b#1');
+  t.skills['b#1'] = { level: 2, left: true, lastTurn: 3 };
+  assert.equal(nextSection(t, ctx.order), 'b#1');
+  assert.equal(nextSection(t, ctx.order, 'b#1'), 'a#1');
+  assert.equal(nextSection(createTutor({ skills: Object.fromEntries(ctx.order.map(r => [r, { level: 4 }])) }), ctx.order), null);
 });
 
-test('every sidebar section has a tick the reader sets, separate from quiz passes', () => {
-  const nodes = doc().nodes;
-  const html = renderSidebar(nodes, { currentId: A, marked: new Set([A]) });
-  const marks = html.match(/data-mark="/g) ?? [];
-  assert.equal(marks.length, nodes.length);
-  assert.match(html, new RegExp(`data-mark="${A}" aria-pressed="true"`));
-  assert.doesNotMatch(html, /class="tick"/, 'a tick the reader sets is not a quiz pass');
+test('one right answer moves on to the next section, and the level can still be earned later', () => {
+  const step = applyAssessment(openMove(createTutor(), 'a#1').tutor, right, ctx);
+  assert.deepEqual([step.move.type, step.move.node, step.move.after], ['question', 'a#2', 'correct']);
+  assert.equal(skillOf(step.tutor, 'a#1').left, true);
+  assert.equal(skillOf(step.tutor, 'a#1').evidence.length, 1);
+});
+
+test('once the answer has been given, a second miss moves on instead of drilling', () => {
+  const told = tellMove(openMove(createTutor(), 'a#1').tutor);
+  assert.equal(told.tutor.pending.kind, 'retest');
+  const step = applyAssessment(told.tutor, wrong, ctx);
+  assert.deepEqual([step.move.type, step.move.node, step.move.after], ['question', 'a#2', 'missed']);
+  assert.equal(levelOf(step.tutor, 'a#1'), 0);
+});
+
+test('a skip moves on and records nothing about the answer', () => {
+  const step = takeTurn(openMove(createTutor(), 'a#1').tutor, { action: 'skip' }, ctx);
+  assert.deepEqual([step.move.node, step.move.after], ['a#2', 'skip']);
+  const skill = skillOf(step.tutor, 'a#1');
+  assert.deepEqual([skill.level, skill.evidence, skill.covered, step.tutor.turn, step.graded], [0, [], false, 0, undefined]);
+});
+
+test('a skip or a redirect written as a message is read by the grader, never graded', () => {
+  const open = openMove(createTutor(), 'a#1').tutor;
+  const say = (raw) => takeTurn(open, { action: 'answer', raw }, ctx);
+  assert.equal(say({ intent: 'skip', result: 'wrong' }).move.after, 'skip');
+  const redirected = say({ intent: 'redirect:b#2', result: 'wrong' });
+  assert.deepEqual([redirected.move.node, redirected.move.after, redirected.tutor.turn], ['b#2', 'redirect', 0]);
+  assert.equal(say({ intent: 'redirect:nope#1', result: 'wrong', answer: 'M' }).graded.result, 'wrong', 'an unknown section is not a redirect');
+  assert.equal(readIntent({ intent: 'answer' }, ctx.known), null);
+});
+
+test('a section outside the tracked ones can be asked about but never leveled', () => {
+  let step = takeTurn(createTutor(), { action: 'redirect', ref: 'b#2' }, ctx);
+  for (let i = 0; i < 2; i++) step = openMove(applyAssessment(step.tutor, right, ctx).tutor, 'b#2');
+  assert.equal(levelOf(step.tutor, 'b#2'), 0);
+});
+
+test('telling the answer inside the final check ends that check, so it can be taken again', () => {
+  const t = createTutor({ skills: { 'a#2': { level: 4 } }, final: { queue: ['a#2'] }, pending: { node: 'a#2', kind: 'final' } });
+  assert.equal(takeTurn(t, { action: 'tell' }, ctx).tutor.final, null);
+});
+
+test('a graded answer goes to the recall list with its model answer, sixty per topic', () => {
+  const { graded } = takeTurn(openMove(createTutor(), 'a#1').tutor, { action: 'answer', raw: { ...right, answer: ' The model answer. ' } }, ctx);
+  assert.deepEqual(graded, { node: 'a#1', result: 'correct', answer: 'The model answer.' });
+  assert.equal(modelAnswer({ answer: 5 }), '');
+  let t = addRecall(createTutor(), 'b#1', 'q', 'a');
+  for (let i = 0; i < 61; i++) t = addRecall(t, 'a#1', `q${i}`, 'a');
+  assert.equal(t.recall.length, 61);
+  assert.ok(!t.recall.some(r => r.q === 'q0') && t.recall.some(r => r.node === 'b#1'));
+  assert.equal(addRecall(t, 'a#1', 'q5', 'better').recall.filter(r => r.q === 'q5').length, 1);
+});
+
+test('an unprompted right answer marks a sticking point fixed instead of forgetting it', () => {
+  const missed = run(createTutor(), 'a#1', [wrong], ctx).tutor;
+  const prompted = applyAssessment(missed, right, ctx).tutor;
+  assert.ok(!prompted.misconceptions[0].fixed);
+  assert.equal(run(prompted, 'a#1', [right], ctx).tutor.misconceptions[0].fixed, true);
+});
+
+test('a message with no question open is answered, then the first question follows', () => {
+  const step = takeTurn(createTutor(), { action: 'answer' }, ctx);
+  assert.equal(step.move.node, 'a#1');
+  assert.match(moveDirective(step.move, { title: 'T' }), /not an answer to an open question/);
 });

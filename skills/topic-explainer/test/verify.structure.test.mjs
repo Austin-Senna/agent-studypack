@@ -45,29 +45,53 @@ test('errors and warnings are always arrays', () => {
   assert.ok(Array.isArray(warnings));
 });
 
-test('only core nodes need a formal layer', () => {
+test('only P0 and P1 ideas need a formal layer', () => {
   const d = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
-  const prereq = d.nodes.find(n => n.kind === 'prereq');
-  const core = d.nodes.find(n => n.kind === 'core');
-  delete prereq.spiral.formal;
+  const background = d.nodes.find(n => n.kind === 'background');
+  const core = d.nodes.find(n => n.kind === 'main');
+  delete background.spiral.formal;
   delete core.spiral.formal;
   const { errors } = verify(d, readFileSync(new URL('./fixtures/attention.source.txt', import.meta.url), 'utf8'));
-  assert.ok(!errors.some(e => e.nodeId === prereq.id && /formal/.test(e.message)));
+  assert.ok(!errors.some(e => e.nodeId === background.id && /formal/.test(e.message)));
   assert.ok(errors.some(e => e.nodeId === core.id && /spiral\.formal/.test(e.message)));
-});
-
-test('top-level sections out of background, main, going-further order fail', () => {
-  const d = doc();
-  d.nodes.find(n => n.id === 'positional-encoding').order = 1.5;   // extension before the core section
-  const errors = verify(d, src()).errors.filter(e => e.code === 'KIND_ORDER');
-  assert.deepEqual(errors.map(e => e.nodeId), ['scaled-dot-product']);
 });
 
 test('children do not count toward section kind order', () => {
   const d = doc();
   const child = d.nodes.find(n => n.parent);
   assert.ok(child, 'fixture needs a child node');
-  child.kind = 'prereq';
+  child.kind = 'background';
   const codes = verify(d, src()).errors.map(e => e.code);
   assert.ok(!codes.includes('KIND_ORDER'));
+});
+
+test('a background section after a main one fails', () => {
+  const d = doc();
+  d.nodes.find(n => n.kind === 'background').order = 9;
+  const errors = verify(d, src()).errors.filter(e => e.code === 'KIND_ORDER');
+  assert.deepEqual(errors.map(e => e.nodeId), ['prereq-dot-product']);
+});
+
+test('kind, priority and role must be ones the page knows', () => {
+  const d = doc();
+  d.nodes[0].kind = 'intro';
+  d.nodes[1].priority = 3;
+  delete d.nodes[2].priority;
+  d.nodes[3].role = 'story';
+  const errors = verify(d, src()).errors;
+  assert.ok(errors.some(e => e.code === 'BAD_KIND' && e.nodeId === d.nodes[0].id));
+  assert.deepEqual(errors.filter(e => e.code === 'BAD_PRIORITY').map(e => e.nodeId), [d.nodes[1].id, d.nodes[2].id]);
+  assert.ok(errors.some(e => e.code === 'BAD_ROLE' && e.nodeId === d.nodes[3].id));
+});
+
+test('a problem needs a solution and no concrete layer; nothing else may carry one', () => {
+  const d = doc();
+  const n = d.nodes[3];
+  n.role = 'problem';
+  delete n.spiral.concrete;
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'BAD_SOLUTION' && e.nodeId === n.id));
+  n.solution = 'Shift every position by one and compare.';
+  assert.deepEqual(verify(d, src()).errors, []);
+  n.role = 'example';
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'BAD_SOLUTION'));
 });
