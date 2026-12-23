@@ -1,5 +1,5 @@
 ---
-name: research-explainer
+name: topic-explainer
 description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - generating a tailored topic tree with prerequisite scaffolding, spiral explanations and retrieval quizzes. Triggers on "explain this paper", "help me learn X", "make me an explainer".
 ---
 
@@ -46,14 +46,14 @@ is deliberate.
 ## Invocation
 
 ```
-/research-explainer                         # no argument → ask what to learn
-/research-explainer 1706.03762              # arXiv ID
-/research-explainer ~/papers/vllm.pdf       # local PDF
-/research-explainer https://…               # URL
-/research-explainer "KV cache eviction"     # bare topic → search, user picks
-/research-explainer explain PPO to me       # natural language → treated as a bare topic
-/research-explainer <src> --add <url> …     # extra sources
-/research-explainer <src> --depth deep      # skip the depth prompt
+/topic-explainer                         # no argument → ask what to learn
+/topic-explainer 1706.03762              # arXiv ID
+/topic-explainer ~/papers/vllm.pdf       # local PDF
+/topic-explainer https://…               # URL
+/topic-explainer "KV cache eviction"     # bare topic → search, user picks
+/topic-explainer explain PPO to me       # natural language → treated as a bare topic
+/topic-explainer <src> --add <url> …     # extra sources
+/topic-explainer <src> --depth deep      # skip the depth prompt
 ```
 
 With no argument, first ask what the user wants to learn, in one plain question, and wait. Treat

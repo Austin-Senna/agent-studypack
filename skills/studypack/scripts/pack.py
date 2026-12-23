@@ -22,7 +22,7 @@ import sys
 from registry import bundled
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXPLAINER = os.path.join(HERE, "..", "..", "research-explainer", "assets")
+EXPLAINER = os.path.join(HERE, "..", "..", "topic-explainer", "assets")
 TOPDF = os.path.join(HERE, "..", "..", "code-explainer", "scripts", "topdf.py")
 
 

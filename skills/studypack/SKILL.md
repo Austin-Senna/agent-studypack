@@ -1,6 +1,6 @@
 ---
 name: studypack
-description: The front door for studying a whole course. Point it at a course folder (slides, homework repos, specs, past exams) and it inventories the sources, asks for what is missing, plans the pages with a cost gate, then builds them with the sibling skills - code-explainer for the user's own code, research-explainer for lecture concepts, mock exams and a cheatsheet - links every citation to the real slide, and publishes one hub that links everything, ready for socratic-tutor. Re-run on the same folder to add only what is new. Use whenever the user wants to study for an exam, final, midterm, quiz or oral code review from a folder of course material, says "make me a study pack / study hub / prep for my final", or asks to add new lectures or homeworks to an existing pack.
+description: The front door for studying a whole course. Point it at a course folder (slides, homework repos, specs, past exams) and it inventories the sources, asks for what is missing, plans the pages with a cost gate, then builds them with the sibling skills - code-explainer for the user's own code, topic-explainer for lecture concepts, mock exams and a cheatsheet - links every citation to the real slide, and publishes one hub that links everything, ready for socratic-tutor. Re-run on the same folder to add only what is new. Use whenever the user wants to study for an exam, final, midterm, quiz or oral code review from a folder of course material, says "make me a study pack / study hub / prep for my final", or asks to add new lectures or homeworks to an existing pack.
 ---
 
 # Study pack: one course folder in, one hub out
@@ -11,11 +11,11 @@ the two points where their answer changes the result: what the sources are, and 
 | Skill | Builds |
 |---|---|
 | `code-explainer` | code notes from the user's own code, cheatsheet, mock exams with solutions, oral prep, the hub, the course rail, the sources viewer |
-| `research-explainer` | one interactive explainer per lecture topic |
+| `topic-explainer` | one interactive explainer per lecture topic |
 | `socratic-tutor` | quizzes the user from what was built, highest priority first |
 
 `<base>` below is this skill's base directory: its `scripts/` hold the course pipeline (scan, registry,
-hub, rail, sources, bundle, pack). code-explainer's `topdf.py` and research-explainer's build are
+hub, rail, sources, bundle, pack). code-explainer's `topdf.py` and topic-explainer's build are
 called from `pack.py`; you never run them by hand for a pack.
 
 ## 1. Scan (no questions yet)
@@ -64,7 +64,7 @@ Propose the pack as a short table and stop for a yes:
 - Create `<study>/registry.json` (schema in `<base>/scripts/hub.py`) with every planned page and its
   tier before building, so every builder writes into one place.
 - Fan out independent work in parallel subagents in ONE message: one per explainer (following
-  research-explainer, including its verify gate), one for code notes + cheatsheet, one for mocks.
+  topic-explainer, including its verify gate), one for code notes + cheatsheet, one for mocks.
   Give each the verified facts it needs (spec parts, file paths, exam format) so they agree.
 - Code-explainer's rules apply to all code: full functions verbatim, never commit or push the
   user's repos, never edit their source.

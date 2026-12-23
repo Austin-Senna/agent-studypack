@@ -1,5 +1,5 @@
 {
-  "name": "research-explainer",
+  "name": "topic-explainer",
   "private": true,
   "description": "Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - generating a tailored topic tree with prerequisite scaffolding, spiral explanations and retrieval quizzes. Triggers on \"explain this paper\", \"help me learn X\", \"make me an explainer\".",
   "license": "MIT",

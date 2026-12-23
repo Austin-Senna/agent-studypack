@@ -17,7 +17,7 @@ registry.json:
   "bundle": {"slug": "...", "url": "...", "version": "..."},
   "hub": {"slug": "...", "url": "..."}   # "pages" only, like each item's url and slug
 }
-kind: explainer (concept page, research-explainer), notes (annotated code, code-explainer; "pairs"
+kind: explainer (concept page, topic-explainer), notes (annotated code, code-explainer; "pairs"
 names the explainer it sits beside), mock (exam plus solutions_url), reference (cheatsheet, oral prep).
 Bundled, every link is the page's file name in the bundle (registry.resolve) and a page not built yet
 shows as "not built yet"; per page, an item with no url shows as "not published yet". The socratic-tutor skill reads the same file.

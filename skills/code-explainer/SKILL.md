@@ -6,7 +6,7 @@ description: Explain code the user wrote, for an exam or code review - full func
 # Code explainer: a study pack from the user's own code
 
 One of four skills in agent-studypack. **studypack** is the front door for a whole course folder and
-drives the others. **research-explainer** makes the concept pages (lectures,
+drives the others. **topic-explainer** makes the concept pages (lectures,
 the background a homework assumes) with diagrams and a built-in tutor; **code-explainer** (this
 skill) explains the user's code and builds the pack around it; **socratic-tutor** drills the user
 on whatever has been compiled, highest priority first. Concepts before code: the user reads the
@@ -24,7 +24,7 @@ the exam room, so accuracy beats coverage.
 |---|---|---|
 | Cheatsheet | Look things up fast during an open-book exam | index, shared helpers, one section per assignment part, quiz answer sheet |
 | Study notes | Learn it | background chapters, then one guided file per part, check-yourself Q&A |
-| Lecture / concept notes | Learn the material the code assumes | interactive research-explainer pages with diagrams (preferred), plus markdown notes split into topic-sized PDFs; see `references/lectures.md` |
+| Lecture / concept notes | Learn the material the code assumes | interactive topic-explainer pages with diagrams (preferred), plus markdown notes split into topic-sized PDFs; see `references/lectures.md` |
 | Mock quizzes / finals (3) | Practice under time | modeled on the course's real past exams; match the real split (e.g. a coding section and a conceptual section are separate timed mocks); solutions with rubrics |
 | Oral review prep | Explain and defend | see `references/oral-review.md` |
 
@@ -94,7 +94,7 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
 - For a whole course, the `studypack` skill is the front door: `<sp>/scripts/scan.py <course folder>`
   inventories slides, exams, specs and code repos, flags gaps, and on a re-run lists only sources
-  no page uses yet. studypack then drives this skill and research-explainer.
+  no page uses yet. studypack then drives this skill and topic-explainer.
 - `python3 <sp>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
   left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
@@ -102,7 +102,7 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
   every link plus an "N of M ticked" bar. Ticks live in the reader's browser (localStorage, keyed by
   course), so they are personal and need no capability; they never sync between devices.
-- Every page shares one look: `research-explainer/assets/theme.css` (Medium-like: white or #191919
+- Every page shares one look: `topic-explainer/assets/theme.css` (Medium-like: white or #191919
   page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
   links). Diagrams, figures and code sit inside the column on cards. Change the look there only;
   build.mjs, topdf.py (web pages), hub.py and nav.py all read it. Write `**term**` for the few

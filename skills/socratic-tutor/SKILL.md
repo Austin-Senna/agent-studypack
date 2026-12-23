@@ -1,6 +1,6 @@
 ---
 name: "socratic-tutor"
-description: "Structured Socratic tutoring when the user explicitly asks to be taught, quizzed, or drilled to mastery on a topic: diagnostic placement, a skill map with levels 0-5, spaced review, and a final assessment. In a study pack (a registry.json made by code-explainer and research-explainer), it quizzes from the compiled explainers, code notes and mock exams, highest priority first. Trigger phrases: 'teach me', 'tutor me', 'quiz me', 'drill me', 'help me master', 'quiz me for the final', 'drill me on my code review'. Not for one-off 'explain X' or 'what is X' questions."
+description: "Structured Socratic tutoring when the user explicitly asks to be taught, quizzed, or drilled to mastery on a topic: diagnostic placement, a skill map with levels 0-5, spaced review, and a final assessment. In a study pack (a registry.json made by code-explainer and topic-explainer), it quizzes from the compiled explainers, code notes and mock exams, highest priority first. Trigger phrases: 'teach me', 'tutor me', 'quiz me', 'drill me', 'help me master', 'quiz me for the final', 'drill me on my code review'. Not for one-off 'explain X' or 'what is X' questions."
 ---
 
 # Socratic Tutor
@@ -34,7 +34,7 @@ confirmation costs one word.
 ## Study-pack mode: quiz from what has been compiled
 
 When the user is studying for a course that has a study pack (a `registry.json` beside
-`explainers/`, made by the code-explainer and research-explainer skills in this plugin), drill
+`explainers/`, made by the code-explainer and topic-explainer skills in this plugin), drill
 from those pages, not from your own idea of the topic. They are what the user will be examined
 on and what they have read, and they were checked against the slides and the user's code.
 

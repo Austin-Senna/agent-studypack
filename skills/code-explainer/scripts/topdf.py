@@ -312,10 +312,10 @@ def render(body, pdf, tmp, compact=False):
                     f"--print-to-pdf={pdf}", "file://" + hp], check=True, capture_output=True)
 
 
-# ---- Web pages: the agent-studypack reading theme (research-explainer/assets/theme.css). ----
+# ---- Web pages: the agent-studypack reading theme (topic-explainer/assets/theme.css). ----
 # Prose (markdown) becomes real paragraphs in one serif column; code stays in dark blocks that
 # break out wider, one block per source file. The PDFs above keep their own print styling.
-THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "topic-explainer", "assets", "theme.css")
 FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
          "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
 

@@ -5,7 +5,7 @@ A Claude Code plugin for studying from your own sources and your own code. Four 
 | Skill | What it makes | Use it for |
 |---|---|---|
 | **studypack** | Scans a course folder (slides, homework repos, specs, past exams), asks for what is missing, plans the pages, builds them with the other skills, links every citation to the real slide, and publishes the whole pack as one artifact with the hub as its front page | "Make me a study pack for my final from ~/courses/ds" |
-| **research-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
+| **topic-explainer** | Interactive explainer pages: background sized to what you know, plain explanations, figures and step-by-step diagrams, a side chat that reads the sources, quiz time | Papers, topics, lectures, the concepts a homework assumes |
 | **code-explainer** | Annotated code notes (whole functions verbatim, why each line), a printable cheatsheet, mock exams with rubric solutions, oral code review prep, compiled to PDF and web pages | Code you wrote and will be examined on |
 | **socratic-tutor** | One question at a time, a skill map with levels 0-5, spaced review | Drilling to mastery; in a study pack it quizzes from the compiled pages, highest priority first |
 
@@ -31,7 +31,7 @@ studypack runs `scripts/scan.py` on the folder, shows what it found, and asks ab
 
 ```
 /agent-studypack:code-explainer my distributed systems homeworks in ../ds, oral review + finals
-/agent-studypack:research-explainer lectures 05-06 from ../ds/slides
+/agent-studypack:topic-explainer lectures 05-06 from ../ds/slides
 ```
 
 A `registry.json` in the study folder lists every compiled page (explainers by priority tier, code notes paired with the explainer they implement, mock exams with separate solution links). socratic-tutor reads it to choose what to quiz, and studypack's scripts turn it into the pack:
@@ -48,7 +48,7 @@ A `registry.json` in the study folder lists every compiled page (explainers by p
 
 Pages link to each other by file name (`joins.html`, `sources.html#L05-18`), so the bundle folder works on disk and published alike. A registry with `"publish": "pages"` keeps the older one-artifact-per-page layout. Priority 1 is what the course's real or sample exams visibly test; nothing is dropped, the rest is priority 2.
 
-Every page shares one reading theme (`skills/research-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood, and every explainer section has its own tick in the sidebar; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
+Every page shares one reading theme (`skills/topic-explainer/assets/theme.css`): a Medium-like serif column in light and dark, sans headings, and one accent colour kept for key terms and links. Each page has a Canvas-style course rail back to the hub and a tick to mark it understood, and every explainer section has its own tick in the sidebar; the hub shows a tick beside every link and how many are ticked. Ticks stay in your browser.
 
 Citations never point at files on your disk: the slides and exams are uploaded to the pack's artifact, `sources.py` adds a viewer page and relinks every citation to the exact slide, and links into your code open the matching code-notes page. Long code blocks read in pages (with ‹ › arrows) or all at once.
 
@@ -58,7 +58,7 @@ Requirements for studypack and code-explainer: Python 3.9 or later, and Google C
 
 ---
 
-# research-explainer
+# topic-explainer
 
 Turns a paper, arXiv ID or topic into an interactive explainer you learn from, not just read. It checks what you already know, adds short background sections for the gaps, explains each idea in plain words before naming it, quizzes you on the parts the paper's claims rest on, and publishes the result as a single HTML page (a Claude artifact, or a local file).
 
@@ -78,17 +78,17 @@ Say which you want in the request. It infers it otherwise, and asks if it can't 
 The easiest start is to just ask:
 
 ```
-/research-explainer                         # asks what you want to learn
-/research-explainer explain PPO to me       # plain language works
+/topic-explainer                         # asks what you want to learn
+/topic-explainer explain PPO to me       # plain language works
 ```
 
 Or hand it a source directly:
 
 ```
-/research-explainer 1706.03762              # arXiv ID
-/research-explainer ~/papers/x.pdf          # local PDF
-/research-explainer <src> --add <url>       # extra sources
-/research-explainer <src> --depth deep      # quick (default), standard or deep
+/topic-explainer 1706.03762              # arXiv ID
+/topic-explainer ~/papers/x.pdf          # local PDF
+/topic-explainer <src> --add <url>       # extra sources
+/topic-explainer <src> --depth deep      # quick (default), standard or deep
 ```
 
 ### How a run goes
@@ -125,11 +125,11 @@ Artifacts are private to you by default. A page embeds the full text of its sour
 ## Development
 
 ```
-cd skills/research-explainer && npm test            # explainer renderer, verifier, build
+cd skills/topic-explainer && npm test            # explainer renderer, verifier, build
 python3 -m unittest discover -s skills/studypack/tests   # registry, hub, rail, bundle
 ```
 
-Layout: each skill keeps its own scripts. `studypack/scripts/` is the course pipeline (registry, hub, rail, sources, bundle); `code-explainer/scripts/` slices code and renders PDFs (`codeslice.py`, `topdf.py`); `research-explainer/assets/` builds and verifies explainer pages and holds the shared theme.
+Layout: each skill keeps its own scripts. `studypack/scripts/` is the course pipeline (registry, hub, rail, sources, bundle); `code-explainer/scripts/` slices code and renders PDFs (`codeslice.py`, `topdf.py`); `topic-explainer/assets/` builds and verifies explainer pages and holds the shared theme.
 
 ## License
 
