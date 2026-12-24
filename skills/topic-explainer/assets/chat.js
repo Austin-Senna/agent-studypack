@@ -160,15 +160,17 @@ export async function startChat(app) {
       }
     });
     // One button: Send when idle, Stop while an answer is coming.
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (controller) { stopExchange(); return; }
       const text = input.value.trim();
       if (!text && !attached.length) return;
       input.value = '';
       grow();
-      if (mode() === 'ask') ask(text || 'What does this image show?');
-      else typed(text || 'My answer is in the image.');
+      const sent = await (mode() === 'ask' ? ask(text || 'What does this image show?') : typed(text || 'My answer is in the image.'));
+      if (sent !== false) return;
+      input.value = [text, input.value].filter(Boolean).join('\n'); // ahead of anything typed since
+      grow();
     });
     for (const b of panel.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { docs.set('chat', { mode: b.dataset.mode }); paintMode(); input.focus(); });
     for (const b of panel.querySelectorAll('[data-quick]')) b.addEventListener('click', () => ask(b.dataset.quick));
@@ -381,14 +383,15 @@ export async function startChat(app) {
 
   // One exchange: show the reader's message, stream Claude's reply, and keep both only once the
   // reply has fully arrived. `plan` builds the turn list (the tutor grades the answer there first)
-  // and says how to commit the result.
+  // and says how to commit the result. Returns false when nothing was kept, so a typed message can
+  // go back in the input; the images it carried go back here.
   async function exchange(asked, plan) {
-    if (!sample || controller) return;
+    if (!sample || controller) return false;
     const images = attached;
     if (images.length) asked.images = images.length;
     attached = [];
     paintAttached();
-    addTurn(asked);
+    const askedEl = addTurn(asked);
     const answerEl = addTurn({ role: 'assistant', content: '' });
     const body = answerEl.querySelector('[data-body]');
     const status = (text) => setStatus(answerEl, text);
@@ -430,7 +433,9 @@ export async function startChat(app) {
       if (truncated) said.push('Cut short: ask for less at a time');
       commit({ role: 'assistant', content: text, sources: [...used], tier: modelTierApplied ?? tier, note: said.join('. ') || undefined }, answerEl);
     } catch (e) {
-      failed(e, typing, answerEl);
+      attached = [...images, ...attached];
+      failed(e, typing, askedEl, answerEl);
+      return false;
     } finally {
       controller = null;
       activeTyping = null;
@@ -440,13 +445,14 @@ export async function startChat(app) {
     }
   }
 
-  function failed(e, typing, answerEl) {
+  function failed(e, typing, askedEl, answerEl) {
     setStatus(answerEl, '');
     if (e?.text) typing.set(e.text);
     typing.stop(); // show what may be kept at once; a stopped answer should not keep typing
-    if (!e?.text) answerEl.remove();
+    if (!e?.text) { askedEl.remove(); answerEl.remove(); }
     if (e?.code === 'tools_unavailable') toolsOk = false;
-    if (e?.code === 'images_unavailable') { imageLimits = null; $('[data-attach]').hidden = true; }
+    if (e?.code === 'images_unavailable') { imageLimits = null; attached = []; $('[data-attach]').hidden = true; }
+    paintAttached();
     const copy = copyForError(e?.code);
     if (copy) addTurn({ role: 'error', content: copy });
     // A permanent refusal means this view can never sample: remove everything that would fail.
@@ -499,7 +505,7 @@ export async function startChat(app) {
     if (action === 'progress' || action === 'save') { if (sheet.dataset.kind !== action) openSheet(action); return; }
     if (action === 'why' || action === 'redirect') {
       const pack = await app.loadPack().catch(() => null);
-      if (!pack) { addTurn({ role: 'error', content: copyForError('pack_unavailable') }); return; }
+      if (!pack) { addTurn({ role: 'error', content: copyForError('pack_unavailable') }); return false; }
       if (action === 'redirect') {
         const found = findSection(pack, about);
         if (found) return tutorTurn({ action, ref: found.ref }, said);

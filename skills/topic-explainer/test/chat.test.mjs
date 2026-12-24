@@ -1,0 +1,70 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createApp } from '../assets/app.js';
+import { startChat } from '../assets/chat.js';
+import { fakeClaude } from './fake-claude.mjs';
+
+// Just enough DOM to drive the real panel: an element answers every selector with one stable child.
+function element() {
+  const found = new Map();
+  const handlers = {};
+  const el = {
+    value: '', innerHTML: '', textContent: '', hidden: false, dataset: {}, children: [], parent: null,
+    style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute() {}, focus() {}, getBoundingClientRect: () => ({ width: 0 }),
+    querySelector: (sel) => { if (!found.has(sel)) found.set(sel, element()); return found.get(sel); },
+    querySelectorAll: () => [],
+    addEventListener: (type, f) => { (handlers[type] ??= []).push(f); },
+    fire: (type, event = {}) => Promise.all((handlers[type] ?? []).map(f => f({ preventDefault() {}, ...event }))),
+    append(...els) { for (const e of els) { e.parent = el; el.children.push(e); } },
+    replaceChildren(...els) { el.children = els; },
+    remove() { el.parent.children = el.parent.children.filter(e => e !== el); },
+    get childElementCount() { return el.children.length; },
+  };
+  return el;
+}
+
+const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
+const image = () => new File(['x'], 'working.png', { type: 'image/png' });
+
+async function open(fake, { here = { ref: null, title: 'A page', text: '' } } = {}) {
+  const claude = fakeClaude(fake);
+  const stored = new Map();
+  Object.assign(globalThis, {
+    window: { NODES: doc(), claude }, innerWidth: 1400, addEventListener() {},
+    matchMedia: () => ({ matches: true }), CustomEvent: class {}, cancelAnimationFrame() {},
+    document: Object.assign(element(), { documentElement: element(), body: element(), createElement: element, dispatchEvent() {} }),
+  });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) } });
+  const app = createApp();
+  app.here = () => here;
+  await startChat(app);
+  const [panel] = document.body.children;
+  const input = panel.querySelector('[data-input]');
+  const send = (text) => { input.value = text; return panel.querySelector('[data-form]').fire('submit'); };
+  return { app, claude, panel, input, send, thread: panel.querySelector('[data-thread]'), attached: panel.querySelector('[data-attached]') };
+}
+
+test('a send that fails gives the text and the images back, and the retry carries both', async () => {
+  const { claude, panel, input, send, thread, attached } = await open({ replies: ['A question?', { code: 'upstream_error' }, 'Next question?'], verdicts: [{ result: 'correct' }, { result: 'correct' }] });
+  await send('Quiz me on multi-head attention');
+  const before = thread.childElementCount;
+  await input.fire('paste', { clipboardData: { files: [image()] } });
+  await send('My answer');
+  assert.equal(input.value, 'My answer');
+  assert.equal(attached.childElementCount, 1);
+  assert.deepEqual(thread.children.slice(before).map(e => e.className), ['turn err'], 'the unsent message is in the input, not in the thread as well');
+  await panel.querySelector('[data-form]').fire('submit');
+  assert.equal(claude.calls.at(-1).options.images.length, 1);
+  assert.equal(input.value, '');
+  assert.equal(attached.childElementCount, 0);
+});
+
+test('what was typed while a send was failing is kept after the text that comes back', async () => {
+  const { input, send } = await open({ replies: [{ code: 'rate_limited' }] });
+  const sending = send('First');
+  input.value = 'Second';
+  await sending;
+  assert.equal(input.value, 'First\nSecond');
+});
