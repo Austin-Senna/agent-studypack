@@ -4,7 +4,7 @@
 
 For concept material (lectures, and the background a homework assumes before its code), use the
 `topic-explainer` skill (same plugin): diagrams for every mechanism, spiral explanations
-(intuition, concrete, formal), prediction questions and a quiz tutor. The user found dense markdown
+(intuition, concrete, formal), a quick check and a tutor. The user found dense markdown
 tables hard to read for concepts. Keep code in the PDF notes (full annotated functions read better
 on paper).
 

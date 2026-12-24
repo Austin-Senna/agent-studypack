@@ -5,7 +5,7 @@ description: Explain code the user wrote, for an exam or code review - full func
 
 # Code explainer: a study pack from the user's own code
 
-One of four skills in agent-studypack. **studypack** is the front door for a whole course folder and
+One of four skills in agent-studypack. **studypack** is the front door for an exam or a topic and
 drives the others. **topic-explainer** makes the concept pages (lectures,
 the background a homework assumes) with diagrams and a built-in tutor; **code-explainer** (this
 skill) explains the user's code and builds the pack around it; **socratic-tutor** drills the user
@@ -60,6 +60,22 @@ closed book) if unknown: it decides the mock shape.
 8. **Report** briefly: files, page counts, anything in the user's code that looks wrong or
    missing (a quiz-relevant bug is worth flagging; fix their code only if they agree).
 
+## In a topic pack
+
+When studypack builds a pack to learn a topic, this skill makes only the study notes: one notes page
+per topic that has code, no cheatsheet, mocks or oral prep unless asked. The code may be the user's or
+a reference implementation they chose; for third-party code, name the repo, path and commit in each
+file's intro comment.
+
+- Register each page as `{"id", "kind": "notes", "pairs": "<topic id>", "title", "html": "html/<book>.html"}`,
+  where `<book>.pdf` is its entry in `books.json`. `pairs` puts it beside that topic on the hub and
+  must be the id of an `explainer` item, or the hub leaves the page out.
+- `pack.py` slices every function out of the files that book's sections name and puts them in
+  `pack.json`, where the page's tutor reads them with `read_code`: the whole function with its
+  end-of-line notes, without the IDEA block above it. So put what the tutor needs to know on the
+  lines. Sections in `.md` or `.txt`, assembly and macros are not sliced, and two functions with one
+  name on a page keep only the last.
+
 ## The hub: one page with every link
 
 The course pipeline lives in the **studypack** skill (sibling folder, `<sp>` = `../studypack`):
@@ -67,7 +83,7 @@ registry, hub, rail, sources viewer, bundle and the one-command rebuild. This sk
 pages and PDFs (`codeslice.py`, `topdf.py`) and registers them.
 
 Keep `<study>/registry.json` (schema in `<sp>/scripts/hub.py`) listing every compiled page: explainers
-by priority tier, code notes paired to the explainer they implement, each mock with separate exam
+by priority tier (by `order` in a topic pack), code notes paired to the explainer they implement, each mock with separate exam
 and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>` renders
 `<study>/explainers/hub/index.html`.
 
@@ -76,7 +92,7 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   explainers, notes and references, `<id>.html` + `<id>-solutions.html` for mocks. Every link between
   pages is that bare file name (`registry.resolve`), so the folder works on disk and as one artifact.
   Publish it with publish_files (record `slug`, `url`, `version` under `registry["bundle"]`),
-  declare `{"sample": {}, "assets": {}}` on it once, and republish with `mode: "replace"`. Item ids
+  declare its capabilities once (studypack, step 5), and republish with `mode: "replace"`. Item ids
   must be file-name safe and never `index` or `sources`. `"publish": "pages"` keeps the old flow
   (one artifact per page, urls and slugs per item).
 
@@ -100,8 +116,8 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
   pages), then republish.
   The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
-  every link plus an "N of M ticked" bar. Ticks live in the reader's browser (localStorage, keyed by
-  course), so they are personal and need no capability; they never sync between devices.
+  every link plus an "N of M understood" bar. In a bundle, topic pages show the tutor's levels instead,
+  and ticks sync between the reader's devices with them.
 - Every page shares one look: `topic-explainer/assets/theme.css` (Medium-like: white or #191919
   page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
   links). Diagrams, figures and code sit inside the column on cards. Change the look there only;
