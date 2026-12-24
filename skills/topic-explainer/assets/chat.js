@@ -94,7 +94,6 @@ export async function startChat(app) {
   function paintMode() {
     for (const b of panel.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode()));
     for (const e of panel.querySelectorAll('[data-empty]')) e.hidden = e.dataset.empty !== mode() || thread.childElementCount > 0;
-    $('[data-steering]').hidden = mode() !== 'tutor' || !thread.childElementCount;
     input.placeholder = mode() === 'tutor' ? 'Answer the tutor…' : 'Ask about the pack…';
     input.setAttribute('aria-label', input.placeholder);
     paintAbout();
@@ -102,6 +101,8 @@ export async function startChat(app) {
   function paintAbout() {
     const pending = app.tutor().pending;
     const first = startRef();
+    // Steering acts on the open question; without one there is only starting.
+    for (const b of panel.querySelectorAll('[data-menu] [data-act]')) b.hidden = (b.dataset.act === 'start') === Boolean(pending);
     $('[data-chat-about]').innerHTML = mode() === 'ask' ? `Reading: <b>${escapeHtml(app.here().title)}</b>`
       : pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
   }
@@ -175,7 +176,7 @@ export async function startChat(app) {
     for (const b of panel.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { docs.set('chat', { mode: b.dataset.mode }); paintMode(); input.focus(); });
     for (const b of panel.querySelectorAll('[data-quick]')) b.addEventListener('click', () => ask(b.dataset.quick));
     for (const b of panel.querySelectorAll('[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
-    $('[data-ask-about]').addEventListener('click', () => { input.value = 'Ask me about '; input.focus(); });
+    if (app.tutorMode) wireMenu();
     $('[data-chat-clear]').addEventListener('click', () => {
       stopExchange();
       docs.set('chat', { thread: [] });
@@ -191,6 +192,16 @@ export async function startChat(app) {
     input.addEventListener('paste', (e) => { if (attach(e.clipboardData.files)) e.preventDefault(); });
     panel.addEventListener('dragover', (e) => { if (imageLimits) e.preventDefault(); });
     panel.addEventListener('drop', (e) => { if (attach(e.dataTransfer.files)) e.preventDefault(); });
+  }
+  function wireMenu() {
+    const menu = $('[data-menu]');
+    menu.addEventListener('beforetoggle', () => {
+      const at = $('[data-steer]').getBoundingClientRect();
+      menu.style.left = `${at.left}px`;
+      menu.style.bottom = `${innerHeight - at.top + 14}px`;
+    });
+    menu.addEventListener('click', () => menu.hidePopover());
+    $('[data-ask-about]').addEventListener('click', () => { input.value = 'Ask me about '; input.focus(); });
   }
   function attach(files) {
     if (!imageLimits) return false;

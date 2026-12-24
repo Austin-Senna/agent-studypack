@@ -5,12 +5,8 @@ import { escapeHtml } from './prose.js';
 import { renderLevel, renderMeter } from './levels.js';
 
 const STEERING = [
-  ['skip', 'Skip', 'Move on. Nothing is recorded.'],
-  ['why', 'Why this question?', 'Which section and claim it serves'],
-  ['example', 'Show me an example', 'One worked example, then a re-test'],
-  ['tell', 'Just tell me', 'The answer, then a re-test'],
-  ['easier', 'Easier', ''],
-  ['harder', 'Harder', ''],
+  ['start', 'Quiz me'], ['skip', 'Skip'], ['why', 'Why this question?'], ['example', 'Show me an example'],
+  ['tell', 'Just tell me'], ['easier', 'Easier'], ['harder', 'Harder'],
 ];
 
 export function renderPanel({ tutor = true, tier = 'default' } = {}) {
@@ -37,13 +33,13 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
     <div class="chat-empty" data-empty="ask">
       <div class="chips">${QUICK_PROMPTS.map(p => `<button class="chip" type="button" data-quick="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>
     </div>
-    <div class="chips steering" data-steering>${STEERING.map(([id, name, title]) =>
-      `<button class="chip" type="button" data-act="${id}" title="${escapeHtml(title)}">${escapeHtml(name)}</button>`).join('')}
-      <button class="chip" type="button" data-ask-about title="Name a section to be asked about">Ask me about…</button></div>
     <form class="composer" data-form>
       <div class="attached" data-attached hidden></div>
       <button class="attach" type="button" data-attach aria-label="Attach an image" title="Attach an image" hidden>+</button>
       <input type="file" data-file multiple hidden>
+      ${tutor ? `<button class="attach" type="button" data-steer popovertarget="steer-menu" aria-label="Steer the tutor" title="Steer the tutor">⋯</button>
+      <div class="menu" id="steer-menu" data-menu popover>${STEERING.map(([id, name]) => `<button type="button" data-act="${id}">${name}</button>`).join('')}
+        <button type="button" data-ask-about>Ask me about…</button></div>` : ''}
       <textarea data-input rows="1"></textarea>
       <button type="submit" data-send>Send</button>
     </form>
