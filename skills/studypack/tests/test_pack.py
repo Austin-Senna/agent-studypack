@@ -270,6 +270,52 @@ class PackTest(unittest.TestCase):
         self.assertEqual(texts["bare"], c.split("\n\n")[1])
         self.assertEqual(texts["one"], py)
 
+    def notes_page(self, text: str, **files) -> subprocess.CompletedProcess:
+        """Build a one-section notes page from `text`, beside `files` in its fig folder."""
+        os.makedirs(os.path.join(self.study, "n", "fig"), exist_ok=True)
+        for name, data in {"../a.md": text.encode(), **files}.items():
+            with open(os.path.join(self.study, "n", "fig", name.replace("_", ".")), "wb") as f:
+                f.write(data)
+        with open(os.path.join(self.study, "books.json"), "w", encoding="utf-8") as f:
+            json.dump({"books": {"code.pdf": {"sections": [["A", "n/a.md", ""]]}}}, f)
+        return subprocess.run([sys.executable, os.path.join(SCRIPTS, "..", "..", "code-explainer", "scripts", "topdf.py"), self.study, "--web-only"],
+                              capture_output=True, text=True)
+
+    def test_notes_pages_render_links_and_drop_targets_that_cannot_work(self) -> None:
+        text = ("See [the `set_pt` call](blackbox.html#page-faults), **[bold](https://x.org/a_(b)?q=1&r=2)** and [mail](mailto:a@b.c).\n\n"
+                "- [here](#s01-a)\n\n| [cell](x.html) |\n|---|\n\nNot [run](javascript:alert), [disk](file:///x/y) or [host](//evil.org), nor `a[i](x)`.\n\n"
+                '[quote](x"onclick="y)')
+        self.assertEqual(self.notes_page(text).returncode, 0)
+        out = read(os.path.join(self.study, "html", "code.html"))
+        for want in ('<a href="blackbox.html#page-faults">the <code>set_pt</code> call</a>',
+                     '<strong><a href="https://x.org/a_(b)?q=1&amp;r=2">bold</a></strong>', '<a href="mailto:a@b.c">mail</a>',
+                     '<li><a href="#s01-a">here</a></li>', '<th><a href="x.html">cell</a></th>',
+                     "Not run, disk or host, nor <code>a[i](x)</code>.", '<a href="x&quot;onclick=&quot;y">quote</a>'):
+            self.assertIn(want, out)
+
+    def test_notes_pages_carry_their_images(self) -> None:
+        built = self.notes_page('![Who owns a page. Source: "X", Fig. 1.](fig/a.png)\n\nInline ![dot](fig/b.svg) too.',
+                                a_png=b"\x89PNG", b_svg=b'<?xml version="1.0"?><svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg>')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        out = read(os.path.join(self.study, "html", "code.html"))
+        self.assertIn('<figure><img src="data:image/png;base64,iVBORw==" alt="Who owns a page. Source: &quot;X&quot;, Fig. 1.">'
+                      '<figcaption>Who owns a page. Source: &quot;X&quot;, Fig. 1.</figcaption></figure>', out)
+        self.assertIn('Inline <svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg> too.', out, "inline, so it follows the theme")
+
+    def test_a_missing_image_stops_the_build_and_is_named(self) -> None:
+        for src in ("fig/gone.png", "https://x.org/a.png"):
+            built = self.notes_page(f"![x]({src})")
+            self.assertNotEqual(built.returncode, 0)
+            self.assertIn(src, built.stderr)
+
+    def test_the_pdf_prints_the_words_of_a_link_and_of_an_image(self) -> None:
+        code = "import topdf; print(topdf.inline_md('A [`b` c](x.html) and ![a drawing](fig/a.png).'))"
+        out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                             cwd=os.path.join(SCRIPTS, "..", "..", "code-explainer", "scripts"), env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}).stdout
+        self.assertNotIn("](", out)
+        self.assertIn("a drawing", out)
+        self.assertNotIn("x.html", out)
+
     def test_every_page_gets_the_outlines_only_once_a_topic_is_built(self) -> None:
         self.assertEqual(page_block(self.study, registry(), "hub"), "")
         self.write_topic("joins")

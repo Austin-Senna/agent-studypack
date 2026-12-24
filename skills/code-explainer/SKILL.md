@@ -76,6 +76,10 @@ file's intro comment.
   functions or sections with one name on a page keep only the last.
 - A page built without `books.json` also needs `"src": "<folder>"` on its item: the tutor gets the `.md`
   and `.txt` files in it, in file order, each under its first `# ` heading.
+- A system with no public code can still have a notes page: a step-by-step walk through the paper's
+  interface and workflows, in `.md` sections with its figures and links to the topic's umbrellas
+  (`references/generators.md`). Say at the top that it restates the paper, cite the section behind each
+  step, and label any pseudocode as a restatement. Never present invented code as the system's.
 
 ## The hub: one page with every link
 

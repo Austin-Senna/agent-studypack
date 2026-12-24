@@ -7,6 +7,8 @@ Reads <study>/books.json:
 compact = 7pt text, tight spacing (cheatsheets); covers are kept either way.
 Sources: .md (headings, ```fences```, tables, `code`, **bold**, *italic*, > quotes, ---), .txt (index:
 lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
+Markdown also takes [text](url) and ![caption](file): live links and embedded images on the web pages,
+their words in the PDFs. An image path is relative to its markdown file.
 Writes <study>/pdf/<book> plus <study>/pdf/individual/<file>.pdf. Needs Google Chrome.
 Also writes <study>/html/<book>.html and <study>/html/individual/<file>.html: the same content as
 self-contained web pages (no print covers), ready to publish as artifacts and link from the hub.
@@ -17,6 +19,7 @@ previous/next, each at its own #sNN-name link, and every mention of another sect
 
 Run: python3 topdf.py <study dir> [--web-only]   (--web-only: html pages only, no Chrome, seconds)
 """
+import base64
 import html
 import json
 import os
@@ -112,9 +115,19 @@ def hl_code(line, state):
     return "".join(out)
 
 
+LINK = r"!?\[[^\[\]]*\]\((?:[^()\s]|\([^()\s]*\))+\)"   # [text](url) or ![caption](file); the target may hold one (pair)
+INLINE = re.compile(rf"({LINK}|`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))")
+
+
+def link_parts(s):
+    """(words, target) of one LINK match."""
+    words, _, target = s.lstrip("!")[1:-1].partition("](")
+    return words, target
+
+
 def inline_md(s):
-    """Render `code`, **bold** and *italic* inside a markdown line."""
-    parts = re.split(r"(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))", s)
+    """Render `code`, **bold** and *italic* inside a markdown line; a link or image prints as its words."""
+    parts = INLINE.split(s)
     o = []
     for p in parts:
         if p.startswith("`") and p.endswith("`") and len(p) > 1:
@@ -123,6 +136,8 @@ def inline_md(s):
             o.append(f'<b style="color:#FFFFFF">{inline_md(p[2:-2])}</b>')
         elif p.startswith("*") and p.endswith("*") and len(p) > 2:
             o.append(f"<i>{inline_md(p[1:-1])}</i>")
+        elif re.fullmatch(LINK, p):
+            o.append(inline_md(link_parts(p)[0]))
         else:
             o.append(html.escape(p))
     return "".join(o)
@@ -338,6 +353,11 @@ main>.wide{grid-column:1/-1;justify-self:center;width:min(var(--code-wide),100%)
 .prose-root li{margin:.3rem 0}
 .prose-root blockquote{margin:1.5rem 0;padding:.2rem 0 .2rem 1.1rem;border-left:3px solid var(--accent);color:var(--ink-soft);font-style:italic}
 .prose-root hr{border:0;text-align:center;margin:2.5rem 0}.prose-root hr::before{content:"\\2022  \\2022  \\2022";color:var(--ink-soft);letter-spacing:.6em}
+.prose-root figure{margin:2rem 0;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.prose-root figure>:is(img,svg){display:block;max-width:100%;height:auto;margin:0 auto}
+.prose-root figure>img{background:#fff;border-radius:6px;filter:var(--figure-filter)}
+.prose-root figcaption{margin-top:.8rem;font:.9rem/1.45 var(--sans);color:var(--ink-soft)}
+main p img{max-width:100%}
 .tbl{overflow-x:auto;margin:1.5rem 0}
 .tbl table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.92rem;line-height:1.45}
 .tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
@@ -417,40 +437,67 @@ blocks.forEach(draw);}
 """
 
 
-def web_inline(s):
-    """`code`, **bold** (accent: key terms), *italic* for web prose."""
-    parts = re.split(r"(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))", s)
+IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
+
+
+def web_image(alt, path):
+    """An image inside the page itself: SVG as markup, so it can use the theme's colours, others as data."""
+    ext = os.path.splitext(path)[1].lower()
+    if not os.path.exists(path) or ext not in {".svg", *IMAGES}:
+        raise SystemExit(f"image {path} is missing, or not a local svg, png, jpg, gif or webp file")
+    if ext == ".svg":
+        text = open(path, encoding="utf-8").read()
+        return text[text.index("<svg"):].strip()
+    data = base64.b64encode(open(path, "rb").read()).decode()
+    return f'<img src="data:image/{IMAGES[ext]};base64,{data}" alt="{html.escape(alt)}">'
+
+
+def web_link(words, url, folder):
+    """A link to the web, an address or another page of the pack; any other target leaves just the words."""
+    words = web_inline(words, folder)
+    if re.match(r"(?!https?://|mailto:)([a-z][a-z0-9+.-]*:|//)", url, re.I):
+        return words
+    return f'<a href="{html.escape(url)}">{words}</a>'
+
+
+def web_inline(s, folder):
+    """`code`, **bold** (accent: key terms), *italic*, links and images for web prose. `folder` is where
+    the markdown file is, for its image paths."""
+    parts = INLINE.split(s)
     o = []
     for p in parts:
         if p.startswith("`") and p.endswith("`") and len(p) > 1:
             o.append(f"<code>{html.escape(p[1:-1])}</code>")
         elif p.startswith("**") and p.endswith("**") and len(p) > 4:
-            o.append(f"<strong>{web_inline(p[2:-2])}</strong>")
+            o.append(f"<strong>{web_inline(p[2:-2], folder)}</strong>")
         elif p.startswith("*") and p.endswith("*") and len(p) > 2:
-            o.append(f"<em>{web_inline(p[1:-1])}</em>")
+            o.append(f"<em>{web_inline(p[1:-1], folder)}</em>")
+        elif re.fullmatch(LINK, p):
+            words, target = link_parts(p)
+            o.append(web_image(words, os.path.join(folder, target)) if p[0] == "!" else web_link(words, target, folder))
         else:
             o.append(html.escape(p))
     return "".join(o)
 
 
-def web_md(text):
-    """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, dark code fences."""
+def web_md(text, folder):
+    """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, figures, dark code fences."""
     out, para, lst, tbl, quote = [], [], None, [], []
     code, cbuf, state = False, [], {"bc": False}
 
     def flush():
         nonlocal lst
         if para:
-            out.append("<p>" + web_inline(" ".join(para)) + "</p>"); para.clear()
+            out.append("<p>" + web_inline(" ".join(para), folder) + "</p>"); para.clear()
         if lst:
             tag, items = lst
-            out.append(f"<{tag}>" + "".join(f"<li>{web_inline(i)}</li>" for i in items) + f"</{tag}>"); lst = None
+            out.append(f"<{tag}>" + "".join(f"<li>{web_inline(i, folder)}</li>" for i in items) + f"</{tag}>"); lst = None
         if tbl:
-            h = "".join(f"<th>{web_inline(c)}</th>" for c in tbl[0])
-            b = "".join("<tr>" + "".join(f"<td>{web_inline(c)}</td>" for c in r) + "</tr>" for r in tbl[1:])
+            h = "".join(f"<th>{web_inline(c, folder)}</th>" for c in tbl[0])
+            b = "".join("<tr>" + "".join(f"<td>{web_inline(c, folder)}</td>" for c in r) + "</tr>" for r in tbl[1:])
             out.append(f"<div class=tbl><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
         if quote:
-            out.append("<blockquote>" + web_inline(" ".join(quote)) + "</blockquote>"); quote.clear()
+            out.append("<blockquote>" + web_inline(" ".join(quote), folder) + "</blockquote>"); quote.clear()
 
     for ln in text.split("\n"):
         if ln.startswith("```"):
@@ -468,9 +515,12 @@ def web_md(text):
             flush()
         elif h:
             flush(); n = min(len(h[1]), 3)
-            out.append(f"<h{n}>{web_inline(h[2])}</h{n}>")
+            out.append(f"<h{n}>{web_inline(h[2], folder)}</h{n}>")
         elif st == "---":
             flush(); out.append("<hr>")
+        elif st.startswith("!") and re.fullmatch(LINK, st):
+            flush()
+            out.append(f"<figure>{web_inline(st, folder)}<figcaption>{html.escape(link_parts(st)[0])}</figcaption></figure>")
         elif st.startswith("|"):
             if para or lst or quote:
                 flush()
@@ -505,7 +555,7 @@ def web_section(rel):
     """One source file as web content: prose for markdown, a wide dark code block otherwise."""
     text = open(os.path.join(STUDY, rel), encoding="utf-8").read().rstrip("\n")
     if rel.endswith(".md"):
-        return web_md(text)
+        return web_md(text, os.path.dirname(os.path.join(STUDY, rel)))
     if rel.endswith(".txt"):
         return "<div class='code wide'>" + assemble(render_txt(text)) + "</div>"
     return "<div class='code wide'>" + render_files(text, os.path.basename(rel)) + "</div>"
