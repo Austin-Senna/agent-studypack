@@ -74,7 +74,7 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
   const cache = new Map();
   const listeners = [];
   const unsaved = new Set(); // names whose newest copy the db does not have yet
-  const writing = new Set();
+  const writing = new Map(); // name -> the copy on its way to the db
   let remote = null;         // set only once the db has answered: a write before that could erase what it holds
   const local = (name) => createStore(`${packKey}:${name}`, backing);
 
@@ -87,10 +87,10 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
 
   async function push(name) {
     if (!remote || writing.has(name)) return;
-    writing.add(name);
     // One write at a time per document; whatever changed meanwhile goes in the next one.
     while (remote && unsaved.delete(name)) {
-      try { await remote.doc(name).set(JSON.parse(JSON.stringify(get(name)))); } catch { /* this browser still has it */ }
+      writing.set(name, JSON.parse(JSON.stringify(get(name))));
+      try { await remote.doc(name).set(writing.get(name)); } catch { /* this browser still has it */ }
     }
     writing.delete(name);
   }
@@ -114,8 +114,9 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
           const saved = theirs.get(name) ?? {};
           const merged = mergeDocs(get(name), saved);
           if (!sameDoc(merged, get(name))) { keep(name, merged); changed = true; }
-          // A cached snapshot says what an earlier visit saw, not what is stored.
-          if (!snap.metadata.fromCache && !writing.has(name) && !sameDoc(merged, saved) && Object.keys(merged.at).length) unsaved.add(name);
+          // A cached snapshot says what an earlier visit saw, not what is stored. A copy on its way
+          // replaces what is stored, so that is the one to compare with.
+          if (!snap.metadata.fromCache && !sameDoc(merged, writing.get(name) ?? saved) && Object.keys(merged.at).length) unsaved.add(name);
         }
         if (changed) notify();
         if (snap.metadata.fromCache) return;

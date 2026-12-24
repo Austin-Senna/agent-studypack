@@ -133,6 +133,41 @@ test('nothing is written before the db has confirmed what it holds, and never fo
   assert.deepEqual(writes.map(([id, d]) => [id, d.ticks]), [['topic-a', { 'a#1': true, 'a#2': true }]]);
 });
 
+// A db whose writes finish, or fail, only when the test says so.
+async function heldDb(docs) {
+  const writes = [];
+  let tell;
+  docs.connect({ onSnapshot: (next) => { tell = next; }, doc: (id) => ({ set: (doc) => new Promise((finish, fail) => { writes.push({ id, doc, finish, fail }); }) }) });
+  const hear = (stored) => { tell({ docs: Object.entries(stored).map(([id, d]) => ({ id, data: () => d })), metadata: { fromCache: false } }); return settled(); };
+  await hear({});
+  return { writes, hear };
+}
+
+test('what another device saves while a write is on its way is written back after it, once', async () => {
+  const docs = open();
+  const { writes, hear } = await heldDb(docs);
+  toggleTick(docs, 'a#1');
+  await hear({ 'topic-a': stamp({}, { ticks: { 'a#2': true } }, 1) });
+  await hear({ 'topic-a': writes[0].doc }); // the write replaced it, and is echoed before it is confirmed
+  writes[0].finish();
+  await settled();
+  assert.deepEqual(writes.map(w => w.doc.ticks), [{ 'a#1': true }, { 'a#1': true, 'a#2': true }]);
+  await hear({ 'topic-a': writes[1].doc });
+  writes[1].finish();
+  await settled();
+  assert.equal(writes.length, 2, 'the echo of a write is not a change');
+});
+
+test('a snapshot from before a write that is on its way does not repeat the write', async () => {
+  const docs = open();
+  const { writes, hear } = await heldDb(docs);
+  toggleTick(docs, 'a#1');
+  await hear({ chat: {} });
+  writes[0].finish();
+  await settled();
+  assert.equal(writes.length, 1);
+});
+
 test('without storage or a db the page still keeps its state for the visit', () => {
   const docs = open({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } });
   toggleTick(docs, 'a#1');
