@@ -43,8 +43,12 @@ export function toggleTick(docs, ref) {
 }
 
 export function checksOf(docs, topicId) { return docs.get(topicDoc(topicId)).checks ?? {}; }
+// Keeps the first pick only, and says whether this was it.
 export function saveCheck(docs, topicId, nodeId, chosen) {
-  docs.set(topicDoc(topicId), { checks: { ...checksOf(docs, topicId), [nodeId]: chosen } });
+  const checks = checksOf(docs, topicId);
+  if (nodeId in checks) return false;
+  docs.set(topicDoc(topicId), { checks: { ...checks, [nodeId]: chosen } });
+  return true;
 }
 
 // What a page built before the rename saved in this browser, taken over once.

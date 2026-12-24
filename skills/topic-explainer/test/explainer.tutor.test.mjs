@@ -224,7 +224,7 @@ test('misconceptions are recorded once each', () => {
 });
 
 test('the multiple choice counts for one check at most, and never alone', () => {
-  const quiz = applyPageSignal(createTutor(), A, { type: 'mcq', index: 0, correct: true, total: 1 });
+  const quiz = applyPageSignal(createTutor(), A, true);
   assert.deepEqual(skillOf(quiz.tutor, A).evidence.map(e => e.kind), ['mcq']);
   assert.deepEqual(quiz.changes, [], 'a quiz signal is not unprompted');
   assert.equal(levelOf(quiz.tutor, A), 0);
@@ -233,18 +233,9 @@ test('the multiple choice counts for one check at most, and never alone', () => 
   assert.deepEqual(step.changes, [{ node: A, from: 0, to: 1 }]);
 });
 
-test('a multiple-choice question counts only on the first try, and only when all of them are right', () => {
-  let t = createTutor();
-  t = applyPageSignal(t, A, { type: 'mcq', index: 0, correct: false, total: 2 }).tutor;
-  t = applyPageSignal(t, A, { type: 'mcq', index: 0, correct: true, total: 2 }).tutor; // the retry
-  t = applyPageSignal(t, A, { type: 'mcq', index: 1, correct: true, total: 2 }).tutor;
-  assert.deepEqual(skillOf(t, A).evidence, []);
-  let u = createTutor();
-  u = applyPageSignal(u, A, { type: 'mcq', index: 0, correct: true, total: 2 }).tutor;
-  assert.deepEqual(skillOf(u, A).evidence, [], 'not until every question is answered');
-  u = applyPageSignal(u, A, { type: 'mcq', index: 1, correct: true, total: 2 }).tutor;
-  u = applyPageSignal(u, A, { type: 'mcq', index: 1, correct: true, total: 2 }).tutor;
-  assert.deepEqual(skillOf(u, A).evidence, [{ kind: 'mcq' }], 'and only once');
+test('a wrong pick is no evidence, and marks the section as told', () => {
+  const skill = skillOf(applyPageSignal(createTutor(), A, false).tutor, A);
+  assert.deepEqual([skill.evidence, skill.told], [[], true]);
 });
 
 test('quiz signals stop counting at level 3', () => {
@@ -431,7 +422,7 @@ test('the build command takes --tutor in any position and refuses an unknown val
 });
 
 test('an answer shown by the page quiz makes the next tutor answer prompted', () => {
-  const quizzed = applyPageSignal(createTutor(), A, { type: 'mcq', index: 0, correct: false, total: 2 }).tutor;
+  const quizzed = applyPageSignal(createTutor(), A, false).tutor;
   const step = run(quizzed, A, [right]);
   assert.deepEqual(skillOf(step.tutor, A).evidence, [{ kind: 'prompted' }]);
 });

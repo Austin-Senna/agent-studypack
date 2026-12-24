@@ -39,6 +39,24 @@ test('what one page saves, the pack\'s other pages read: levels, ticks, checks a
   assert.equal(ticksOf(hub, TOPICS).size, 0);
 });
 
+test('a quick check keeps the first pick only, and says when a pick was the first', () => {
+  const backing = memory();
+  const [tab, other] = [open(backing), open(backing)];
+  assert.equal(saveCheck(tab, 'a', '1', 0), true);
+  assert.equal(saveCheck(tab, 'a', '1', 2), false);
+  other.reload();
+  assert.equal(saveCheck(other, 'a', '1', 2), false, 'nor in another tab');
+  assert.deepEqual(checksOf(other, 'a'), { 1: 0 });
+});
+
+test('levels saved when the quick check kept its own counts still load', () => {
+  const docs = open();
+  const old = { level: 2, evidence: [{ kind: 'mcq' }], strikes: 0, told: true, lastTurn: 4, covered: true, left: true, mcqFirst: { 0: true }, mcqDone: true };
+  docs.set('topic-a', { skills: { 'a#1': old } });
+  const { mcqFirst, mcqDone, ...kept } = old;
+  assert.deepEqual(skillOf(readTutor(docs, TOPICS), 'a#1'), kept);
+});
+
 test('each topic\'s levels live in its own document, and placement is a start, not an override', () => {
   const docs = open();
   assert.equal(levelOf(readTutor(docs, TOPICS), 'a#2'), 2);

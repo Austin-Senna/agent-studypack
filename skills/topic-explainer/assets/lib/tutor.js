@@ -48,8 +48,6 @@ export function normalizeSkill(s) {
     lastTurn: Math.max(0, Number(s?.lastTurn) || 0),
     covered: Boolean(s?.covered),                  // at least one graded answer
     left: Boolean(s?.left),                        // the tutor moved on; it comes back by review
-    mcqFirst: isMap(s?.mcqFirst) ? { ...s.mcqFirst } : {},
-    mcqDone: Boolean(s?.mcqDone),
   };
 }
 
@@ -407,23 +405,16 @@ export function parseCommand(text) {
   return about ? { action: 'redirect', about } : COMMANDS[t] ? { action: COMMANDS[t] } : null;
 }
 
-// Quiz time's multiple choice counts as evidence, conservatively (see canRaise): every question
-// of a section right on the FIRST try is one check, counted once, and never the unprompted one,
-// so it cannot raise a level alone. A wrong pick shows the reader the answer, so the section
-// counts as just told: the tutor's next right answer on it is prompted, not recall.
-export function applyPageSignal(tutor, nodeId, signal) {
+// The quick check counts as evidence, conservatively (see canRaise): a right pick is one check, never
+// the unprompted one, so it cannot raise a level alone. A wrong pick shows the reader the answer, so
+// the section counts as just told: the tutor's next right answer on it is prompted, not recall.
+// Called once per section: saveCheck keeps only the first pick.
+export function applyPageSignal(tutor, nodeId, correct) {
   const next = fork(tutor, nodeId);
   const skill = next.skills[nodeId];
   const changes = [];
-  if (signal?.type === 'mcq' && !signal.correct) skill.told = true;
-  if (signal?.type === 'mcq') {
-    if (!(signal.index in skill.mcqFirst)) skill.mcqFirst[signal.index] = Boolean(signal.correct);
-    const firsts = Object.values(skill.mcqFirst);
-    if (!skill.mcqDone && signal.total > 0 && firsts.length >= signal.total && firsts.every(Boolean)) {
-      skill.mcqDone = true;
-      skill.evidence.push({ kind: 'mcq' });
-    }
-  }
+  if (correct) skill.evidence.push({ kind: 'mcq' });
+  else skill.told = true;
   raiseIfEarned(skill, nodeId, changes);
   return { tutor: next, changes };
 }

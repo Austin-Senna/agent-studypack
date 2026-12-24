@@ -103,11 +103,10 @@ export function startPage(app) {
   });
 
   function answer(id, chosen) {
-    saveCheck(docs, topicId, id, chosen);
-    const correct = isRight(byId.get(id).quiz.check[0], chosen);
-    // One right pick can stand for one of the two checks a level needs, never for recall.
-    const { tutor, changes } = applyPageSignal(app.tutor(), refOf(id), { type: 'mcq', index: 0, correct, total: 1 });
-    app.saveTutor(tutor, changes);
+    if (saveCheck(docs, topicId, id, chosen)) {
+      const { tutor, changes } = applyPageSignal(app.tutor(), refOf(id), isRight(byId.get(id).quiz.check[0], chosen));
+      app.saveTutor(tutor, changes);
+    }
     content.innerHTML = renderQuickCheck(nodes, checksOf(docs, topicId));
     content.querySelector(`[data-check="${CSS.escape(id)}"] a`)?.focus({ preventScroll: true });
   }
