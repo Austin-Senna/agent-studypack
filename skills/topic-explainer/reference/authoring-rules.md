@@ -321,8 +321,9 @@ was contested on conceptual material, where one study got the reverse, and a rea
 ### 7.7 Skills and priorities **[D] + [U]**
 **A topic has 4 to 8 top-level main sections, and each is a skill**: a thing worth being able to explain
 cold, named the way you would name a skill ("Acceptor rules (Prepare / Accept)", not "The Accept
-handler's >= check"). The tutor levels these and nothing below them. Detail goes in child sections, any
-number of them: they are what it asks from. Past 8 the verifier warns `TOO_MANY_SKILLS`; group them.
+handler's >= check"). The tutor levels these and nothing below them. Detail goes in child sections, as
+many under each as the depth allows (SKILL.md, Depth dial): they are what it asks from. Past 8 the
+verifier warns `TOO_MANY_SKILLS`; group them.
 
 *Observed failure:* with a level on every P0 and P1 idea, a ten-topic pack had 60 to 100 of them and the
 questions went after small details.

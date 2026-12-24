@@ -74,7 +74,7 @@ Read the request's intent; ask only if it is unclear.
 - **Explore** (the default: "help me learn X", a paper you have not read): a broad tree across the
   topic, shaped by the depth dial.
 - **Deepen** ("go deeper on PPO's clipping", "I know the basics, explain why X works"): a narrow
-  tree around the one idea, with more levels under it and few siblings. Skip what the reader has
+  tree around the one idea: about 4 umbrellas, with more levels under them. Skip what the reader has
   shown they know. At the Phase 4 gate, propose resources more widely than usual, since one
   mechanism is best explained from several angles: the original derivation, a worked example, a
   critique or ablation. The breadth goes into the sources, not the tree.
@@ -302,17 +302,22 @@ sources are openly licensed. Viewers not signed in to Claude will not get the ch
 
 ## Depth dial
 
-| | Tree | Resources offered | Nodes | Adds | Approx cost |
-|---|---|---|---|---|---|
-| **quick** (default) | ≤2 levels | 2–4 | 6–8 | core mechanism only | ~$1.50–2 with no picks |
-| **standard** | ≤3 levels | ≤8 | 10–15 | results, limitations | ~$4.50–6 with 3–5 picks |
-| **deep** | ≤4 levels | ≤12 | 18–25 | extensions, open questions, related work | ~$10–12 with ~10 picks |
+| | Umbrellas | Detail sections under each | Tree | Resources offered | Adds | Approx cost |
+|---|---|---|---|---|---|---|
+| **quick** (default) | 4–8 | 0–2 | ≤2 levels | 2–4 | core mechanism only | ~$1.50–2 with no picks |
+| **standard** | 4–8 | 2–4 | ≤3 levels | ≤8 | results, limitations | ~$4.50–6 with 3–5 picks |
+| **deep** | 4–8 | 3–6 | ≤4 levels | ≤12 | extensions, open questions, related work | ~$10–12 with ~10 picks |
 
-Each pick adds or removes about $1.
+An umbrella is a top-level P0 or P1 main section, the thing the reader is leveled on (authoring rules
+§7.7). Depth adds detail under the umbrellas, never more of them and never longer sections: 300 words
+each at every depth. Background sections come on top of these counts.
+
+Each pick adds or removes about $1. The costs were estimated for about 8, 15 and 25 sections in total; a
+bigger plan costs more.
 
 Depth 4 is the documented degradation point, so reach it only where the subject genuinely
-branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine — any "no more than
-7 sections" rule has no empirical basis.
+branches. Below the umbrellas, breadth is cheap and depth is expensive: a level with 10–20 items is fine
+to read. The cap of 8 is on what gets a level, not on the number of sections.
 
 ## Node schema
 

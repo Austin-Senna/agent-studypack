@@ -236,3 +236,17 @@ test('more than eight umbrellas warns; sections under them do not count', () => 
   assert.equal(at(() => null), true);
   assert.equal(at((i) => i === 8 ? 's0' : null), false);
 });
+
+test('the largest tree each depth allows, with background on top, draws no warning about its size', () => {
+  const main = doc().nodes[1];
+  const background = doc().nodes[0];
+  for (const [depth, details] of [['quick', 2], ['standard', 4], ['deep', 6]]) {
+    const nodes = [background, { ...background, id: 'background-2' }];
+    for (let u = 0; u < 8; u++) {
+      nodes.push({ ...main, id: `u${u}`, parent: null, priority: u < 3 ? 0 : 1 });
+      for (let d = 0; d < details; d++) nodes.push({ ...main, id: `u${u}-${d}`, parent: `u${u}`, priority: 1 });
+    }
+    const { warnings } = verify({ ...doc(), nodes: nodes.map((n, i) => ({ ...n, order: i + 1 })) }, src());
+    assert.deepEqual(warnings.filter(w => /^TOO_MANY/.test(w.code)), [], depth);
+  }
+});
