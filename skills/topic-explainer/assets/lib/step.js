@@ -23,7 +23,7 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
   if (turn.action === 'answer' && pending) {
     status('Checking your answer');
     const prompt = gradePrompt(material(pack, pending), question, said, {
-      kind: pending.kind, paired: Boolean(pending.partner), notes,
+      kind: pending.kind, paired: Boolean(pending.partner), notes, maxBytes,
       sections: pack.sections.map(s => `${s.ref} ${s.title}`).join('\n'),
     });
     try {

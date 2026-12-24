@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { planStep, keepLive } from '../assets/lib/step.js';
 import { createPack, outline } from '../assets/lib/pack.js';
 import { createTutor, levelOf, skillOf } from '../assets/lib/tutor.js';
+import { turnsBytes } from '../assets/lib/ask.js';
 import { fakeClaude } from './fake-claude.mjs';
 
 // Two umbrellas, the first with a part under it.
@@ -18,10 +19,10 @@ const asking = (node, skill = {}) => createTutor({ skills: { [node]: { covered: 
 const QUESTION = 'Right.\n\nWhy divide by the square root?';
 
 // One turn with a scripted grader; also returns what was sampled along the way.
-async function step(tutor, turn, { verdicts = [], said = 'My answer' } = {}) {
+async function step(tutor, turn, { verdicts = [], said = 'My answer', pack: from = pack, maxBytes } = {}) {
   const claude = fakeClaude({ verdicts });
   const plan = await planStep({
-    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
+    sample: await claude.use('sample'), pack: from, maxBytes, tutor, turn, said, sections, order: [A, B], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
     history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
   });
   return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
@@ -76,6 +77,13 @@ test('an unreadable grade is no grade; any other failure stops the turn', async 
 test('an open question on a section the pack no longer has is dropped, not graded', async () => {
   const { tutor, calls, below } = await step(asking('t#gone'), { action: 'answer' });
   assert.deepEqual([tutor.pending, calls, below], [null, [], []]);
+});
+
+test('grading fits the prompt budget however many sections the pack has, and keeps the section it grades', async () => {
+  const topics = Array.from({ length: 300 }, (_, i) => ({ ...doc, id: i ? `topic-${i}` : 't' }));
+  const { calls } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'correct' }], pack: createPack({ topics }), maxBytes: 40000 });
+  assert.ok(turnsBytes([{ content: calls[0].input }]) <= 40000);
+  assert.match(calls[0].input, /--- SECTION ---[\s\S]*Scaled dot-product attention[\s\S]*--- SECTIONS[^\n]*\nt#[\s\S]*LEARNER'S ANSWER: My answer$/);
 });
 
 test('what changed elsewhere during the reply is kept, unless this turn changed it too', () => {

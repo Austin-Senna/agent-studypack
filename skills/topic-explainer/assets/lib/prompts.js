@@ -119,12 +119,13 @@ export function tutorTurns(target, history, learnerText, move, {
 }
 
 // The grading call. Its only output is a small JSON object, read by validateAssessment, readIntent
-// and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere.
-export function gradePrompt(section, question, answer, { kind = 'check', paired = false, sections = '', notes = '' } = {}) {
-  return [
+// and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere;
+// in a pack too large for one prompt it is cut short, and list_pack has the rest.
+export function gradePrompt(section, question, answer, { kind = 'check', paired = false, sections = '', notes = '', maxBytes = promptBudget() } = {}) {
+  return fitTurns(({ excerpts, context }) => [{ role: 'user', content: [
     'You are grading one answer in a tutoring session on the section below. Be strict: levels are earned.',
     'Reply with only a JSON object: {"intent": "answer" | "question" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
-    '- "intent": "answer" unless the message is not an answer but a question of their own that they want answered ("question"; an attempt worded as a question is still an "answer"), a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list, copied exactly).',
+    '- "intent": "answer" unless the message is not an answer but a question of their own that they want answered ("question"; an attempt worded as a question is still an "answer"), a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list or list_pack, copied exactly).',
     '- "correct": the answer itself states the idea the question asks for, and nothing in it contradicts the section. Wording does not matter; the idea does.',
     '- "partial": vague, hedged, incomplete, or right for a reason they did not give. Do not credit insight the learner did not express.',
     '- "wrong": states something the section contradicts, or misses the point.',
@@ -137,10 +138,10 @@ export function gradePrompt(section, question, answer, { kind = 'check', paired 
     '- "answer": the model answer to the tutor\'s question in one or two sentences, from the section.',
     'Judge against the section, its model answer and, where the question is about code, the real code read with read_code. Do not use outside knowledge to mark an answer wrong.',
     notesBlock(notes).trim(),
-    `--- SECTION ---\n${section.text}\n--- END OF SECTION ---`,
+    `--- SECTION ---\n${context}\n--- END OF SECTION ---`,
     paired ? 'The question connects the two sections above. Judge it against both.' : '',
-    sections ? `--- SECTIONS (ref, title) ---\n${sections}\n--- END OF SECTIONS ---` : '',
+    excerpts ? `--- SECTIONS (ref, title) ---\n${excerpts}\n--- END OF SECTIONS ---` : '',
     `TUTOR'S MESSAGE (ends with the question):\n${String(question ?? '').slice(-3000)}`,
     `LEARNER'S ANSWER: ${String(answer ?? '').slice(0, MAX_ANSWER_CHARS)}`,
-  ].filter(l => l !== '').join('\n');
+  ].filter(l => l !== '').join('\n') }], { excerpts: sections, context: section.text }, maxBytes)[0].content;
 }
