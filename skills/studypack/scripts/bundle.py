@@ -79,7 +79,8 @@ def main() -> None:
     print(f"bundle: {n_pages} pages, {total / 2**20:.1f} MiB -> {os.path.join(study, 'bundle')}")
     print(f"open locally: file://{os.path.join(study, 'bundle', 'index.html')}")
     b = reg.get("bundle", {})
-    print(f"publish: {'slug ' + b['slug'] if b.get('slug') else 'new artifact (record slug, url, version under registry[\"bundle\"])'}")
+    where = f"slug {b['slug']}" if b.get("slug") else 'new artifact (record slug, url, version under registry["bundle"])'
+    print(f"publish: {where}")
     for i, batch in enumerate(calls(files), 1):
         mode = '"replace"' if i == 1 and b.get("slug") else "patch" if i > 1 else "(create)"
         print(f"  publish_files call {i} ({mode}):")

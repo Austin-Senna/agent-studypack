@@ -2,6 +2,8 @@
 
     python3 -m unittest discover -s skills/studypack/tests
 """
+import ast
+import glob
 import json
 import os
 import subprocess
@@ -72,6 +74,13 @@ class PackTest(unittest.TestCase):
         """Save the registry into the study dir."""
         with open(os.path.join(self.study, "registry.json"), "w", encoding="utf-8") as f:
             json.dump(reg, f)
+
+    def test_no_script_needs_a_newer_python_than_the_readme_says(self) -> None:
+        # Before 3.12 a backslash inside an f-string's braces is a syntax error.
+        for path in glob.glob(os.path.join(SCRIPTS, "..", "..", "*", "scripts", "*.py")):
+            source = read(path)
+            for part in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FormattedValue)):
+                self.assertNotIn("\\", ast.get_source_segment(source, part.value) or "", f"{path}:{part.lineno}")
 
     def test_bundle_is_the_default(self) -> None:
         self.assertTrue(bundled(registry()))

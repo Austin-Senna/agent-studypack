@@ -35,7 +35,8 @@ def page_block(study: str, reg: dict, page: str) -> str:
     if not outlines:
         return ""
     data = {"key": course_key(reg), "title": reg.get("course", ""), "page": page, "topics": outlines}
-    return (f'<link rel="stylesheet" href="study.css"><script>window.PACK={json.dumps(data).replace("</", "<\\/")}</script>'
+    embedded = json.dumps(data).replace("</", "<\\/")
+    return (f'<link rel="stylesheet" href="study.css"><script>window.PACK={embedded}</script>'
             '<script src="study.js" defer></script>')
 
 
