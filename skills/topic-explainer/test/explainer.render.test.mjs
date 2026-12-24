@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { escapeHtml, renderProse } from '../assets/lib/prose.js';
 import { renderSidebar, renderNode, renderSection, renderRefs, renderMasthead, renderDiagram, stepIndex } from '../assets/lib/render.js';
 import { renderPanel, renderNotes, renderRecall, renderProgress, renderSaveSheet } from '../assets/lib/panel.js';
-import { renderLevel, renderLevelStrip, renderTiles, renderLevelChange } from '../assets/lib/levels.js';
+import { renderLevel, renderLevelStrip, renderTiles, renderMeter, renderLevelChange } from '../assets/lib/levels.js';
 import { buildRefs } from '../assets/lib/refs.js';
 import { buildTree } from '../assets/lib/tree.js';
 import { createTutor } from '../assets/lib/tutor.js';
@@ -242,6 +242,14 @@ test('a topic shows one tile per section, linked, and how many are confirmed', (
   assert.match(html, /--fill:30%/);
   assert.match(html, /B &lt;i&gt;: 1\/5/);
   assert.match(html, /<b>1<\/b> of 2 confirmed/);
+});
+
+test('the bar over a set of sections is green for the confirmed ones and blue for the others\' progress', () => {
+  const widths = (...levels) => [...renderMeter(levels.map(level => row(level))).matchAll(/<i( class="is-confirmed")? style="width:([\d.]+)%"/g)].map(m => [Boolean(m[1]), Number(m[2])]);
+  assert.deepEqual(widths(4, 2, 0, 0), [[true, 25], [false, 12.5]]);
+  assert.deepEqual(widths(4, 3, 0, 0), [[true, 25], [false, 18.75]], 'a level-up short of the target moves it');
+  assert.deepEqual(widths(5, 4), [[true, 100], [false, 0]]);
+  assert.deepEqual(widths(), [[true, 0], [false, 0]]);
 });
 
 test('a level change is a card: up says what was reached, down says it comes back', () => {

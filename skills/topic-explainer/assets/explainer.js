@@ -43,7 +43,7 @@ export function startPage(app) {
   document.addEventListener('level-change', ({ detail: { node, from, to } }) => {
     const id = node.split('#')[1];
     if (!node.startsWith(`${topicId}#`)) return;
-    for (const el of document.querySelectorAll(`[data-row="${CSS.escape(id)}"] > .tree-row .lvl, [data-strip="${CSS.escape(node)}"], [data-tile="${CSS.escape(node)}"]`)) {
+    for (const el of document.querySelectorAll(`[data-row="${CSS.escape(id)}"] > .tree-row .lvl, [data-strip="${CSS.escape(node)}"], [data-tile="${CSS.escape(node)}"], #tree .meter`)) {
       el.classList.add(to > from ? 'just-up' : 'just-down');
     }
   });

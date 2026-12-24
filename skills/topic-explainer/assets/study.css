@@ -2,7 +2,7 @@
    come from theme.css. */
 
 /* A level: "3/5" and five pips. Blue while it is being earned, green once confirmed (4 and 5). */
-.lvl, .lvl-strip, .lvl-card, .tiles, .tiles-n { --lv: var(--accent); font-family: var(--sans); }
+.lvl, .lvl-strip, .lvl-card, .tiles, .tiles-n, .meter { --lv: var(--accent); font-family: var(--sans); }
 .is-confirmed { --lv: var(--ok); }
 .lvl.is-confirmed, .lvl-strip.is-confirmed, .lvl-card.is-confirmed { --lv: var(--ok); }
 .lvl { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px;
@@ -28,12 +28,14 @@
 .tile { flex: 1 1 0; max-width: 3rem; height: 2.1rem; display: grid; place-items: center; position: relative; overflow: hidden;
   border: 1px solid var(--border); border-radius: 6px; background: var(--surface); text-decoration: none; }
 .tile::before { content: ""; position: absolute; inset: auto 0 0; height: var(--fill);
-  background: color-mix(in srgb, var(--lv, var(--accent)) 30%, transparent); transition: height .5s cubic-bezier(.2, .9, .3, 1); }
+  background: color-mix(in srgb, var(--lv, var(--accent)) 30%, transparent); }
 .tile.is-confirmed { border-color: var(--ok); }
 .tile.is-confirmed::before { background: var(--ok); }
 .tile b { position: relative; font-size: .85rem; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .tile.is-confirmed b { color: var(--bg); }
 .tile:hover, .tile:focus-visible { border-color: var(--accent); }
+.meter { display: flex; height: 6px; margin-top: .5rem; border-radius: 3px; overflow: hidden; background: var(--border); }
+.meter i { background: var(--lv); }
 .tiles-n { margin: .4rem 0 0; font-size: .78rem; color: var(--ink-soft); }
 .tiles-n b { color: var(--ink); }
 
@@ -45,10 +47,13 @@
   .lvl-card.is-up .pips i:nth-child(2) { animation-delay: .12s; } .lvl-card.is-up .pips i:nth-child(3) { animation-delay: .24s; }
   .lvl-card.is-up .pips i:nth-child(4) { animation-delay: .36s; } .lvl-card.is-up .pips i:nth-child(5) { animation-delay: .48s; }
   .just-up { animation: level-glow 1.6s ease-out; }
+  .meter.just-up i { animation: bar-in .7s cubic-bezier(.2, .9, .3, 1); } .tile.just-up::before { animation: tile-in .7s cubic-bezier(.2, .9, .3, 1); }
   .just-up .pips i.on, .just-up.lvl .pips i.on { animation: pip-in .5s cubic-bezier(.2, 1.6, .4, 1) both; }
 }
 @keyframes card-in { from { opacity: 0; transform: translateY(8px) scale(.96); } }
 @keyframes pip-in { from { transform: scale(0); } 60% { transform: scale(1.35); } }
+@keyframes bar-in { from { width: 0; } }
+@keyframes tile-in { from { height: 0; } }
 @keyframes level-glow { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--lv, var(--accent)) 60%, transparent); }
   100% { box-shadow: 0 0 0 14px transparent; } }
 
@@ -171,7 +176,7 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 }
 @keyframes dot { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
 body.is-resizing { cursor: col-resize; user-select: none; }
-@media (prefers-reduced-motion: reduce) { #chat .dots i { animation: none; } .tile::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #chat .dots i { animation: none; } }
 @media (max-width: 720px) {
   html.chat-open { padding-right: 0; overflow: hidden; }
   #chat { width: auto; left: 0; z-index: 80; border: 0; .chat-resize, .composer-foot > span { display: none; } }

@@ -5,7 +5,7 @@ import { trackedNodes, upgrade } from '../assets/lib/schema.js';
 import {
   placement, diagnosticLine, weakestAreas, createTutor, skillOf, levelOf, validateAssessment, readIntent, modelAnswer,
   canRaise, nextLevel, askingOrder, nextSection, pickReview, applyAssessment, applyPageSignal, openMove, tellMove,
-  difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, LEVEL_NAMES,
+  difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, targetProgress, LEVEL_NAMES,
 } from '../assets/lib/tutor.js';
 import { TUTOR_INSTRUCTIONS, tutorTurns, gradePrompt, moveDirective } from '../assets/lib/prompts.js';
 import { nodeContext } from '../assets/lib/ask.js';
@@ -267,6 +267,15 @@ test('the skill map gives every section its level and what raises it, and counts
   assert.equal(rows[2].text, 'Level 1: two right answers, one without help');
   assert.equal(confirmedCount(rows), 1);
   assert.equal(LEVEL_NAMES.length, 6);
+});
+
+test('progress toward the target moves on every level-up below it, and not past it', () => {
+  const at = (...levels) => targetProgress(levels.map(level => ({ level })));
+  assert.equal(at(0, 0), 0);
+  assert.equal(at(1, 0), 1 / 8);
+  assert.equal(at(4, 2), 6 / 8);
+  assert.equal(at(5, 4), 1);
+  assert.equal(at(), 0);
 });
 
 test('what the next level needs follows the evidence rules exactly', () => {

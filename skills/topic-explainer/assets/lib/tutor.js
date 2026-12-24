@@ -449,6 +449,11 @@ export function skillRows(tutor, sections) {
 
 export function confirmedCount(rows) { return rows.filter(r => r.level >= TARGET_LEVEL).length; }
 
+// How far the sections are toward the target together, 0 to 1: every level up to it counts.
+export function targetProgress(rows) {
+  return rows.reduce((sum, r) => sum + Math.min(r.level, TARGET_LEVEL), 0) / (TARGET_LEVEL * Math.max(1, rows.length));
+}
+
 // The weakest areas for the closing summary: sections with a recorded misconception, then the
 // lowest-level tracked sections. Titles, at most three.
 export function weakestAreas(tutor, sections) {

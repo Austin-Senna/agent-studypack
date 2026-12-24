@@ -1,7 +1,7 @@
 // How a level looks, everywhere it is shown: five pips and "3/5". Pure HTML strings.
 // The next pip fills halfway when half of what the next level needs is banked, so every right
 // answer moves something the reader can see.
-import { LEVEL_NAMES, MAX_LEVEL, TARGET_LEVEL, confirmedCount } from './tutor.js';
+import { LEVEL_NAMES, MAX_LEVEL, TARGET_LEVEL, confirmedCount, targetProgress } from './tutor.js';
 import { escapeHtml } from './prose.js';
 
 function pips(level, half) {
@@ -27,12 +27,22 @@ export function renderLevelStrip(row, { quiz = false } = {}) {
     </div>`;
 }
 
+// Many sections in one bar, full when all are confirmed: green for the confirmed ones, blue for how
+// far the others have come.
+export function renderMeter(rows) {
+  const progress = 100 * targetProgress(rows);
+  const confirmed = 100 * confirmedCount(rows) / Math.max(1, rows.length);
+  const words = `${Math.round(progress)}% of the way to level ${TARGET_LEVEL} in every section`;
+  return `<span class="meter" role="img" aria-label="${words}" title="${words}">`
+    + `<i class="is-confirmed" style="width:${confirmed}%"></i><i style="width:${progress - confirmed}%"></i></span>`;
+}
+
 // A topic at a glance: one tile per tracked section, filled to its level, in reading order. Unlike
 // an average it shows where the gaps are, and it moves from the first answer.
 export function renderTiles(rows, { href = (ref) => `#${ref.split('#')[1]}` } = {}) {
   const tiles = rows.map(r => `<a class="tile${r.level >= TARGET_LEVEL ? ' is-confirmed' : ''}" href="${escapeHtml(href(r.ref))}" data-tile="${escapeHtml(r.ref)}"
     style="--fill:${(r.level + (r.half ? .5 : 0)) * 100 / MAX_LEVEL}%" title="${escapeHtml(r.title)}: ${r.level}/${MAX_LEVEL}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b></a>`).join('');
-  return `<div class="tiles">${tiles}</div><p class="tiles-n"><b>${confirmedCount(rows)}</b> of ${rows.length} confirmed</p>`;
+  return `<div class="tiles">${tiles}</div>${renderMeter(rows)}<p class="tiles-n"><b>${confirmedCount(rows)}</b> of ${rows.length} confirmed</p>`;
 }
 
 // The moment a level moves, as a card in the conversation.

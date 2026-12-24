@@ -138,8 +138,8 @@ h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.0
 .lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
 .bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
 .count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
-.pack-levels{{margin:2.2rem 0 .6rem;padding-bottom:.9rem;font-family:var(--sans);font-size:1.15rem;background:linear-gradient(var(--ok),var(--ok)) 0 100%/var(--done,0%) 6px no-repeat,linear-gradient(var(--border),var(--border)) 0 100%/100% 6px no-repeat}}
-.pack-levels b{{font-size:1.8rem;letter-spacing:-.03em}}.pack-levels span{{font-size:.9rem;color:var(--ink-soft)}}
+.pack-levels{{margin:2.2rem 0 .6rem;font-family:var(--sans);font-size:1.15rem}}
+.pack-levels b{{font-size:1.8rem;letter-spacing:-.03em}}.pack-levels small{{font-size:.9rem;color:var(--ink-soft)}}
 li.topic{{grid-template-columns:minmax(0,1fr) 17rem;gap:2rem;align-items:center}}
 @media(max-width:720px){{li.topic{{grid-template-columns:1fr;gap:.8rem}}}}
 section{{margin-top:3.5rem}}
