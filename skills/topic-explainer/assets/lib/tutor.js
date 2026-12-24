@@ -197,11 +197,14 @@ export function askingOrder(sections, { topic = null, ticks = new Set() } = {}) 
   }).map(s => s.ref);
 }
 
+// Sorts refs, the one asked about longest ago first.
+function longestAgo(tutor) { return (a, b) => skillOf(tutor, a).lastTurn - skillOf(tutor, b).lastTurn; }
+
 // The next section below target: first the ones not asked about yet, then the one left longest ago.
 export function nextSection(tutor, order, except = null) {
   const open = order.filter(id => id !== except && levelOf(tutor, id) < TARGET_LEVEL);
   return open.find(id => !skillOf(tutor, id).left)
-    ?? open.sort((a, b) => skillOf(tutor, a).lastTurn - skillOf(tutor, b).lastTurn)[0] ?? null;
+    ?? open.sort(longestAgo(tutor))[0] ?? null;
 }
 
 // The section most overdue for an unannounced re-test, or null. Intervals expand with the level
@@ -230,7 +233,8 @@ function topicsDue(tutor, sections) {
 
 // The topics take turns, each giving the umbrella it was asked about longest ago.
 function takingTurns(tutor, sections) {
-  const oldest = [...sections].sort((a, b) => skillOf(tutor, a.ref).lastTurn - skillOf(tutor, b.ref).lastTurn);
+  const older = longestAgo(tutor);
+  const oldest = [...sections].sort((a, b) => older(a.ref, b.ref));
   const turnOf = (s) => oldest.filter(o => o.topic === s.topic).indexOf(s);
   return [...oldest].sort((a, b) => turnOf(a) - turnOf(b));
 }
@@ -246,10 +250,12 @@ export function mixedQuestions(tutor, sections, pool = sections) {
   });
 }
 
-// Where "Quiz me" starts: the umbrella in view while it is below target, else the next one.
+// Where "Quiz me" starts: the umbrella in view while it is below target, else the next one, else
+// (the pack is complete) the one asked about longest ago.
 export function startSection(tutor, inView, { order, sections = [] }) {
   const umbrella = umbrellaOf(sections, inView);
-  return order.includes(umbrella) && levelOf(tutor, umbrella) < TARGET_LEVEL ? umbrella : nextSection(tutor, order) ?? order[0];
+  return order.includes(umbrella) && levelOf(tutor, umbrella) < TARGET_LEVEL ? umbrella
+    : nextSection(tutor, order) ?? [...order].sort(longestAgo(tutor))[0];
 }
 
 function settle(tutor, move, changes = []) {
@@ -259,7 +265,8 @@ function settle(tutor, move, changes = []) {
 
 // The tutor leaves a section after one right answer, or after it had to give the answer. Either way
 // the section comes back: through review, or from nextSection once everything else has been asked.
-// A running mixed review goes on first, however the last question ended.
+// A running mixed review goes on first, however the last question ended. In a complete pack every
+// question is a review.
 function moveOn(next, from, { order, sections }, changes, after) {
   next.skills[from].left = true;
   let review = next.mixed?.shift();
@@ -279,11 +286,14 @@ function moveOn(next, from, { order, sections }, changes, after) {
       review = node && { node };
     }
   }
+  if (!review && !nextSection(next, order)) {
+    if (ended) return settle(next, { type: 'complete', node: from, after }, changes);
+    review = { node: order.filter(id => id !== from).sort(longestAgo(next))[0] ?? from };
+  }
   if (review) {
     next.lastReviewTurn = next.turn;
     return settle(next, { type: 'review', ...review, kind: 'review', after, starts }, changes);
   }
-  if (ended && !nextSection(next, order)) return settle(next, { type: 'complete', node: from, after }, changes);
   return settle(next, { type: 'question', node: nextSection(next, order, from) ?? from, kind: 'check', after }, changes);
 }
 
@@ -385,11 +395,13 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
 }
 
 // Ask about one section: when the tutor starts ('open') or because the reader named it ('redirect').
+// It only starts on one at target when the pack is complete, and then the question is a review.
 export function openMove(tutor, node, after = 'open', { sections = [] } = {}) {
   const id = umbrellaOf(sections, node);
   const next = fork(tutor, id);
   next.skills[id].strikes = 0;
-  return settle(next, { type: 'question', node, kind: 'check', after });
+  const kind = after === 'open' && levelOf(next, id) >= TARGET_LEVEL ? 'review' : 'check';
+  return settle(next, { type: 'question', node, kind, after });
 }
 
 // "skip": on to the next umbrella, with nothing recorded about this one.

@@ -711,6 +711,31 @@ test('skipping the whole mixed review ends it', () => {
   assert.match(moveDirective(step.move, {}), /skipped your last question[\s\S]*Do not ask a question/);
 });
 
+// A complete, already reviewed pack; `last` is when each umbrella was last asked about.
+const complete = (last) => createTutor({
+  turn: 9, reviewed: ['a', 'b'], skills: Object.fromEntries(Object.entries(last).map(([ref, lastTurn]) => [ref, { level: 4, covered: true, left: true, lastTurn }])),
+});
+
+test('in a complete pack every question is a review of the umbrella asked about longest ago', () => {
+  const c = mixCtx(topicsOf('a', 'b'));
+  let step = takeTurn(complete({ 'a#1': 9, 'a#2': 6, 'b#1': 2, 'b#2': 4 }), { action: 'start', ref: 'a#1' }, c);
+  const asked = [];
+  for (let i = 0; i < 5; i++) {
+    assert.equal(step.tutor.pending.kind, 'review');
+    asked.push(step.tutor.pending.node);
+    step = answer(step.tutor, right, c);
+  }
+  assert.deepEqual(asked, ['b#1', 'b#2', 'a#2', 'a#1', 'b#1']);
+});
+
+test('in a complete pack a skip goes to another umbrella, and a miss lowers the level', () => {
+  const c = mixCtx(topicsOf('a', 'b'));
+  const start = takeTurn(complete({ 'a#1': 9, 'a#2': 6, 'b#1': 2, 'b#2': 4 }), { action: 'start' }, c).tutor;
+  assert.equal(takeTurn(start, { action: 'skip' }, c).move.node, 'b#2');
+  const missed = answer(start, wrong, c);
+  assert.deepEqual([missed.changes, missed.move.type], [[{ node: 'b#1', from: 4, to: 3 }], 'narrow']);
+});
+
 test('state saved with a final assessment in it loads, and the final is ignored', () => {
   for (const final of [{ done: true, queue: [] }, { done: false, queue: ['a#2'] }]) {
     const t = createTutor({ skills: { 'a#2': { level: 4 } }, final, pending: { node: 'a#2', kind: 'final' } });

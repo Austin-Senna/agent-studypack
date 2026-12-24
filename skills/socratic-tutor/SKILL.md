@@ -68,7 +68,8 @@ user studies from, and they were checked against the sources.
    one umbrella and needs a second from another of those topics to answer. When the whole pack has finished,
    the second may come from any topic. In a one-topic pack, take a new angle instead and do not call it mixed. Never repeat a question. A miss lowers the target one level: state the answer and go on to the
    next question. The lowered umbrella comes back in the normal order. When nothing in the pack is below
-   level 4 after a review, show the map and the weakest areas.
+   level 4 after a review, show the map and the weakest areas. If they go on, review the umbrella asked
+   about longest ago.
 8. **Answers come from the pack.** If a question goes beyond what the pack says, say so and
    answer from the sources the pack cites; never invent facts.
 

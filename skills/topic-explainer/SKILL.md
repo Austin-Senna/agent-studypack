@@ -287,7 +287,7 @@ A topic is finished when all its sections with a level are at 4. After every thi
 the end of the pack, a mixed review starts unannounced: about 5 questions across the topics finished since
 the last one, each on one section and needing a second from another of those topics. At the end of the
 pack the second may come from any topic; a one-topic pack has none. A miss lowers that one section and
-the review goes on.
+the review goes on. Once nothing is below 4, "Quiz me" reviews the section asked about longest ago.
 
 A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
 `--pack <id>` and writes `pack.json`, `study.js` and `study.css` once for the bundle.

@@ -405,6 +405,8 @@ this section and the design above disagree, this section wins.
   target one level and the review goes on. Why: a final that asks about each skill again repeats what the
   leveling questions did, 40 to 80 in a row for ten topics; what is worth testing later is whether the
   skills hold up mixed together and not expected.
+- **A complete pack goes on as spaced review.** "Quiz me", and every question after it, is a review of the
+  umbrella asked about longest ago, so a miss lowers its level.
 - **Bars move on every level-up** (fill is `sum(min(level, 4)) / 4n`), and the fourth pip is ringed.
 - **One theme for the pack**, kept in the synced state, with the button on every page.
 - **State sync** stamps each section's level separately and merges, so two devices never overwrite
