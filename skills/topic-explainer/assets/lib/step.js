@@ -63,13 +63,15 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
     above: [
       ...changes.map(c => ({ role: 'level', ...c })),
       ...(reread.length ? [{ role: 'note', reread }] : []),
-      ...(move.starts ? [{ role: 'note', content: mixedLine(move.starts) }] : []),
+      ...(move.starts ? [{ role: 'note', content: reviewLine(move) }] : []),
     ],
   };
 }
 
-function mixedLine({ questions, topics }) {
-  return `Mixed review: ${questions} question${questions === 1 ? '' : 's'} ${topics === 1 ? 'on the last topic' : `across the last ${topics} topics`}`;
+function reviewLine({ partner, starts: { questions, topics } }) {
+  const count = `${questions} question${questions === 1 ? '' : 's'}`;
+  if (!partner) return `Review: ${count} on this topic`;
+  return `Mixed review: ${count} ${topics === 1 ? 'on the last topic and earlier ones' : `across the last ${topics} topics`}`;
 }
 
 // A quick check answered, or another device heard from, while the reply was streaming: keep the

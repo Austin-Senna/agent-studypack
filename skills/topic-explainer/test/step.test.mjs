@@ -126,6 +126,15 @@ test('a mixed review opens with one line, and its question and grade get both se
   assert.equal(missed.above.some(n => /Mixed review/.test(n.content)), false, 'only the first question is introduced');
 });
 
+test('the line that opens a review says "mixed" only when the questions are', async () => {
+  const last = await stepOfTwo(finished('u#multi-head', { reviewed: ['t'] }), [{ result: 'correct' }]);
+  assert.equal(last.above.at(-1).content, 'Mixed review: 2 questions on the last topic and earlier ones');
+  const alone = await step(createTutor({
+    skills: { [A]: { level: 4, covered: true }, [B]: { level: 3, covered: true, evidence: [{ kind: 'recall' }] } }, pending: { node: B, kind: 'check' },
+  }), { action: 'answer' }, { verdicts: [{ result: 'correct' }] });
+  assert.equal(alone.above.at(-1).content, 'Review: 2 questions on this topic');
+});
+
 test('a mixed review passes over a question on a section the pack no longer has', async () => {
   const mixed = [{ node: 't#gone' }, { node: 't#multi-head', partner: 'u#gone' }, { node: 'u#multi-head' }];
   const { tutor } = await stepOfTwo(finished('u#multi-head', { mixed, reviewed: ['t', 'u'], pending: { node: A, kind: 'review' } }), [{ result: 'correct' }]);

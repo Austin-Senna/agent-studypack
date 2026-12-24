@@ -65,8 +65,8 @@ user studies from, and they were checked against the sources.
    When a third topic has finished since the last mixed review, or the whole pack has, start one without
    warning. Open with one line, such as "Mixed review: 5 questions across the last 3 topics". Ask about 5
    questions, one at a time, spread across those topics, the umbrellas asked longest ago first. Each targets
-   one umbrella and needs a second from another of those topics to answer; with only one topic, take a new
-   angle. Never repeat a question. A miss lowers the target one level: state the answer and go on to the
+   one umbrella and needs a second from another of those topics to answer. When the whole pack has finished,
+   the second may come from any topic. In a one-topic pack, take a new angle instead and do not call it mixed. Never repeat a question. A miss lowers the target one level: state the answer and go on to the
    next question. The lowered umbrella comes back in the normal order. When nothing in the pack is below
    level 4 after a review, show the map and the weakest areas.
 8. **Answers come from the pack.** If a question goes beyond what the pack says, say so and

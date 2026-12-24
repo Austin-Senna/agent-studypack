@@ -400,7 +400,8 @@ this section and the design above disagree, this section wins.
   right answers from cold (one to place, two each for 3 and 4) and four after the diagnostic, not eight.
 - **Mixed reviews replace the final assessment.** When a third topic has finished (all its umbrellas at 4)
   since the last mixed review, or the whole pack has, about 5 questions follow unannounced. They are spread
-  across those topics, and each needs its target umbrella and one from another topic. A miss lowers the
+  across those topics, and each needs its target umbrella and one from another topic. At the end of the
+  pack that second one may come from any topic, so a last topic on its own is still mixed. A miss lowers the
   target one level and the review goes on. Why: a final that asks about each skill again repeats what the
   leveling questions did, 40 to 80 in a row for ten topics; what is worth testing later is whether the
   skills hold up mixed together and not expected.

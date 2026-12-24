@@ -228,14 +228,20 @@ function topicsDue(tutor, sections) {
   return due.length >= MIXED_TOPICS || finished.length === topics.length ? due : [];
 }
 
-// A mixed review's questions. The topics take turns, each giving the umbrella it was asked about
-// longest ago. The partner is from another topic, and one not asked about itself while they last.
-export function mixedQuestions(tutor, sections) {
+// The topics take turns, each giving the umbrella it was asked about longest ago.
+function takingTurns(tutor, sections) {
   const oldest = [...sections].sort((a, b) => skillOf(tutor, a.ref).lastTurn - skillOf(tutor, b.ref).lastTurn);
   const turnOf = (s) => oldest.filter(o => o.topic === s.topic).indexOf(s);
-  const ranked = [...oldest].sort((a, b) => turnOf(a) - turnOf(b));
-  return ranked.slice(0, MIXED_QUESTIONS).map((s, i) => {
-    const others = [...ranked.slice(MIXED_QUESTIONS + i), ...ranked.slice(i + 1), ...ranked];
+  return [...oldest].sort((a, b) => turnOf(a) - turnOf(b));
+}
+
+// A mixed review's questions, on `sections`. The partner is from another topic of `pool`, and one not
+// asked about itself while they last.
+export function mixedQuestions(tutor, sections, pool = sections) {
+  const targets = takingTurns(tutor, sections).slice(0, MIXED_QUESTIONS);
+  const spare = takingTurns(tutor, pool).filter(s => !targets.includes(s));
+  return targets.map((s, i) => {
+    const others = [...spare.slice(i), ...targets.slice(i + 1), ...spare, ...targets];
     return refsOf({ node: s.ref, partner: others.find(o => o.topic !== s.topic)?.ref });
   });
 }
@@ -263,7 +269,8 @@ function moveOn(next, from, { order, sections }, changes, after) {
   if (after === 'correct' && !review) {
     const due = topicsDue(next, sections);
     if (due.length) {
-      next.mixed = mixedQuestions(next, sections.filter(s => due.includes(s.topic)));
+      const targets = sections.filter(s => due.includes(s.topic));
+      next.mixed = mixedQuestions(next, targets, nextSection(next, order) ? targets : sections);
       next.reviewed.push(...due);
       starts = { questions: next.mixed.length, topics: Math.min(due.length, next.mixed.length) };
       review = next.mixed.shift();

@@ -285,8 +285,9 @@ in Claude Code.
 
 A topic is finished when all its sections with a level are at 4. After every third finished topic, and at
 the end of the pack, a mixed review starts unannounced: about 5 questions across the topics finished since
-the last one, each on one section and, where it can, needing a second from another topic. A miss lowers
-that one section and the review goes on.
+the last one, each on one section and needing a second from another of those topics. At the end of the
+pack the second may come from any topic; a one-topic pack has none. A miss lowers that one section and
+the review goes on.
 
 A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
 `--pack <id>` and writes `pack.json`, `study.js` and `study.css` once for the bundle.

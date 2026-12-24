@@ -607,11 +607,23 @@ test('a mixed review starts on the third finished topic, not before, and not aga
   assert.equal(answer(finishing(FOUR, ['a', 'b'], 'c#2', { reviewed: ['a', 'b', 'c'] }), right, mixCtx(FOUR)).move.type, 'question');
 });
 
-test('the last topic starts one for whatever is not reviewed yet, on its own when it is the only one', () => {
+test('the last topic starts one for whatever is not reviewed yet, paired with topics already reviewed', () => {
   const { move, tutor } = answer(finishing(FOUR, ['a', 'b', 'c'], 'd#2', { reviewed: ['a', 'b', 'c'] }), right, mixCtx(FOUR));
   assert.deepEqual(move.starts, { questions: 2, topics: 1 });
-  assert.deepEqual([tutor.pending.node, tutor.pending.partner], ['d#1', undefined]);
-  assert.deepEqual(tutor.mixed, [{ node: 'd#2' }]);
+  assert.deepEqual(tutor.pending, { node: 'd#1', partner: 'c#2', kind: 'review' });
+  assert.deepEqual(tutor.mixed, [{ node: 'd#2', partner: 'b#2' }]);
+});
+
+test('partners come from the finished topics only while the pack is unfinished', () => {
+  const { pending, mixed } = started().tutor;
+  for (const { partner } of [pending, ...mixed]) assert.notEqual(partner[0], 'd');
+});
+
+test('a one-topic pack is reviewed without partners', () => {
+  const one = topicsOf('a');
+  const { move, tutor } = answer(finishing(one, [], 'a#2'), right, mixCtx(one));
+  assert.deepEqual([move.type, move.starts, move.partner], ['review', { questions: 2, topics: 1 }, undefined]);
+  assert.deepEqual(tutor.mixed, [{ node: 'a#2' }]);
 });
 
 test('a two-topic pack gets one mixed review, at its end, and then the pack is complete', () => {
