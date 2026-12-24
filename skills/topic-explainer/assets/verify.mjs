@@ -3,6 +3,7 @@
 
 import { KINDS, ROLES, roleOf, isUmbrella, umbrellas, isMainIdea, isLegacy, upgrade } from './lib/schema.js';
 import { claimSentences } from './lib/pack.js';
+import { MATH } from './lib/prose.js';
 
 const NODE_REQUIRED = ['id', 'title', 'kind', 'order', 'hook', 'spiral', 'sources'];
 const SPIRAL_LAYERS = ['intuition', 'concrete', 'formal'];
@@ -122,6 +123,35 @@ export function checkQuizzes(doc, sourceText, errors, required = errors) {
       if (quotesSource(m.stem ?? '')) err(errors, 'VERBATIM', n.id, `${where} stem quotes the source verbatim`);
       for (const [j, o] of opts.entries()) {
         if (quotesSource(o.text ?? '')) err(errors, 'VERBATIM', n.id, `${where}.options[${j}] quotes the source verbatim`);
+      }
+    }
+  }
+}
+
+// TeX the page cannot typeset shows as red source, so the commonest slips fail here: a brace or an
+// environment left open, and a `$$` block that never closes (which swallows the prose after it).
+function mathSlip(tex) {
+  const bare = tex.replace(/\\[{}]/g, '');
+  let depth = 0;
+  for (const c of bare) {
+    if (c === '{') depth++;
+    else if (c === '}' && --depth < 0) return 'a } with no {';
+  }
+  if (depth) return 'a { with no }';
+  if ((bare.match(/\\begin\{/g) ?? []).length !== (bare.match(/\\end\{/g) ?? []).length) return '\\begin and \\end do not pair up';
+  if ((bare.match(/\\left\b/g) ?? []).length !== (bare.match(/\\right\b/g) ?? []).length) return '\\left and \\right do not pair up';
+  return null;
+}
+
+export function checkMath(doc, errors) {
+  for (const n of doc.nodes ?? []) {
+    const texts = [n.hook, n.solution, n.caveats, ...Object.values(n.spiral ?? {}), ...Object.values(n.wrongTurn ?? {}),
+      n.quiz?.ask, n.quiz?.askAnswer, ...(n.quiz?.check ?? []).flatMap(c => [c.stem, ...(c.options ?? []).flatMap(o => [o.text, o.why])])];
+    for (const text of texts.map(t => String(t ?? '').replace(/^\s*```[\s\S]*?^\s*```/gm, ''))) {
+      if ((text.match(/\$\$/g) ?? []).length % 2) err(errors, 'MATH_UNCLOSED', n.id, 'a $$ equation is opened and never closed');
+      for (const m of text.matchAll(new RegExp(MATH.source, 'g'))) {
+        const slip = mathSlip(m[1] ?? m[2]);
+        if (slip) err(errors, 'MATH_BROKEN', n.id, `"${m[0].slice(0, 60)}": ${slip}`);
       }
     }
   }
@@ -358,6 +388,7 @@ export function verify(input, sourceText) {
   checkKindOrder(doc, errors);
   checkQuizzes(doc, sourceText ?? '', errors, isLegacy(input) ? warnings : errors);
   checkGraph(doc, errors);
+  checkMath(doc, errors);
   checkWarnings(doc, warnings);
   return { errors, warnings };
 }

@@ -162,7 +162,7 @@ export function renderNode(node, { refs = [], row = null, quiz = null, depth = 0
       <header>
         ${kicker(node)}
         <${h}>${escapeHtml(node.title)}</${h}>
-        <p class="hook">${escapeHtml(node.hook)} <span class="node-refs">${refs.map(r => refMark(r.n)).join('')}</span></p>
+        <p class="hook">${line(node.hook)} <span class="node-refs">${refs.map(r => refMark(r.n)).join('')}</span></p>
         ${row ? renderLevelStrip(row, { quiz }) : depth && quiz && roleOf(node) === 'idea' ? renderQuizMe(quiz) : ''}
       </header>
       <div class="layer">${prose(node.spiral?.intuition)}</div>
@@ -194,14 +194,14 @@ export function renderQuickCheck(nodes, answers) {
     const done = chosen !== undefined;
     const options = check.options.map((o, i) => done ? `
         <li class="option is-done${o.correct ? ' is-correct' : ''}${i === chosen ? ' is-chosen' : ''}">
-          <span class="option-text">${escapeHtml(o.text)}${i === chosen ? '<em>your pick</em>' : ''}</span>
-          <span class="option-why">${escapeHtml(o.why)}</span></li>`
-      : `<li><button type="button" class="option" data-option="${i}">${escapeHtml(o.text)}</button></li>`).join('');
+          <span class="option-text">${inline(escapeHtml(o.text))}${i === chosen ? '<em>your pick</em>' : ''}</span>
+          <span class="option-why">${inline(escapeHtml(o.why))}</span></li>`
+      : `<li><button type="button" class="option" data-option="${i}">${inline(escapeHtml(o.text))}</button></li>`).join('');
     const after = !done ? '<button type="button" class="link-button" data-option="-1">I don\'t know</button>'
       : `<p class="check-after"><b>${isRight(check, chosen) ? 'Right.' : chosen < 0 ? 'Now you know.' : 'Not quite.'}</b> <a href="#${escapeHtml(node.id)}">${isRight(check, chosen) ? '' : 'Reread: '}${escapeHtml(node.title)}</a></p>`;
     return `
       <li class="check" data-check="${escapeHtml(node.id)}" data-state="${!done ? 'open' : isRight(check, chosen) ? 'right' : 'missed'}">
-        <p class="check-stem">${escapeHtml(check.stem)}</p>
+        <p class="check-stem">${inline(escapeHtml(check.stem))}</p>
         <ul class="options${check.type === 'tf' ? ' is-tf' : ''}">${options}</ul>
         ${after}
       </li>`;

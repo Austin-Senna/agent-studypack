@@ -11,6 +11,8 @@ Sources: .md (headings, ```fences```, tables, `code`, **bold**, *italic*, > quot
 lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
 Markdown also takes [text](url) and ![caption](file): live links and embedded images on the web pages,
 their words in the PDFs. A code comment takes [text](url) too. An image path is relative to its markdown file.
+Markdown also takes math as TeX, $...$ in a line and $$...$$ displayed: typeset on the web pages (KaTeX), printed
+as its TeX in the PDFs.
 Writes <study>/pdf/<book> plus <study>/pdf/individual/<file>.pdf. Needs Google Chrome.
 Also writes <study>/html/<book>.html and <study>/html/individual/<file>.html: the same content as
 self-contained web pages (no print covers), ready to publish as artifacts and link from the hub.
@@ -120,7 +122,10 @@ def hl_code(line, state):
 
 
 LINK = r"!?\[[^\[\]]*\]\((?:[^()\s]|\([^()\s]*\))+\)"   # [text](url) or ![caption](file); the target may hold one (pair)
-INLINE = re.compile(rf"({LINK}|`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))")
+# Math is TeX: $...$ in a line, $$...$$ displayed. The same rule as the topic pages (prose.js): an
+# opening $ is followed by a non-space, a closing one is not followed by a digit, so "$5 and $10" is money.
+MATH = r"\$\$[^$]+?\$\$|(?<![\\$\w])\$(?=[^\s$])(?:\\.|[^$\\])+?(?<=[^\s\\])\$(?![\d$])"
+INLINE = re.compile(rf"({MATH}|{LINK}|`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))")
 
 
 def link_parts(s):
@@ -130,11 +135,14 @@ def link_parts(s):
 
 
 def inline_md(s):
-    """Render `code`, **bold** and *italic* inside a markdown line; a link or image prints as its words."""
+    """Render `code`, **bold** and *italic* inside a markdown line; a link or image prints as its words.
+    Math prints as its TeX: the PDFs are line-printed code pages, with nothing to typeset it."""
     parts = INLINE.split(s)
     o = []
     for p in parts:
-        if p.startswith("`") and p.endswith("`") and len(p) > 1:
+        if re.fullmatch(MATH, p):
+            o.append(span(C["num"], p.strip("$").strip()))
+        elif p.startswith("`") and p.endswith("`") and len(p) > 1:
             o.append(span(C["str"], p[1:-1]))
         elif p.startswith("**") and p.endswith("**") and len(p) > 4:
             o.append(f'<b style="color:#FFFFFF">{inline_md(p[2:-2])}</b>')
@@ -350,6 +358,9 @@ FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=pre
 
 WEB_CSS = """
 *{box-sizing:border-box;min-width:0}
+[data-math]{font-family:var(--mono,ui-monospace,monospace);font-size:.9em;white-space:pre-wrap}
+.math-display{display:block;margin:1em 0;text-align:center;overflow-x:auto;overflow-y:hidden}
+.math .katex{font-size:1.08em}
 :root{--code-wide:68rem}  /* ~130 columns of 13.5px mono: p99 of study-file lines is ~125 */
 body{margin:0;background:var(--bg);color:var(--ink)}
 main{padding:3.5rem 1.5rem 6rem;display:grid;grid-template-columns:minmax(0,1fr) min(var(--measure),100%) minmax(0,1fr)}
@@ -443,6 +454,19 @@ blocks.forEach(draw);}
 """
 
 
+# Typesets [data-math] elements with KaTeX from the CDN and keeps watching, so a pack's chat replies are
+# covered too. It claims the page (MATH_WATCHED) before the pack's own script, which then stands down.
+MATH_JS = """
+{const K='https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/';let lib=null;
+async function typeset(){if(!document.querySelector('[data-math]'))return;
+ lib??=(document.head.append(Object.assign(document.createElement('link'),{rel:'stylesheet',href:K+'katex.min.css'})),import(K+'katex.mjs').then(m=>m.default,()=>null));
+ const k=await lib;if(!k)return;
+ for(const el of document.querySelectorAll('[data-math]')){const tex=el.textContent;el.removeAttribute('data-math');el.title=tex;
+  k.render(tex,el,{displayMode:el.classList.contains('math-display'),throwOnError:false})}}
+if(!window.MATH_WATCHED){window.MATH_WATCHED=true;new MutationObserver(typeset).observe(document.body,{childList:true,subtree:true});typeset()}}
+"""
+
+
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 
 
@@ -499,13 +523,21 @@ def web_link(words, url, folder):
     return f'<a href="{html.escape(url)}">{words}</a>'
 
 
+def web_math(tex, display, tag):
+    """An equation for MATH_JS to typeset: the same markup as the topic pages, so a pack's chat script
+    serves both. Until KaTeX has drawn it, the TeX itself shows."""
+    return f'<{tag} class="math{" math-display" if display else ""}" data-math>{html.escape(tex.strip())}</{tag}>'
+
+
 def web_inline(s, folder):
     """`code`, **bold** (accent: key terms), *italic*, links and images for web prose. `folder` is where
     the markdown file is, for its image paths."""
     parts = INLINE.split(s)
     o = []
     for p in parts:
-        if p.startswith("`") and p.endswith("`") and len(p) > 1:
+        if re.fullmatch(MATH, p):
+            o.append(web_math(p.strip("$"), p.startswith("$$"), "span"))
+        elif p.startswith("`") and p.endswith("`") and len(p) > 1:
             o.append(f"<code>{html.escape(p[1:-1])}</code>")
         elif p.startswith("**") and p.endswith("**") and len(p) > 4:
             o.append(f"<strong>{web_inline(p[2:-2], folder)}</strong>")
@@ -523,6 +555,7 @@ def web_md(text, folder):
     """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, figures, dark code fences."""
     out, para, lst, tbl, quote = [], [], None, [], []
     code, cbuf, state = False, [], {"bc": False}
+    eqn = None   # the lines of a displayed equation opened by a line starting with $$
 
     def flush():
         nonlocal lst
@@ -549,6 +582,14 @@ def web_md(text, folder):
         if code:
             cbuf.append(hl_code(ln, state)); continue
         st = ln.strip()
+        if eqn is None and st.startswith("$$") and (st.count("$$") == 1 or re.fullmatch(r"\$\$[^$]+\$\$", st)):
+            flush(); eqn = []; st = st[2:]
+        if eqn is not None:
+            done = st.endswith("$$")
+            eqn.append(st[:-2] if done else st)
+            if done:
+                out.append(web_math("\n".join(eqn), True, "div")); eqn = None
+            continue
         h = re.match(r"(#{1,6})\s+(.*)", ln)
         if not st:
             flush()
@@ -697,11 +738,11 @@ def web(secs, path, title, single=False, compact=False):
     if book:
         side, body = book_body(secs, title)
         open_body = f"<body class='prose-root book' data-book=\"{html.escape(title)}\" data-page=" + ("80" if compact else "60") + ">" + side
-        script = BOOK_JS + WEB_JS
+        script = BOOK_JS + WEB_JS + MATH_JS
     else:
         body = "".join((web_head(t, r, d) if not single else "") + web_section(r) for t, r, d in secs)
         open_body = "<body class=prose-root data-page=" + ("80" if compact else "60") + ">"
-        script = WEB_JS
+        script = WEB_JS + MATH_JS
     with open(path, "w", encoding="utf-8") as f:
         f.write("<!DOCTYPE html><html lang=en><head><meta charset=utf-8>"
                 "<meta name=viewport content='width=device-width,initial-scale=1'>"

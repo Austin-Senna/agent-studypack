@@ -40,8 +40,8 @@ is deliberate.
   - The Artifact tool (Claude Code connected to claude.ai) for publishing. Without it the result is
     the local `index.html`.
 - **Outside claude.ai:** the chat panel uses the claude.ai viewer's `sample`
-  capability and hides itself when it is unavailable; levels, ticks and the quick check still work. Mermaid diagrams load from jsDelivr, so a
-  local file needs internet for them.
+  capability and hides itself when it is unavailable; levels, ticks and the quick check still work. Mermaid diagrams and the math typesetter (KaTeX)
+  load from jsDelivr, so a local file needs internet for them; without it, math shows as its TeX.
 
 ## Invocation
 

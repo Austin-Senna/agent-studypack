@@ -193,3 +193,8 @@ body.is-resizing { cursor: col-resize; user-select: none; }
 /* On phones the course rail is a bar along the bottom (studypack's nav.py). */
 @media (max-width: 600px) { html:has(#cr-rail) .chat-toggle { bottom: calc(60px + 1rem); } }
 @media print { #chat, .chat-toggle, .theme-toggle, .lvl-strip { display: none; } html.chat-open { padding-right: 0; } }
+
+/* Math (lib/math.js). Before KaTeX has drawn it, and if it never loads, the TeX shows as code. */
+[data-math] { font-family: var(--mono, ui-monospace, monospace); font-size: .9em; white-space: pre-wrap; }
+.math-display { display: block; margin: 1em 0; text-align: center; overflow-x: auto; overflow-y: hidden; }
+.math .katex { font-size: 1.08em; }

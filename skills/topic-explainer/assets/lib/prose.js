@@ -16,10 +16,24 @@ export function escapeHtml(text) {
 export function titleLink(href, title) { return href ? `<a href="${escapeHtml(href)}">${escapeHtml(title)}</a>` : escapeHtml(title); }
 
 
+// Math is written as TeX: `$...$` inside a line, `$$...$$` for a displayed equation. An opening `$` is
+// followed by a non-space and a closing one is not followed by a digit, so "$5 and $10" stays money;
+// `\$` is always a plain dollar sign. lib/math.js typesets these elements in the page; until it has,
+// or if it cannot load, the reader sees the TeX itself.
+export const MATH = /\$\$([^$]+?)\$\$|(?<![\\$\w])\$(?=[^\s$])((?:\\.|[^$\\])+?)(?<=[^\s\\])\$(?![\d$])/g;
+
+// `tex` is already escaped. `tag` is div for an equation that is a block of its own, span inside a line.
+export function mathHtml(tex, display = false, tag = 'span') {
+  return `<${tag} class="math${display ? ' math-display' : ''}" data-math>${tex}</${tag}>`;
+}
+
 // A deliberately tiny markdown subset. Anything else is escaped and shown as written.
 // `refOf(url)` gives the page's reference number for a cited source, or null.
 export function inline(escaped, refOf = () => null) {
+  // Math is set aside first, so the markdown below never reads a `*` or `_` inside TeX as emphasis.
+  const math = [];
   return escaped
+    .replace(MATH, (_, block, tex) => `\u0000${math.push(mathHtml((block ?? tex).trim(), block != null)) - 1}\u0000`)
     // [text](url): a named source at the claim it supports (rule 6.21). One of the page's own
     // references keeps its words and gains its number; any other linkable url becomes a link; the
     // rest (file://) show their text alone, never the raw markdown.
@@ -29,7 +43,9 @@ export function inline(escaped, refOf = () => null) {
     })
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>');
+    .replace(/(^|[^*])\*([^*]+)\*/g, '$1<em>$2</em>')
+    .replace(/\\\$/g, '$')
+    .replace(/\u0000(\d+)\u0000/g, (_, n) => math[n]);
 }
 
 export function refMark(n) {
@@ -65,6 +81,18 @@ export function renderProse(markdown, refOf) {
       const code = [];
       for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
       out.push(`<pre><code>${escapeHtml(code.join('\n'))}</code></pre>`);
+      continue;
+    }
+    // A displayed equation: `$$ ... $$` alone on a line, or opened and closed by `$$` over several lines.
+    const equation = line.match(/^\s*\$\$(.*?)(\$\$)?\s*$/);
+    if (equation && (equation[2] || !equation[1].includes('$$'))) {
+      flushAll();
+      const tex = [equation[1]];
+      if (!equation[2]) {
+        for (i++; i < lines.length && !/\$\$\s*$/.test(lines[i]); i++) tex.push(lines[i]);
+        tex.push((lines[i] ?? '').replace(/\$\$\s*$/, ''));
+      }
+      out.push(mathHtml(escapeHtml(tex.join('\n').trim()), true, 'div'));
       continue;
     }
     if (!line.trim()) { flushAll(); continue; }
