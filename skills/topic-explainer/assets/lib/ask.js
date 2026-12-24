@@ -31,7 +31,7 @@ export function copyForError(code) {
     case 'image_rejected':   return 'That image could not be read. Try a JPEG, PNG, WebP or GIF.';
     case 'pack_unavailable': return 'The rest of the pack could not be loaded. Reload the page and try again.';
     case 'rate_limited':     return 'That was a lot of questions at once. Give it a minute and try again.';
-    case 'session_expired':  return 'Your session expired — sign in again and retry.';
+    case 'session_expired':  return 'Your session expired. Sign in again and retry.';
     case 'refused':          return 'Claude declined to answer that one. Try asking it differently.';
     case 'empty_completion': return 'No answer came back. Try asking for something more specific.';
     case 'upstream_error':   return 'Something went wrong on the way. Try again.';
@@ -54,7 +54,7 @@ export function nodeContext(meta, node) {
     node.spiral?.formal ?? '',
   ];
   if (node.wrongTurn) {
-    parts.push('', `A common wrong turn: ${node.wrongTurn.belief} — ${node.wrongTurn.correction}`);
+    parts.push('', `A common wrong turn: ${node.wrongTurn.belief} Correction: ${node.wrongTurn.correction}`);
   }
   if (node.solution) parts.push('', `Solution: ${node.solution}`);
   const sources = (node.sources ?? [])
