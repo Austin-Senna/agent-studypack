@@ -357,13 +357,8 @@ main>.wide{grid-column:1/-1;justify-self:center;width:min(var(--code-wide),100%)
 .sec{margin:4.5rem 0 1.5rem;padding-top:2rem;border-top:1px solid var(--border)}
 .sec:first-child{margin-top:0;border-top:0;padding-top:0}
 .sec .kicker{font-family:var(--mono);font-size:.8rem;color:var(--ink-soft);margin:0 0 .5rem}
-.sec h1{font-size:2.4rem;line-height:1.12;margin:0 0 .6rem;font-weight:750}
 .sec .d{font-family:var(--sans);font-size:1rem;color:var(--ink-soft);margin:0}
-.prose-root h1{font-size:2rem;line-height:1.15;margin:2.5rem 0 .8rem}
-.prose-root h2{font-size:1.55rem;line-height:1.2;margin:2.25rem 0 .6rem}
-.prose-root h3{font-size:1.2rem;margin:1.75rem 0 .4rem}
-.prose-root p,.prose-root ul,.prose-root ol{margin:0 0 1.15rem}
-.prose-root li{margin:.3rem 0}
+div.prose-root :is(h1,h2,h3){margin-top:2.25rem}
 .prose-root blockquote{margin:1.5rem 0;padding:.2rem 0 .2rem 1.1rem;border-left:3px solid var(--accent);color:var(--ink-soft);font-style:italic}
 .prose-root hr{border:0;text-align:center;margin:2.5rem 0}.prose-root hr::before{content:"\\2022  \\2022  \\2022";color:var(--ink-soft);letter-spacing:.6em}
 .prose-root figure{margin:2rem 0;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px}
@@ -371,14 +366,9 @@ main>.wide{grid-column:1/-1;justify-self:center;width:min(var(--code-wide),100%)
 .prose-root figure>img{background:#fff;border-radius:6px;filter:var(--figure-filter)}
 .prose-root figcaption{margin-top:.8rem;font:.9rem/1.45 var(--sans);color:var(--ink-soft)}
 main p img{max-width:100%}
-.tbl{overflow-x:auto;margin:1.5rem 0}
-.tbl table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.92rem;line-height:1.45}
-.tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
-.tbl td{border-bottom:1px solid var(--border);padding:.5rem .7rem;vertical-align:top}
 .code{background:var(--code-bg);color:var(--code-ink);border-radius:12px;margin:1.75rem 0;overflow:hidden}
 .code a{color:inherit}
 .code pre,div.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
-.tbl code{font-size:.88em}
 div.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:0 0 10px 10px;margin:0 0 1.5rem}
 div.prose-root pre:first-child,div.prose-root :not(.pager)+pre{border-radius:10px;margin-top:1.5rem}
 .code .file{margin:0;border:0;border-top:1px solid #33363c;border-radius:0;padding:0;border-left:4px solid #569CD6}
@@ -395,13 +385,13 @@ div.prose-root .pager{border-radius:10px 10px 0 0;margin:1.5rem 0 0;background:v
 .pager.in-name .md{order:-1;margin:0 .5rem 0 0}
 .pager button:disabled{opacity:.35;cursor:default}.pager .pc{min-width:7.5rem;text-align:center}.pager .md{margin-left:auto}
 .pager button:focus-visible,.code pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (max-width:720px){main{padding:2rem 1rem 4rem}.sec h1{font-size:1.9rem}.code pre{font-size:12px;padding:.9rem}}
+@media (max-width:720px){main{padding:2rem 1rem 4rem}.code pre{font-size:12px;padding:.9rem}}
 body.book{display:grid;grid-template-columns:var(--sp-side,17rem) minmax(0,1fr);margin:0}
 body.book main{grid-column:2;min-width:0}
 .bk-side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:1.6rem 1rem 2rem;border-right:1px solid var(--border);background:var(--surface);font-family:var(--sans)}
 .bk-side .bk-title{font-weight:800;font-size:1.05rem;line-height:1.25;margin:0 0 1rem;color:var(--ink)}
 .bk-side ol{list-style:none;margin:0;padding:0}
-.bk-side li{margin:0;font-size:.92rem;line-height:1.3}
+.bk-side li{font-size:.92rem;line-height:1.3}
 .bk-side a,.bk-side .bk-part{display:block;margin:0;padding:.4rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none}
 .bk-side .bk-part{color:var(--ink);font:650 1em/1.3 var(--sans);letter-spacing:0;padding-top:.7rem}
 .bk-side ol ol{margin:0 0 .4rem .85rem;border-left:1px solid var(--border);padding-left:.4rem}
@@ -411,7 +401,7 @@ body.book main{grid-column:2;min-width:0}
 .bk-pager a{color:var(--accent);text-decoration:none;font-weight:600}.bk-pager .nx{margin-left:auto;text-align:right}
 .bk-pager small{display:block;color:var(--ink-soft);font-weight:400}
 .views.js .view{display:none}.views.js .view.on{display:block}
-.toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{margin:0;border-top:1px solid var(--border)}
+.toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{border-top:1px solid var(--border)}
 .toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list :is(a b,.bk-part){font-family:var(--sans);font-weight:700}
 .toc-list .bk-part{margin:0;padding:.8rem .2rem .2rem}.toc-list ol{list-style:none;margin:0 0 .6rem;padding-left:1.4rem}.toc-list ol li{border:0}.toc-list ol a{padding:.35rem .2rem}.toc-list ol b{font-size:1.05rem;font-weight:600}
 .toc-list a span{display:block;color:var(--ink-soft);font-family:var(--sans);font-size:.92rem}
@@ -510,7 +500,7 @@ def web_md(text, folder):
         if tbl:
             h = "".join(f"<th>{web_inline(c, folder)}</th>" for c in tbl[0])
             b = "".join("<tr>" + "".join(f"<td>{web_inline(c, folder)}</td>" for c in r) + "</tr>" for r in tbl[1:])
-            out.append(f"<div class=tbl><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
+            out.append(f"<div class=scroll-x><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
         if quote:
             out.append("<blockquote>" + web_inline(" ".join(quote), folder) + "</blockquote>"); quote.clear()
 

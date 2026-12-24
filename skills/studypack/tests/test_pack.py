@@ -328,6 +328,11 @@ class PackTest(unittest.TestCase):
         self.assertIn("<h1>KVM/ARM notes</h1>", out)
         self.assertIn("<h1>Other notes</h1>", book("Other_notes"))
 
+    def test_only_the_theme_says_how_prose_looks(self) -> None:
+        # A size or typeface set again for one kind of page is how notes and topics drifted apart.
+        for path in (TOPDF, os.path.join(SCRIPTS, "..", "..", "topic-explainer", "assets", "explainer.css")):
+            self.assertNotRegex(read(path), r"\.(layer|prose-root|node) (h[1-6]|p|li|strong|code|a|table)\b[^{}]*\{[^}]*font")
+
     def test_notes_pages_carry_their_images(self) -> None:
         built = self.notes_page('![Who owns a page. Source: "X", Fig. 1.](fig/a.png)\n\nInline ![dot](fig/b.svg) too.',
                                 a_png=b"\x89PNG", b_svg=b'<?xml version="1.0"?><svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg>')
