@@ -1,0 +1,71 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { planStep, keepLive } from '../assets/lib/step.js';
+import { createPack, outline } from '../assets/lib/pack.js';
+import { createTutor, levelOf, skillOf } from '../assets/lib/tutor.js';
+import { fakeClaude } from './fake-claude.mjs';
+
+const doc = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
+const pack = createPack({ topics: [{ ...doc, id: 't' }] });
+const { sections } = outline('t', doc);
+const A = 't#scaled-dot-product';
+const B = 't#multi-head';
+const asking = (node, skill = {}) => createTutor({ skills: { [node]: skill }, pending: { node, kind: 'check' } });
+const QUESTION = 'Right.\n\nWhy divide by the square root?';
+
+// One turn with a scripted grader; also returns what was sampled along the way.
+async function step(tutor, turn, { verdicts = [], said = 'My answer' } = {}) {
+  const claude = fakeClaude({ verdicts });
+  const plan = await planStep({
+    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], finals: [A], notes: '', options: {}, status() {},
+    history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
+  });
+  return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
+}
+
+test('a right answer is graded against its section, banked, kept for recall, and followed by the next section', async () => {
+  const { tutor, node, notes, calls, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'correct', answer: 'It keeps the variance at one.' }] });
+  assert.match(calls[0].input, /Scaled dot-product attention[\s\S]*Why divide by the square root\?[\s\S]*LEARNER'S ANSWER: My answer/);
+  assert.deepEqual(skillOf(tutor, A).evidence, [{ kind: 'recall' }]);
+  assert.deepEqual(tutor.recall, [{ node: A, q: 'Why divide by the square root?', a: 'It keeps the variance at one.' }]);
+  assert.deepEqual([node, tutor.pending.node, notes], [B, B, []]);
+  assert.match(direction, /^My answer[\s\S]*Grade: CORRECT/);
+});
+
+test('the answer that earns a level says so in the notes to show', async () => {
+  const { tutor, notes, changes } = await step(asking(A, { level: 2, evidence: [{ kind: 'recall' }] }), { action: 'answer' }, { verdicts: [{ result: 'correct' }] });
+  assert.equal(levelOf(tutor, A), 3);
+  assert.deepEqual(notes, [{ role: 'level', node: A, from: 2, to: 3 }]);
+  assert.deepEqual(changes, [{ node: A, from: 2, to: 3 }]);
+});
+
+test('a miss stays on the section and names the background to reread', async () => {
+  const { node, notes, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'wrong' }] });
+  assert.equal(node, A);
+  assert.deepEqual(notes, [{ role: 'note', reread: [{ ref: 't#prereq-dot-product', title: pack.byRef.get('t#prereq-dot-product').title }] }]);
+  assert.match(direction, /Grade: WRONG/);
+});
+
+test('steering is worded without a grading call, and changes no evidence', async () => {
+  const { tutor, node, calls } = await step(asking(A), { action: 'skip' }, { said: 'Skip.' });
+  assert.deepEqual([calls, node, skillOf(tutor, A).evidence, tutor.recall], [[], B, [], []]);
+});
+
+test('an unreadable grade is no grade; any other failure stops the turn', async () => {
+  const { tutor, node, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ code: 'invalid_json' }] });
+  assert.deepEqual([node, tutor.turn], [A, 0]);
+  assert.match(direction, /not an attempt/);
+  await assert.rejects(step(asking(A), { action: 'answer' }, { verdicts: [{ code: 'rate_limited' }] }), { code: 'rate_limited' });
+});
+
+test('an open question on a section the pack no longer has is dropped, not graded', async () => {
+  const { node, calls } = await step(asking('t#gone'), { action: 'answer', ref: B });
+  assert.deepEqual([node, calls], [B, []]);
+});
+
+test('what changed elsewhere during the reply is kept, unless this turn changed it too', () => {
+  const at = (a, b) => createTutor({ skills: { [A]: { level: a }, [B]: { level: b } } });
+  const kept = keepLive(at(2, 1), at(1, 1), at(3, 3));
+  assert.deepEqual([levelOf(kept, A), levelOf(kept, B)], [2, 3]);
+});

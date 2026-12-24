@@ -1,0 +1,58 @@
+// One tutor turn without the DOM: grade the answer when there is one, let lib/tutor.js decide the
+// move, and write the prompt that has Claude word it. chat.js streams the reply and shows the result.
+import { takeTurn, addRecall, weakestAreas } from './tutor.js';
+import { tutorTurns, gradePrompt } from './prompts.js';
+import { sectionText, backgroundFor } from './pack.js';
+import { searchChunks, formatExcerpts, catalog } from './sources.js';
+import { sameDoc } from './storage.js';
+
+// `turn` is what the reader did ({ action, ref }), `said` their message as the thread shows it, and
+// `options` what every sample call of this exchange shares (signal, tools, images). Nothing is saved
+// here: `tutor` is the state to keep, and `notes` the lines to show, once the reply has arrived.
+export async function planStep({ sample, pack, tutor, turn, said, history, sections, order, finals, notes, options, maxBytes, status }) {
+  const known = (ref) => pack.byRef.has(ref);
+  const titleOf = (ref) => pack.byRef.get(ref).title;
+  const section = (ref) => ({ title: titleOf(ref), text: sectionText(pack, ref) });
+  const pending = tutor.pending && known(tutor.pending.node) ? tutor.pending : null; // its section may since be gone
+  const question = history.findLast(t => t.node)?.content ?? '';
+  let raw = null;
+  if (turn.action === 'answer' && pending) {
+    status('Checking your answer');
+    const prompt = gradePrompt(section(pending.node), question, said, {
+      kind: pending.kind, notes,
+      overview: pack.topics.map(t => t.meta.claimSummary).join('\n'),
+      sections: pack.sections.map(s => `${s.ref} ${s.title}`).join('\n'),
+    });
+    try {
+      raw = await sample.json(prompt, options);
+    } catch (e) {
+      if (e?.code !== 'invalid_json') throw e; // an unreadable grade is no grade
+    }
+    status('Thinking');
+  }
+
+  const { tutor: next, move, changes, graded } = takeTurn({ ...tutor, pending }, { ...turn, raw }, { order, finals, known });
+  const { node } = move;
+  const hits = searchChunks(pack.chunks, `${titleOf(node)} ${turn.action === 'answer' ? said : ''}`, 3);
+  const reread = graded && graded.result !== 'correct' ? backgroundFor(pack, graded.node).map(({ ref, title }) => ({ ref, title })) : [];
+  return {
+    node, changes,
+    turns: tutorTurns(section(node), history, said, move, {
+      catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes,
+      difficulty: next.difficulty, answered: pending && pending.node !== node ? section(pending.node) : null,
+      titleOf, weak: weakestAreas(next, sections), seed: pack.byRef.get(node).node.quiz?.ask ?? '', maxBytes,
+    }),
+    tutor: graded?.answer && question ? addRecall(next, graded.node, question.trim().split(/\n\s*\n/).at(-1), graded.answer) : next,
+    notes: [...changes.map(c => ({ role: 'level', ...c })), ...(reread.length ? [{ role: 'note', reread }] : [])],
+  };
+}
+
+// A quick check answered, or another device heard from, while the reply was streaming: keep the
+// live skill wherever this turn did not change it.
+export function keepLive(next, before, live) {
+  const skills = { ...next.skills };
+  for (const [ref, skill] of Object.entries(live.skills)) {
+    if (!sameDoc(skill, before.skills[ref]) && sameDoc(skills[ref], before.skills[ref])) skills[ref] = skill;
+  }
+  return { ...next, skills };
+}

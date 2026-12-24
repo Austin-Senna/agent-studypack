@@ -13,7 +13,7 @@ const read = (p) => readFileSync(here(p), 'utf8');
 // Dependency order: a module's top-level constants must exist before a later one reads them.
 const MODULES = [
   'lib/tree.js', 'lib/storage.js', 'lib/schema.js', 'lib/refs.js', 'lib/quiz.js', 'lib/sources.js', 'lib/typing.js',
-  'lib/layout.js', 'lib/prose.js', 'lib/ask.js', 'lib/tutor.js', 'lib/prompts.js', 'lib/pack.js', 'lib/state.js',
+  'lib/layout.js', 'lib/prose.js', 'lib/ask.js', 'lib/tutor.js', 'lib/prompts.js', 'lib/pack.js', 'lib/step.js', 'lib/state.js',
   'lib/savestate.js', 'lib/levels.js', 'lib/render.js', 'lib/panel.js',
   'app.js', 'explainer.js', 'hub.js', 'chat.js', 'main.js',
 ];

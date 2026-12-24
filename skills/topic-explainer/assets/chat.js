@@ -1,14 +1,13 @@
-// The chat panel's DOM: one conversation for the whole pack, in two modes. What the tutor does
-// next is decided in lib/tutor.js; this file samples, streams, and shows.
+// The chat panel's DOM: one conversation for the whole pack, in two modes. One tutor turn is worked
+// out in lib/step.js; this file streams the replies and shows them.
 import { buildTurns, promptBudget, copyForError, isFatal, tierLabel, toolStatus, nextTier, appendTurns } from './lib/ask.js';
 import { searchChunks, formatExcerpts, catalog } from './lib/sources.js';
 import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
-import { takeTurn, askingOrder, nextSection, parseCommand, addRecall, weakestAreas, levelOf, TARGET_LEVEL } from './lib/tutor.js';
-import { tutorTurns, gradePrompt } from './lib/prompts.js';
-import { packTools, sectionText, backgroundFor, whyAsked, findSection } from './lib/pack.js';
+import { askingOrder, nextSection, parseCommand, levelOf, TARGET_LEVEL } from './lib/tutor.js';
+import { planStep, keepLive } from './lib/step.js';
+import { packTools, sectionText, whyAsked, findSection } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
-import { sameDoc } from './lib/storage.js';
 import { renderProse, escapeHtml } from './lib/prose.js';
 import { renderLevelChange } from './lib/levels.js';
 import { renderPanel, renderProgress, renderNotes, renderRecall, renderSaveSheet } from './lib/panel.js';
@@ -533,55 +532,17 @@ export async function startChat(app) {
     const before = app.tutor();
     const asked = { role: 'user', content: said };
     const history = savedThread().filter(t => t.role === 'user' || t.role === 'assistant');
-    const question = history.findLast(t => t.node)?.content ?? '';
     return exchange(asked, async ({ pack, options, status }) => {
-      const known = (ref) => pack.byRef.has(ref);
-      if (before.pending && !known(before.pending.node)) before.pending = null; // a section since removed
-      const section = (ref) => ({ title: pack.byRef.get(ref).title, text: sectionText(pack, ref) });
-      let raw = null;
-      if (turn.action === 'answer' && before.pending) {
-        // The answer is graded first, into JSON, and the transition decides what that grade means.
-        // Claude then only words the move it is handed.
-        status('Checking your answer');
-        const prompt = gradePrompt(section(before.pending.node), question, said, {
-          kind: before.pending.kind, notes: notesForModel(),
-          overview: pack.topics.map(t => t.meta.claimSummary).join('\n'),
-          sections: pack.sections.map(s => `${s.ref} ${s.title}`).join('\n'),
-        });
-        try {
-          raw = await sample.json(prompt, options);
-        } catch (e) {
-          if (e?.code !== 'invalid_json') throw e; // an unreadable grade is no grade
-        }
-        status('Thinking');
-      }
-      const step = takeTurn(before, { ...turn, raw }, { ...ctx(), known });
-      const { node } = step.move;
-      const hits = searchChunks(pack.chunks, `${section(node).title} ${turn.action === 'answer' ? said : ''}`, 3);
-      const missed = step.graded && step.graded.result !== 'correct' ? backgroundFor(pack, step.graded.node) : [];
+      const step = await planStep({ sample, pack, tutor: before, turn, said, history, sections, ...ctx(), notes: notesForModel(), options, maxBytes, status });
       return {
-        turns: tutorTurns(section(node), history, said, step.move, {
-          catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes: notesForModel(),
-          difficulty: step.tutor.difficulty, answered: before.pending && before.pending.node !== node ? section(before.pending.node) : null,
-          titleOf, weak: weakestAreas(step.tutor, sections), seed: pack.byRef.get(node).node.quiz?.ask ?? '', maxBytes,
-        }),
+        turns: step.turns,
         commit: (entry, el) => {
-          let next = step.tutor;
-          // A quick check answered, or another device heard from, while the reply was streaming.
-          for (const [ref, live] of Object.entries(app.tutor().skills)) {
-            if (!sameDoc(live, before.skills[ref]) && sameDoc(next.skills[ref], before.skills[ref])) next.skills[ref] = live;
-          }
-          if (step.graded?.answer && question) next = addRecall(next, step.graded.node, question.trim().split(/\n\s*\n/).at(-1), step.graded.answer);
-          const notes = [
-            ...step.changes.map(c => ({ role: 'level', ...c })),
-            ...(missed.length ? [{ role: 'note', reread: missed.map(({ ref, title }) => ({ ref, title })) }] : []),
-          ];
-          for (const n of notes) addTurn(n, { before: el });
-          const reply = { ...entry, node, tier: undefined };
+          for (const n of step.notes) addTurn(n, { before: el });
+          const reply = { ...entry, node: step.node, tier: undefined };
           setMeta(el, reply);
           follow(thread, true);
-          save(asked, ...notes, reply);
-          app.saveTutor(next, step.changes);
+          save(asked, ...step.notes, reply);
+          app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes);
           if (sheet.dataset.kind) paintSheet();
         },
       };
