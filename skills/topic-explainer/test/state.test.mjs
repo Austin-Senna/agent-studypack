@@ -168,6 +168,30 @@ test('a snapshot from before a write that is on its way does not repeat the writ
   assert.equal(writes.length, 1);
 });
 
+test('a write that failed is tried again on the next change or snapshot, not in a loop', async () => {
+  for (const retry of [(docs) => { docs.set('chat', { notes: 'n' }); }, (_, hear) => hear({})]) {
+    const docs = open();
+    const { writes, hear } = await heldDb(docs);
+    toggleTick(docs, 'a#1');
+    writes[0].fail(new Error('offline'));
+    await settled();
+    assert.equal(writes.length, 1, 'not retried by itself');
+    await retry(docs, hear);
+    const [, again] = writes.filter(w => w.id === 'topic-a');
+    assert.deepEqual(again?.doc.ticks, { 'a#1': true });
+  }
+});
+
+test('a change made while a write was failing is sent at once', async () => {
+  const docs = open();
+  const { writes } = await heldDb(docs);
+  toggleTick(docs, 'a#1');
+  toggleTick(docs, 'a#2');
+  writes[0].fail(new Error('offline'));
+  await settled();
+  assert.deepEqual(writes.map(w => w.doc.ticks), [{ 'a#1': true }, { 'a#1': true, 'a#2': true }]);
+});
+
 test('without storage or a db the page still keeps its state for the visit', () => {
   const docs = open({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } });
   toggleTick(docs, 'a#1');

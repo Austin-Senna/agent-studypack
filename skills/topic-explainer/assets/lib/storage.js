@@ -90,17 +90,24 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
     // One write at a time per document; whatever changed meanwhile goes in the next one.
     while (remote && unsaved.delete(name)) {
       writing.set(name, JSON.parse(JSON.stringify(get(name))));
-      try { await remote.doc(name).set(writing.get(name)); } catch { /* this browser still has it */ }
+      try {
+        await remote.doc(name).set(writing.get(name));
+      } catch {
+        if (unsaved.has(name)) continue;
+        unsaved.add(name); // nothing newer to send: wait for the next change or snapshot
+        break;
+      }
     }
     writing.delete(name);
   }
+  function pushAll() { for (const name of [...unsaved]) push(name); }
 
   return {
     get,
     set(name, changes) {
       if (Object.entries(changes).every(([k, v]) => sameDoc(v, get(name)[k]))) return;
       keep(name, stamp(get(name), changes, Date.now()));
-      if (names.includes(name)) { unsaved.add(name); push(name); }
+      if (names.includes(name)) { unsaved.add(name); pushAll(); }
       notify();
     },
     // Another tab of the pack saved something.
@@ -121,7 +128,7 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
         if (changed) notify();
         if (snap.metadata.fromCache) return;
         remote = collection;
-        for (const name of [...unsaved]) push(name);
+        pushAll();
       }, () => { remote = null; });
     },
   };
