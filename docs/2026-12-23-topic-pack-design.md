@@ -406,3 +406,12 @@ local server or Firebase (Austin ruled those out as too much engineering): the s
 reference page and a spec, and the assistant builds the page in its canvas. Per Google's help
 pages a Gemini Canvas app can call Gemini from its own code and gets a private Firestore per
 user; tool calling there, and hosting our built bundle unchanged, are unverified.
+
+The skill ships the working parts, not a description of them: the page shell, the styles, and the
+script whose functions draw every piece (a section, a quick-check question, references, levels,
+the hub rows, the chat panel). Those functions run in the browser, and building a page only drops
+the styles, the script and the content file into marked slots. So on any harness the assistant
+writes the content file and small pieces (a diagram, a captured figure) and never the interface.
+The open question is getting the script into a canvas untouched, about 140 KB of it; if the
+assistant has to retype it, it will not survive. A single-file build and a swap-in part each for
+"ask the model" and "save state" are the new code this needs.
