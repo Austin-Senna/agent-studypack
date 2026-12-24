@@ -465,14 +465,15 @@ export function parseCommand(text) {
 
 // The quick check counts as evidence, conservatively (see canRaise): a right pick is one check, never
 // the unprompted one, so it cannot raise a level alone. A wrong pick shows the reader the answer, so
-// the section counts as just told: the tutor's next right answer on it is prompted, not recall.
+// the section counts as just told: the tutor's next right answer on it is prompted, not recall. Before
+// the placement a wrong pick changes nothing: the quick check is low commitment, so it cannot block it.
 // Called once per section: saveCheck keeps only the first pick.
 export function applyPageSignal(tutor, nodeId, correct) {
   const next = fork(tutor, nodeId);
   const skill = next.skills[nodeId];
   const changes = [];
   if (correct) skill.evidence.push({ kind: 'mcq' });
-  else skill.told = true;
+  else if (!placesNext(skill)) skill.told = true;
   raiseIfEarned(skill, nodeId, changes);
   return { tutor: next, changes };
 }

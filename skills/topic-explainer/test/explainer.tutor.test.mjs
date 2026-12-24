@@ -237,7 +237,7 @@ test('the multiple choice counts for one check at most, and never alone', () => 
 });
 
 test('a wrong pick is no evidence, and marks the section as told', () => {
-  const skill = skillOf(applyPageSignal(createTutor(), A, false).tutor, A);
+  const skill = skillOf(applyPageSignal(asked(), A, false).tutor, A);
   assert.deepEqual([skill.evidence, skill.told], [[], true]);
 });
 
@@ -396,7 +396,7 @@ test('the build command takes --tutor in any position and refuses an unknown val
 });
 
 test('an answer shown by the page quiz makes the next tutor answer prompted', () => {
-  const quizzed = applyPageSignal(createTutor(), A, false).tutor;
+  const quizzed = applyPageSignal(asked(), A, false).tutor;
   const step = run(quizzed, A, [right]);
   assert.deepEqual(skillOf(step.tutor, A).evidence, [{ kind: 'prompted' }]);
 });
@@ -548,6 +548,17 @@ test('a cold right answer places the umbrella at level 2, in one change and with
   assert.deepEqual([step.move.type, step.move.node], ['question', 'a#2']);
   const next = run(step.tutor, 'a#1', [right], ctx);
   assert.deepEqual(next.changes, [], 'the placement is not the first of the two checks for level 3');
+});
+
+test('a wrong quick-check pick does not touch the placement, but "just tell me" still blocks it', () => {
+  const picked = applyPageSignal(createTutor(), 'a#1', false).tutor;
+  for (const verdict of [right, { ...right, result: 'partial' }, wrong]) {
+    assert.deepEqual(run(picked, 'a#1', [verdict], ctx), run(createTutor(), 'a#1', [verdict], ctx), verdict.result);
+  }
+  const told = applyPageSignal(tellMove(openMove(createTutor(), 'a#1').tutor).tutor, 'a#1', false).tutor;
+  assert.deepEqual(applyAssessment(told, right, ctx).changes, []);
+  const diagnosed = applyPageSignal(createTutor({ skills: { 'a#1': { level: 2 } } }), 'a#1', false).tutor;
+  assert.equal(skillOf(diagnosed, 'a#1').told, true, 'already placed, so the pick counts as it does anywhere else');
 });
 
 test('a cold partial answer places at level 1 and is probed; a wrong one places nothing', () => {

@@ -398,6 +398,7 @@ this section and the design above disagree, this section wins.
 - **The first answer on an umbrella places it.** Right without help is level 2, partly right is 1, wrong
   leaves it at 0. An umbrella the diagnostic put at 2 is not placed again. So confirming one takes five
   right answers from cold (one to place, two each for 3 and 4) and four after the diagnostic, not eight.
+  A wrong quick-check pick before that first answer does not block it.
 - **Mixed reviews replace the final assessment.** When a third topic has finished (all its umbrellas at 4)
   since the last mixed review, or the whole pack has, about 5 questions follow unannounced. They are spread
   across those topics, and each needs its target umbrella and one from another topic. At the end of the

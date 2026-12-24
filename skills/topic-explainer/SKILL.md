@@ -279,7 +279,7 @@ are answered from the pack, never graded, and the tutor's question stays open.
 Every top-level P0 or P1 main section has a level from 0 to 5, shown on the section, in the sidebar and
 on the hub. The sections under it have none: an answer about one counts for the section above. The first
 answer places it: right without help is level 2, partly right is 1. After that it rises after two right
-answers, one of them without help; a failed review lowers it; 4 is confirmed. The quick check counts for at most one of the two. Typing
+answers, one of them without help; a failed review lowers it; 4 is confirmed. The quick check counts for at most one of the two, and a wrong pick before the first answer costs nothing. Typing
 "save state" copies a block that restores in the page or after `/agent-studypack:socratic-tutor resume from:`
 in Claude Code.
 
