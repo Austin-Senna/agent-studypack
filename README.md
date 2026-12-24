@@ -13,6 +13,30 @@ Concepts before code: the tutor asks about an idea, you look it up in the explai
 
 socratic-tutor is adapted from Jane Street's [agent_skills](https://github.com/janestreet/agent_skills) (MIT). See [Credits](#credits).
 
+## What it looks like
+
+A pack built from three papers on Arm hypervisors (KVM/ARM, BlackBox, Arm CCA) and the code they describe.
+
+**1. One hub for the whole pack.** Every topic in learning order, with a level from 0 to 5 for each of its skills. A topic opens to show the skills by name.
+
+![The hub at 0%, with the first topic opened to its four skills](docs/images/1-hub.png)
+
+**2. Each topic is a page to look things up in.** Short sections marked P0, P1 or P2, with diagrams that build up one step at a time. The contents on the left show the level of each skill.
+
+![A topic page with a three-step diagram of trap-and-emulate](docs/images/2-topic.png)
+
+**3. Code notes sit beside the topics.** The real code, whole, with a note on the lines that matter, grouped by part.
+
+![Code notes for the KVM/ARM world switch](docs/images/3-code-notes.png)
+
+**4. The tutor asks, and only its grading moves a level.** Quiz me asks one question about a whole skill. Here a right first answer placed "Trap-and-emulate" at level 2, and the tutor moved to the next skill.
+
+![The tutor's chat with a level-up card from 0 to 2](docs/images/4-quiz.png)
+
+**5. The hub keeps score.** The skill shows 2/5, and the topic and pack bars have moved.
+
+![The hub after one answer, first topic at 13%](docs/images/5-hub-after.png)
+
 ## Install
 
 ```
@@ -38,6 +62,7 @@ Every page of a pack has the same chat on the right, and it is the main way to s
 - **Placement.** If your first answer on a section is right without help, it starts at level 2. After that a level takes two right answers, one of them without help. 4 is the target.
 - **Surprise reviews.** After every three finished topics, and at the end of the pack, a short mixed review pairs sections from different topics. A miss lowers that section one level. Once the pack is complete, Quiz me turns into spaced review of whatever was asked longest ago.
 - **Code is quizzed too.** Code notes belong to the section they implement, and questions about the code count toward that section's level.
+- **Ask for anything.** "Ask me about X" goes to the skill that covers X, even when your words are not its title. If no skill covers it but the sources do, the tutor offers to make it a skill of your own, saying what it would cover and about how many questions it takes. On a yes it gets its own bar under "Your own" on the hub, outside the pack's percentage.
 - **Ticks are yours, levels are the tutor's.** A tick means "I read it and think I get it"; the tutor asks about ticked sections first, and only a graded answer moves a level.
 
 Levels, ticks and the conversation are saved per person in the artifact. In the terminal, `/agent-studypack:socratic-tutor` reads the same levels and continues from them.
@@ -83,10 +108,6 @@ Requirements for studypack and code-explainer: Python 3.9 or later, and Google C
 # topic-explainer
 
 Turns a paper, arXiv ID or topic into one interactive page, the same kind studypack builds for each topic of a pack. It checks what you already know, adds short background sections for the gaps, explains each idea in plain words before naming it, puts the tutor beside it, and publishes the result as a single HTML page (a Claude artifact, or a local file).
-
-https://github.com/user-attachments/assets/880d88f2-fd43-4f72-8f44-15e12b5036d7
-
-*Recorded on an earlier version, before the tutor led the page. The explainer was built from four 2026 papers. In the demo you read a section, answer a check, move to a node with a paper figure, then ask the side chat about reward hacking. It answers from the sources and cites them. Recorded from a local build with the chat backed by Claude. On claude.ai the chat runs through the artifact viewer.*
 
 ## What it's for
 
