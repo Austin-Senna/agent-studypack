@@ -163,3 +163,14 @@ test('with no question open a message is a question, and is not graded', async (
   assert.equal(claude.calls.length, 1);
   assert.equal(app.tutor().pending, null);
 });
+
+test('a pack with nothing to level has the chat but no tutor', async () => {
+  const nodes = doc();
+  for (const n of nodes.nodes) if (n.kind === 'main') n.priority = 2;
+  const { app, claude, panel, send, thread } = await open({ replies: ['An answer.'] }, { nodes });
+  assert.doesNotMatch(panel.innerHTML, /Quiz me/);
+  await send('Quiz me');
+  assert.equal(claude.calls.length, 1);
+  assert.match(thread.children.at(-1).querySelector('[data-body]').innerHTML, /An answer\./);
+  assert.equal(app.tutor().pending, null);
+});

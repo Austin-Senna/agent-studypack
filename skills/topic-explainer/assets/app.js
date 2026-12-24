@@ -39,7 +39,7 @@ export function createApp() {
   return {
     doc, topicId, topics, docs, loadPack,
     title: bundle?.title ?? doc?.meta?.title ?? '',
-    tutorMode: window.TUTOR !== 'off',
+    tutorMode: window.TUTOR !== 'off' && topics.some(t => t.sections.length), // no umbrella, nothing to quiz on or level
     tutor: () => readTutor(docs, topics),
     ticks: () => ticksOf(docs, topics),
     // Level changes are announced so the page can show them move.
