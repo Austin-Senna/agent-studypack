@@ -56,12 +56,15 @@ export function backgroundFor(pack, ref) {
   return [...new Set(refs)].map(r => pack.byRef.get(r)).filter(s => s?.node.kind === 'background');
 }
 
-// "Why this question": the section, and the sentence of the topic's summary that rests on it.
-export function whyAsked(pack, ref) {
+// "Why this question": the section, the one it is paired with if any, and the sentence of the topic's
+// summary that rests on the first.
+export function whyAsked(pack, { node: ref, partner }) {
   const { topic, node } = pack.byRef.get(ref);
+  const name = (n) => `"${n.title}"${n.kind === 'main' ? ` (P${n.priority})` : ''}`;
+  const about = partner ? `${name(node)} and connects it with ${name(pack.byRef.get(partner).node)}` : name(node);
   const claims = claimSentences(topic).filter((_, i) => node.supports?.includes(i));
   const rests = claims.length ? `This claim rests on it: "${claims.join(' ')}"` : `It is there because: ${node.hook}`;
-  return `This question is about "${node.title}"${node.kind === 'main' ? ` (P${node.priority})` : ''}. ${rests}`;
+  return `This question is about ${about}. ${rests}`;
 }
 
 // The claimSummary split into sentences, for `supports` indexes.

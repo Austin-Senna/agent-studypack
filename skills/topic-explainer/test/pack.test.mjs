@@ -82,8 +82,9 @@ test('a missed section points at the background it assumes, in this topic or ano
 });
 
 test('"why this question" names the section and the claim that rests on it', () => {
-  assert.match(whyAsked(pack(), A), /"Scaled dot-product attention" \(P0\)\. This claim rests on it: "The paper claims/);
-  assert.match(whyAsked(pack(), 'attention#positional-encoding'), /It is there because: /);
+  assert.match(whyAsked(pack(), { node: A }), /"Scaled dot-product attention" \(P0\)\. This claim rests on it: "The paper claims/);
+  assert.match(whyAsked(pack(), { node: 'attention#positional-encoding' }), /It is there because: /);
+  assert.match(whyAsked(pack(), { node: A, partner: 'other#multi-head' }), /"Scaled dot-product attention" \(P0\) and connects it with "Multi-head attention" \(P0\)\. This claim rests on it: /);
 });
 
 test('"ask me about" finds a section by its words, or none', () => {

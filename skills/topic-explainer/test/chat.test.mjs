@@ -145,6 +145,22 @@ test('a part named by the reader is asked about by name, and its umbrella gets t
   assert.equal(app.tutor().recall[0].node, `${id}#multi-head`);
 });
 
+test('a paired question links both sections, in the header, under the message and in why it was asked', async () => {
+  const nodes = doc();
+  Object.assign(nodes.nodes.find(n => n.id === 'positional-encoding'), { priority: 1 });
+  const { app, panel, send, thread } = await open({ replies: ['Next?'], verdicts: [{ result: 'correct', answer: 'M' }] }, { nodes });
+  const [a, b] = ['scaled-dot-product', 'positional-encoding'].map(id => `${doc().meta.slug}#${id}`);
+  app.saveTutor(createTutor({ skills: { [a]: { level: 4, covered: true }, [b]: { level: 4, covered: true } }, pending: { node: b, kind: 'review' }, mixed: [{ node: a, partner: b }] }));
+  await send('My answer');
+  const both = /<a href="#scaled-dot-product">[^<]*<\/a> and <a href="#positional-encoding">[^<]*<\/a>$/;
+  assert.match(panel.querySelector('[data-chat-about]').innerHTML, both);
+  assert.match(thread.children.at(-1).querySelector('[data-meta]').innerHTML, both);
+  const { node, partner } = app.docs.get('chat').thread.at(-1);
+  assert.deepEqual([node, partner], [a, b], 'kept, so a reload shows both again');
+  await send('Why this question?');
+  assert.match(thread.children.at(-1).querySelector('[data-body]').innerHTML, /connects it with/);
+});
+
 test('with no question open a message is a question, and is not graded', async () => {
   const { app, claude, send } = await open({ replies: ['An answer.'] });
   await send('What is a softmax?');

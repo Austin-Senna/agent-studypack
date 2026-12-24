@@ -98,10 +98,11 @@ export async function startChat(app) {
     // Steering acts on the open question; without one there is only starting.
     for (const b of panel.querySelectorAll('[data-menu] [data-act]')) b.hidden = (b.dataset.act === 'start') === Boolean(pending);
     const about = $('[data-chat-about]');
-    about.innerHTML = pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
+    about.innerHTML = pending ? `Asking about: ${sectionLinks(pending)}` : first ? `Starts with: ${sectionLink(first)}` : '';
     about.hidden = !about.innerHTML;
   }
   function sectionLink(ref) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(titleOf(ref))}</a>`; }
+  function sectionLinks({ node, partner }) { return [node, partner].filter(Boolean).map(sectionLink).join(' and '); }
 
   // The panel's width: dragged on its left edge or set with the arrow keys there, kept within what
   // leaves the reading column usable, and remembered in this browser.
@@ -288,11 +289,11 @@ export async function startChat(app) {
     if (text) el.querySelector('[data-status-text]').textContent = text;
   }
 
-  // Under a tutor message, the section its question is on; under an answer, what it drew on.
-  function setMeta(el, { sources: used = [], tier, note, node }) {
+  // Under a tutor message, the section or two its question is on; under an answer, what it drew on.
+  function setMeta(el, { sources: used = [], tier, note, node, partner }) {
     const meta = el.querySelector('[data-meta]');
     const parts = [];
-    if (node) parts.push(`On ${sectionLink(node)}`);
+    if (node) parts.push(`On ${sectionLinks({ node, partner })}`);
     if (used.length) parts.push(escapeHtml(`Sources: ${used.join(' · ')}`));
     if (note) parts.push(escapeHtml(note));
     else if (tier && !node) parts.push(escapeHtml(tierLabel(tier)));
@@ -412,7 +413,7 @@ export async function startChat(app) {
       const notes = [];
       if (modelTierApplied && modelTierApplied !== tier) notes.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
       if (truncated) notes.push('Cut short: ask for less at a time');
-      const reply = { role: 'assistant', content: text, node: step.node, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
+      const reply = { role: 'assistant', content: text, node: step.node, partner: step.partner, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
       for (const n of step.above) addTurn(n, { before: answerEl });
       setMeta(answerEl, reply);
       for (const n of step.below) addTurn(n);
@@ -485,7 +486,7 @@ export async function startChat(app) {
         return;
       }
       const { pending } = app.tutor();
-      if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending.node) }); return; }
+      if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending) }); return; }
     }
     return say({ action, ref: app.here().ref }, said);
   }

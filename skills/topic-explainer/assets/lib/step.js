@@ -47,13 +47,13 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
       }),
     };
   }
-  const { node } = move;
+  const { node, partner } = move;
   const kept = graded?.answer && question ? addRecall(next, graded.node, question.trim().split(/\n\s*\n/).at(-1), graded.answer) : next;
-  const asked = [node, move.partner].filter(Boolean).flatMap(ref => questionsAsked(kept, ref, sections));
+  const asked = [node, partner].filter(Boolean).flatMap(ref => questionsAsked(kept, ref, sections));
   const hits = searchChunks(pack.chunks, `${titleOf(node)} ${turn.action === 'answer' ? said : ''}`, 3);
   const reread = graded && graded.result !== 'correct' ? backgroundFor(pack, graded.node).map(({ ref, title }) => ({ ref, title })) : [];
   return {
-    node, changes, sources: [], below: [],
+    node, partner, changes, sources: [], below: [],
     turns: tutorTurns(material(pack, move), history, said, move, {
       catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes,
       difficulty: next.difficulty, answered: pending && pending.node !== node ? material(pack, pending) : null,
