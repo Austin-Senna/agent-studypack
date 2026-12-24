@@ -29,6 +29,7 @@ export async function startChat(app) {
   let attached = [];       // images for the next message only
   let controller = null;   // set while an answer is coming: one exchange at a time
   let activeTyping = null; // the answer still being revealed, so Stop can finish it at once
+  let cleared = false;     // Clear was pressed during this exchange, so none of it is kept
   let shownThread = null;  // the thread as last painted, to notice one saved elsewhere
 
   const root = document.documentElement;
@@ -173,6 +174,7 @@ export async function startChat(app) {
     if (app.tutorMode) wireMenu();
     $('[data-chat-clear]').addEventListener('click', () => {
       stopExchange();
+      cleared = true;
       docs.set('chat', { thread: [] });
       app.saveTutor({ ...app.tutor(), pending: null });
       restoreThread();
@@ -378,6 +380,7 @@ export async function startChat(app) {
 
     const tier = model.value;
     controller = new AbortController();
+    cleared = false;
     send.textContent = 'Stop';
     send.classList.add('is-stop');
     const typing = typewriter(body, thread);
@@ -410,6 +413,7 @@ export async function startChat(app) {
       });
       typing.set(text);
       await typing.done();
+      if (cleared) return;
       const notes = [];
       if (modelTierApplied && modelTierApplied !== tier) notes.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
       if (truncated) notes.push('Cut short: ask for less at a time');

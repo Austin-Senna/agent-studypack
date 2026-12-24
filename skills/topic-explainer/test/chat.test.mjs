@@ -161,6 +161,22 @@ test('a paired question links both sections, in the header, under the message an
   assert.match(thread.children.at(-1).querySelector('[data-body]').innerHTML, /connects it with/);
 });
 
+test('while a finished reply is still being typed out, Clear drops it and Stop keeps it', async () => {
+  for (const [button, kept] of [['clear', 0], ['stop', 2]]) {
+    const { app, panel, input, send } = await open({ replies: ['Why divide by the square root?'] });
+    globalThis.matchMedia = () => ({ matches: false });
+    globalThis.requestAnimationFrame = () => 1; // the reveal has started and shows no more by itself
+    const sending = send('Quiz me');
+    await new Promise(r => setTimeout(r, 0));
+    if (button === 'clear') await panel.querySelector('[data-chat-clear]').fire('click');
+    else await panel.querySelector('[data-form]').fire('submit');
+    await sending;
+    assert.equal(app.docs.get('chat').thread.length, kept, button);
+    assert.equal(Boolean(app.tutor().pending), kept > 0, button);
+    assert.equal(input.value, '', 'the message was answered, so it does not come back to be sent again');
+  }
+});
+
 test('with no question open a message is a question, and is not graded', async () => {
   const { app, claude, send } = await open({ replies: ['An answer.'] });
   await send('What is a softmax?');
