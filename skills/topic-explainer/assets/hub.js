@@ -1,23 +1,18 @@
-// The hub's levels: each topic's tiles, and the pack's total.
-import { renderTiles, renderMeter } from './lib/levels.js';
-import { confirmedCount } from './lib/tutor.js';
+// The hub's levels: each topic's sections and bar, and the pack's bar.
+import { renderTopicLevels, renderMeter } from './lib/levels.js';
 
 export function startHub(app) {
+  const pack = document.querySelector('[data-pack-levels]');
+  if (!pack) return;
   const paint = () => {
-    for (const el of document.querySelectorAll('[data-topic-levels]')) {
-      el.innerHTML = renderTiles(app.rows(el.dataset.topicLevels), { href: app.href });
-    }
-    const all = app.topics.flatMap(t => app.rows(t.id));
-    const total = document.querySelector('[data-pack-levels]');
-    if (total) {
-      total.innerHTML = `<b>${confirmedCount(all)}</b> of ${all.length} sections confirmed <small>by the tutor, at level 4 or 5</small>${renderMeter(all)}`;
-    }
+    pack.innerHTML = renderMeter(app.topics.flatMap(t => app.rows(t.id)));
+    for (const el of document.querySelectorAll('[data-topic-levels]')) el.innerHTML = renderTopicLevels(app.rows(el.dataset.topicLevels), app.href);
   };
   app.docs.onChange(paint);
   document.addEventListener('level-change', ({ detail: { node, from, to } }) => {
     if (to < from) return;
     const topic = `[data-topic-levels="${CSS.escape(node.split('#')[0])}"]`;
-    for (const el of document.querySelectorAll(`${topic} [data-tile="${CSS.escape(node)}"], ${topic} .meter, [data-pack-levels] .meter`)) el.classList.add('just-up');
+    for (const el of document.querySelectorAll(`[data-cell="${CSS.escape(node)}"], ${topic} .meter-bar, [data-pack-levels] .meter-bar`)) el.classList.add('just-up');
   });
   paint();
 }

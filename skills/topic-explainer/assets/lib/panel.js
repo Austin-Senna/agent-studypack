@@ -2,7 +2,7 @@
 import { QUICK_PROMPTS, MODEL_TIERS } from './ask.js';
 import { skillRows } from './tutor.js';
 import { escapeHtml, renderProse } from './prose.js';
-import { renderLevel, renderTiles } from './levels.js';
+import { renderLevel, renderMeter } from './levels.js';
 
 const STEERING = [
   ['skip', 'Skip', 'Move on. Nothing is recorded.'],
@@ -60,7 +60,7 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
 export function renderProgress(topics, tutor, href) {
   return topics.filter(t => t.sections.length).map(t => {
     const rows = skillRows(tutor, t.sections);
-    return `<h4>${escapeHtml(t.title)}</h4>${renderTiles(rows, { href })}
+    return `<h4>${escapeHtml(t.title)}</h4>${renderMeter(rows)}
       <ul class="map">${rows.map(r => `<li><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>${renderLevel(r)}
         <span>${escapeHtml(r.note || r.text)}</span></li>`).join('')}</ul>`;
   }).join('');

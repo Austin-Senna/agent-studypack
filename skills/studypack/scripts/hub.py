@@ -66,8 +66,8 @@ def row(e: dict,
     shows its levels (painted by study.js); any other page keeps its tick."""
     side = "".join(f'<span class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</span>' for n in notes)
     if e["id"] in levelled:
-        return (f'<li class="topic"><div><div class="t">{link(e.get("url"), e["title"])}</div>'
-                f'<div class="m">{esc(e.get("covers") or e.get("why"))}</div>{side}</div><div data-topic-levels="{esc(e["id"])}"></div></li>')
+        return (f'<li class="topic"><div class="t">{link(e.get("url"), e["title"])}</div><div class="m">{esc(e.get("covers") or e.get("why"))}</div>'
+                f'<div class="topic-levels" data-topic-levels="{esc(e["id"])}"></div>{side}</li>')
     return (f'<li>{tick(e["id"], e["title"])}<div><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
             f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></div></li>')
 
@@ -138,10 +138,8 @@ h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.0
 .lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
 .bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
 .count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
-.pack-levels{{margin:2.2rem 0 .6rem;font-family:var(--sans);font-size:1.15rem}}
-.pack-levels b{{font-size:1.8rem;letter-spacing:-.03em}}.pack-levels small{{font-size:.9rem;color:var(--ink-soft)}}
-li.topic{{grid-template-columns:minmax(0,1fr) 17rem;gap:2rem;align-items:center}}
-@media(max-width:720px){{li.topic{{grid-template-columns:1fr;gap:.8rem}}}}
+.pack-levels{{margin-top:2rem}}.pack-levels .meter{{font-size:1.4rem}}
+li.topic{{display:block}}.topic-levels{{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.8rem}}.topic-levels .meter{{flex:1 1 12rem}}
 section{{margin-top:3.5rem}}
 h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .3rem;font-weight:750}}
 h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}
@@ -163,7 +161,7 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 <h1>{course} study hub</h1>
 <p class="lede">{lede}</p>
 {f'<p class="lede">Every slide and exam the pages cite is in <a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">course sources</a>.</p>' if reg.get("sources", {}).get("url") else ""}
-{'<p class="pack-levels" data-pack-levels></p>' if levelled else ""}
+{'<div class="pack-levels" data-pack-levels></div>' if levelled else ""}
 {progress}
 {body}
 </main><script>

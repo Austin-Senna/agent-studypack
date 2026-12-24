@@ -40,7 +40,7 @@ body {
 #find { width: 100%; margin: 0 0 1rem; padding: .4rem .6rem; font: inherit; color: var(--ink); background: var(--surface);
   border: 1px solid var(--border); border-radius: 7px; }
 #find:focus { outline: none; border-color: var(--accent); }
-.tree-extra:not(:has([data-row]:not([hidden]))), .is-filtering :is(.tiles, .tiles-n, .tree-group) { display: none; }
+.tree-extra:not(:has([data-row]:not([hidden]))), .is-filtering :is(.meter, .tree-group) { display: none; }
 
 main { padding: 3.5rem 2.5rem 6rem; }
 /* One reading column, --measure wide; diagrams and figures sit inside it on slide-like cards. */

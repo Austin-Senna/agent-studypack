@@ -32,17 +32,15 @@ export function renderLevelStrip(row, { quiz = false } = {}) {
 export function renderMeter(rows) {
   const progress = 100 * targetProgress(rows);
   const confirmed = 100 * confirmedCount(rows) / Math.max(1, rows.length);
-  const words = `${Math.round(progress)}% of the way to level ${TARGET_LEVEL} in every section`;
-  return `<span class="meter" role="img" aria-label="${words}" title="${words}">`
-    + `<i class="is-confirmed" style="width:${confirmed}%"></i><i style="width:${progress - confirmed}%"></i></span>`;
+  return `<span class="meter" title="${confirmedCount(rows)} of ${rows.length} confirmed"><span class="meter-bar">`
+    + `<i class="is-confirmed" style="width:${confirmed}%"></i><i style="width:${progress - confirmed}%"></i></span><b>${Math.round(progress)}%</b></span>`;
 }
 
-// A topic at a glance: one tile per tracked section, filled to its level, in reading order. Unlike
-// an average it shows where the gaps are, and it moves from the first answer.
-export function renderTiles(rows, { href = (ref) => `#${ref.split('#')[1]}` } = {}) {
-  const tiles = rows.map(r => `<a class="tile${r.level >= TARGET_LEVEL ? ' is-confirmed' : ''}" href="${escapeHtml(href(r.ref))}" data-tile="${escapeHtml(r.ref)}"
-    style="--fill:${(r.level + (r.half ? .5 : 0)) * 100 / MAX_LEVEL}%" title="${escapeHtml(r.title)}: ${r.level}/${MAX_LEVEL}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b></a>`).join('');
-  return `<div class="tiles">${tiles}</div>${renderMeter(rows)}<p class="tiles-n"><b>${confirmedCount(rows)}</b> of ${rows.length} confirmed</p>`;
+// A topic on the hub: each tracked section's level in reading order, then the topic's bar.
+export function renderTopicLevels(rows, href) {
+  const cells = rows.map(r => `<a class="cell" data-level="${r.level}" data-cell="${escapeHtml(r.ref)}" href="${escapeHtml(href(r.ref))}" `
+    + `title="${escapeHtml(r.title)}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b>/${MAX_LEVEL}</a>`).join('');
+  return `<span class="cells">${cells}</span>${renderMeter(rows)}`;
 }
 
 // The moment a level moves, as a card in the conversation.

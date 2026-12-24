@@ -3,7 +3,7 @@ import { buildTree, linearOrder } from './tree.js';
 import { roleOf, isTracked, PRIORITY_NAMES } from './schema.js';
 import { quickCheck, checkCounts, isRight } from './quiz.js';
 import { escapeHtml, inline, linkable, refMark, renderProse } from './prose.js';
-import { renderLevel, renderLevelStrip, renderTiles } from './levels.js';
+import { renderLevel, renderLevelStrip, renderMeter } from './levels.js';
 
 const GROUP_NAMES = { background: 'Background', main: 'Main' };
 
@@ -35,7 +35,7 @@ export function renderSidebar(nodes, { currentId, rows = null, ticked = new Set(
   const count = checkCounts(questions, answers);
   const check = questions.length ? `
     <a href="#quick-check" class="tree-group tree-check${currentId === 'quick-check' ? ' is-current' : ''}">Quick check<span>${count.answered}/${count.total}</span></a>` : '';
-  return `${rows ? renderTiles([...rows.values()]) : ''}${groups}${check}`;
+  return `${rows ? renderMeter([...rows.values()]) : ''}${groups}${check}`;
 }
 
 export function renderMasthead(meta) {
