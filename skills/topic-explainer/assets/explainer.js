@@ -189,6 +189,7 @@ export function startPage(app) {
     paintTree();
     const rootId = rootOf(currentId);
     const root = roots.find(r => r.node.id === rootId);
+    const open = keepScroll ? [...content.querySelectorAll('details')].map(d => d.open) : []; // what the reader has unfolded
     document.title = `${byId.get(currentId)?.title ?? 'Quick check'} · ${doc.meta?.title ?? ''}`;
     if (root) {
       const shown = [...idsUnder(root)].flatMap(id => refs.byNode.get(id));
@@ -196,6 +197,7 @@ export function startPage(app) {
     } else {
       paintQuickCheck();
     }
+    content.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
     document.getElementById('masthead').hidden = rootId !== views[0];
     const at = views.indexOf(rootId);
     wirePager('.prev', views[at - 1]);
@@ -204,7 +206,10 @@ export function startPage(app) {
     dispatchEvent(new Event('section-change'));
     if (keepScroll) return;
     const inside = currentId !== rootId && document.getElementById(currentId);
-    if (inside) { inside.open = true; inside.scrollIntoView(); }
+    if (inside) {
+      for (let d = inside.closest('details'); d; d = d.parentElement.closest('details')) d.open = true;
+      inside.scrollIntoView();
+    }
     // On a phone the contents sit above the section: having picked one, start at the section.
     else if (moved && matchMedia('(max-width: 720px)').matches) content.scrollIntoView();
     else scrollTo(0, 0);
