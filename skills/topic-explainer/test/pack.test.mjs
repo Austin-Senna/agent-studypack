@@ -14,7 +14,7 @@ function pack(edit = () => {}) {
   const other = { id: 'other', ...upgrade(doc()), meta: { title: 'Other topic', claimSummary: 'One. Two.' } };
   return createPack({
     topics: [topic, other],
-    code: [{ page: 'notes', title: 'My code', functions: { softmax: 'def softmax(x): ...' } }],
+    code: [{ page: 'notes', title: 'My code', topic: 'attention', texts: { softmax: 'def softmax(x): ...', 'Masks, and why': 'A mask hides the future.' } }],
     sources: [{ label: 'Paper', url: 'https://x.org', text: 'The softmax saturates when the logits grow large.' }],
   });
 }
@@ -36,13 +36,14 @@ test('list_pack names every section and function, with levels only on umbrellas'
   assert.match(list, /attention#prereq-dot-product \| background \| idea \| [^|]*$/m);
   assert.match(list, /attention#multi-head \| P0 \| idea \| [^|]*$/m);
   assert.match(list, /TOPIC other: Other topic/);
-  assert.match(list, /CODE notes: My code\nsoftmax/);
+  assert.match(list, /NOTES notes: My code \(topic attention\)\nsoftmax\nMasks, and why$/);
 });
 
 test('read_section and read_code return one thing whole, and name the way out when it is missing', () => {
   const p = pack();
   assert.match(tool(p, 'read_section').execute({ ref: A }), /Every token asks/);
   assert.equal(tool(p, 'read_code').execute({ page: 'notes', function: 'softmax' }), 'def softmax(x): ...');
+  assert.equal(tool(p, 'read_code').execute({ page: 'notes', function: 'Masks, and why' }), 'A mask hides the future.');
   assert.throws(() => tool(p, 'read_section').execute({ ref: 'x#y' }), /list_pack/);
   assert.throws(() => tool(p, 'read_code').execute({ page: 'notes', function: 'nope' }), /list_pack/);
 });

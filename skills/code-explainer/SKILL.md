@@ -70,11 +70,12 @@ file's intro comment.
 - Register each page as `{"id", "kind": "notes", "pairs": "<topic id>", "title", "html": "html/<book>.html"}`,
   where `<book>.pdf` is its entry in `books.json`. `pairs` puts it beside that topic on the hub and
   must be the id of an `explainer` item, or the hub leaves the page out.
-- `pack.py` slices every function out of the files that book's sections name and puts them in
-  `pack.json`, where the page's tutor reads them with `read_code`: the whole function with its
-  end-of-line notes, without the IDEA block above it. So put what the tutor needs to know on the
-  lines. Sections in `.md` or `.txt`, assembly and macros are not sliced, and two functions with one
-  name on a page keep only the last.
+- `pack.py` puts what that book's sections hold in `pack.json`, where the tutor reads it with
+  `read_code`: each function whole, with its IDEA block and end-of-line notes, and each `.md` or `.txt`
+  section under its title, up to 24,000 characters. Assembly and macros are not sliced, and two
+  functions or sections with one name on a page keep only the last.
+- A page built without `books.json` also needs `"src": "<folder>"` on its item: the tutor gets the `.md`
+  and `.txt` files in it, in file order, each under its first `# ` heading.
 
 ## The hub: one page with every link
 

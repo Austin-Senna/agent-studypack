@@ -228,8 +228,47 @@ class PackTest(unittest.TestCase):
         self.assertEqual(names, ["pack.json", "study.js", "study.css"])
         self.assertEqual([t["id"] for t in pack["topics"]], ["joins"])
         self.assertEqual(pack["sources"], source, "a source two topics share is kept once")
-        self.assertEqual(list(pack["code"][0]["functions"]), ["one", "two"])
-        self.assertIn("return 1", pack["code"][0]["functions"]["one"])
+        self.assertEqual(list(pack["code"][0]["texts"]), ["one", "two"])
+        self.assertIn("return 1", pack["code"][0]["texts"]["one"])
+
+    def notes_texts(self, item: dict, books: dict, files: dict) -> dict:
+        """What the tutor can read of one notes page, by name."""
+        for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(self.study, rel)), exist_ok=True)
+            with open(os.path.join(self.study, rel), "w", encoding="utf-8") as f:
+                f.write(text)
+        with open(os.path.join(self.study, "books.json"), "w", encoding="utf-8") as f:
+            json.dump({"books": books}, f)
+        self.write_topic("joins")
+        reg = registry()
+        reg["items"].append({"id": "code", "kind": "notes", "pairs": "joins", "title": "Notes", **item})
+        with tempfile.TemporaryDirectory() as out:
+            write_shared(self.study, reg, out)
+            (page_notes,) = json.loads(read(os.path.join(out, "pack.json")))["code"]
+        self.assertEqual((page_notes["page"], page_notes["topic"]), ("code", "joins"))
+        return page_notes["texts"]
+
+    def test_the_tutor_reads_the_prose_of_a_notes_page_beside_its_functions(self) -> None:
+        long = "# Long\n" + "x" * 90000
+        texts = self.notes_texts({"html": "html/code.html"},
+                                 {"code.pdf": {"sections": [["How it works", "n/a.md", ""], ["The code", "n/a.py", ""], ["Index", "n/i.txt", ""], ["Long", "n/l.md", ""]]}},
+                                 {"n/a.md": "# A page fault\n\nThe monitor checks it.", "n/a.py": "def one():\n    return 1\n", "n/i.txt": "00  INDEX", "n/l.md": long})
+        self.assertEqual(list(texts), ["How it works", "one", "Index", "Long"])
+        self.assertIn("The monitor checks it.", texts["How it works"])
+        self.assertLess(len(texts["Long"]), 30000, "one long section cannot fill a prompt")
+
+    def test_a_notes_page_built_by_hand_names_the_folder_of_its_text(self) -> None:
+        texts = self.notes_texts({"html": "notes/bb/site/bb.html", "src": "notes/bb"}, {},
+                                 {"notes/bb/02.md": "No heading", "notes/bb/01.md": "Intro.\n\n# Boot\n\nFirst.", "notes/bb/build.py": "def main():\n    pass\n"})
+        self.assertEqual(list(texts), ["Boot", "02"], "in file order, by heading, and not the script that built it")
+
+    def test_a_function_keeps_the_idea_written_above_it(self) -> None:
+        c = "/* ---- lock  (src/a.c:9)\n * IDEA Take the lock.\n *      Then check. */\nint lock(void)\n{\n\treturn 0;\n}\n\n/* ---- bare  (src/a.c:20) */\nint bare(void)\n{\n\treturn 1;\n}\n"
+        py = "# ---- one  (b.py:3)\n# IDEA Return one.\ndef one():\n    return 1\n"
+        texts = self.notes_texts({"html": "html/code.html"}, {"code.pdf": {"sections": [["C", "a.c", ""], ["Py", "b.py", ""]]}}, {"a.c": c, "b.py": py})
+        self.assertEqual(texts["lock"], c.split("\n\n")[0] + "\n")
+        self.assertEqual(texts["bare"], c.split("\n\n")[1])
+        self.assertEqual(texts["one"], py)
 
     def test_every_page_gets_the_outlines_only_once_a_topic_is_built(self) -> None:
         self.assertEqual(page_block(self.study, registry(), "hub"), "")

@@ -9,7 +9,8 @@ registry.json:
     {"id": "consensus", "kind": "explainer", "tier": 1, "title": "...", "covers": "L05, L06",
      "why": "sample exam Q5-Q8", "url": "https://claude.ai/...", "dir": "explainers/consensus"},
     {"id": "hw3-notes", "kind": "notes", "pairs": "paxos-replicated-log", "title": "HW3 code notes",
-     "url": "...", "html": "html/DS_HW3_notes.html", "pdf": "pdf/DS_HW3_notes.pdf"},
+     "url": "...", "html": "html/DS_HW3_notes.html", "pdf": "pdf/DS_HW3_notes.pdf",
+     "src": "notes/hw3"},         # only for a page not built from books.json: the folder of its .md and .txt files, for the tutor
     {"id": "coding-1", "kind": "mock", "section": "Coding", "title": "Coding final 1",
      "url": "...", "solutions_url": "...", "src": "exams/coding_final_1.md"},
     {"id": "cheatsheet", "kind": "reference", "title": "Cheatsheet", "url": "...", "pdf": "..."}

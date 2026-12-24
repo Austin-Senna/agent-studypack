@@ -1,4 +1,4 @@
-// The pack as the chat reads it: every topic's sections, the code notes' functions and the sources.
+// The pack as the chat reads it: every topic's sections, the code notes' functions and prose, and the sources.
 // Claude reaches it through page tools, so a pack can be any size without filling the prompt.
 import { linearOrder, descendantsOf } from './tree.js';
 import { roleOf, isUmbrella, umbrellas } from './schema.js';
@@ -89,12 +89,12 @@ export function packTools(pack, { levels, ticks }) {
   return [
     {
       name: 'list_pack',
-      description: 'The whole study pack: every topic with its sections (ref, priority, role, title, the learner\'s level and tick) and every code notes page with its functions.',
+      description: 'The whole study pack: every topic with its sections (ref, priority, role, title, the learner\'s level and tick) and every code notes page with its functions and prose sections.',
       execute: () => [
         ...pack.topics.map(t => `TOPIC ${t.id}: ${t.meta.title}\n${pack.sections.filter(s => s.topic === t).map(({ ref, title, node }) =>
           `${ref} | ${node.kind === 'main' ? `P${node.priority}` : 'background'} | ${roleOf(node)} | ${title}`
           + (isUmbrella(node) ? ` | ${levels(ref)}/5` : '') + (ticks.has(ref) ? ' | ticked' : '')).join('\n')}`),
-        ...pack.code.map(c => `CODE ${c.page}: ${c.title}\n${Object.keys(c.functions).join(', ')}`),
+        ...pack.code.map(c => `NOTES ${c.page}: ${c.title}${c.topic ? ` (topic ${c.topic})` : ''}\n${Object.keys(c.texts).join('\n')}`),
       ].join('\n\n'),
     },
     {
@@ -108,11 +108,11 @@ export function packTools(pack, { levels, ticks }) {
     },
     {
       name: 'read_code',
-      description: 'One whole function from the code notes, verbatim with its annotations.',
-      inputSchema: { type: 'object', properties: { page: textArg('A code notes page from list_pack'), function: textArg('The function name') }, required: ['page', 'function'] },
+      description: 'One whole function from the code notes, verbatim with its annotations, or one prose section of them.',
+      inputSchema: { type: 'object', properties: { page: textArg('A code notes page from list_pack'), function: textArg('The name of the function or prose section') }, required: ['page', 'function'] },
       execute: ({ page, function: name }) => {
-        const found = pack.code.find(c => c.page === page)?.functions[name];
-        if (!found) throw new Error(`no function ${name} in ${page}; list_pack gives the names`);
+        const found = pack.code.find(c => c.page === page)?.texts[name];
+        if (!found) throw new Error(`nothing named ${name} in ${page}; list_pack gives the names`);
         return found;
       },
     },

@@ -2,10 +2,11 @@
 
 build.mjs --pack writes a topic.json beside each topic page. The outlines go into every page, so the
 hub and the sidebar can show levels at once; pack.json holds the sections, the code notes' functions
-and the source texts, and the chat fetches it when it is first used.
+and prose, and the source texts, and the chat fetches it when it is first used.
 """
 import json
 import os
+import re
 import subprocess
 import sys
 
@@ -41,36 +42,59 @@ def page_block(study: str, reg: dict, page: str) -> str:
 
 
 PROSE = {".md", ".txt"}   # notes sections that hold no code of their own
+MAX_PROSE = 24000         # characters of one such section; pack.js caps a topic's section at the same
 
 
 def sliced(path: str) -> dict:
     """{name: whole function} for one annotated source file; what cannot be sliced is left out."""
     name, out = os.path.basename(path), {}
-    if os.path.splitext(name)[1] in PROSE or not os.path.exists(path):
-        return out
     slicer = Slicer({name: path}, {})
+    text = "\n".join(slicer.src[name])
     for fn in slicer.defined(name):
         try:
-            out[fn] = slicer.fn(fn, name)
+            code = slicer.fn(fn, name)
         except (SystemExit, ValueError):   # a macro or a prototype that only looks like a definition
             continue
+        # The header the notes were written with (real file and line, IDEA) replaces the slicer's own.
+        header = re.search(rf"^(?:/\*|//|#) ---- {fn}  \(.*(?:\n(?: \*|//|#).*)*", text, re.M)
+        out[fn] = header[0] + "\n" + code.partition("\n")[2] if header else code
     return out
 
 
+def prose(path: str, title: str) -> dict:
+    """{heading: text} for one prose section; without a title, its first # heading or its file name."""
+    text = open(path, encoding="utf-8").read()
+    heading = re.search(r"^# (.+)", text, re.M)
+    name = title or (heading[1] if heading else os.path.splitext(os.path.basename(path))[0])
+    if len(text) > MAX_PROSE:
+        print(f"{path}: the tutor gets the first {MAX_PROSE} of its {len(text)} characters; split it to give it the rest")
+    return {name: text[:MAX_PROSE]}
+
+
+def note_files(study: str, item: dict, books: dict) -> list:
+    """[(title, path)] behind a notes page: the .md and .txt files in its `src` folder when it was built
+    outside topdf.py, else the sections of its book."""
+    if "src" in item:
+        return [("", os.path.join(item["src"], f)) for f in sorted(os.listdir(os.path.join(study, item["src"])))
+                if os.path.splitext(f)[1] in PROSE]
+    book = books.get(os.path.basename(item.get("html", "")).removesuffix(".html"), {"sections": []})
+    return [(title, rel) for title, rel, *_ in book["sections"]]
+
+
 def code_notes(study: str, reg: dict) -> list:
-    """Each code notes page's functions, sliced whole from the files its sections name."""
-    path = os.path.join(study, "books.json")
-    if not os.path.exists(path):
-        return []
-    books = {pdf.removesuffix(".pdf"): b for pdf, b in json.load(open(path, encoding="utf-8"))["books"].items()}
+    """What the tutor can read of each code notes page, by name: whole functions and prose sections."""
+    listed = os.path.join(study, "books.json")
+    books = json.load(open(listed, encoding="utf-8"))["books"] if os.path.exists(listed) else {}
+    books = {pdf.removesuffix(".pdf"): b for pdf, b in books.items()}
     out = []
     for item in (i for i in reg["items"] if i["kind"] == "notes"):
-        book = books.get(os.path.basename(item.get("html", "")).removesuffix(".html"))
-        functions = {}
-        for _, rel, *_ in book["sections"] if book else []:
-            functions |= sliced(os.path.join(study, rel))
-        if functions:
-            out.append({"page": item["id"], "title": item["title"], "functions": functions})
+        texts = {}
+        for title, rel in note_files(study, item, books):
+            path = os.path.join(study, rel)
+            if os.path.exists(path):
+                texts |= prose(path, title) if os.path.splitext(rel)[1] in PROSE else sliced(path)
+        if texts:
+            out.append({"page": item["id"], "title": item["title"], "topic": item.get("pairs"), "texts": texts})
     return out
 
 
