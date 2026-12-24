@@ -386,9 +386,18 @@ this section and the design above disagree, this section wins.
   notes still go with each call. Typed "save state" and "show progress" work.
 - **Steering is one menu** beside the input, not a row of chips. No suggestion chips.
 - **No text that explains the interface**, anywhere.
-- **Hub levels:** per topic, a chip per tracked section reading `3/5`, one bar that fills toward
+- **Hub levels:** per topic, a chip per umbrella reading `3/5`, one bar that fills toward
   the target, and a percentage; the same bar for the pack. A topic opens to one named row per
-  section. No tick-based progress display.
+  umbrella. No tick-based progress display.
+- **Levels are on umbrellas.** A skill is a top-level P0 or P1 main section, 4 to 8 a topic. Everything
+  under it is its material and has no level. A question is about the umbrella as a whole: the model picks
+  what to ask, sees the P0 and P1 sections under it, and is told what it asked before. Naming a child
+  section gets one question on that part and credits the umbrella. Umbrellas are asked in page order, not
+  P0 first, and the final assessment covers all of them. Why: with a level on every P0 and P1 idea a
+  ten-topic pack had 60 to 100, and one question per small section made narrow questions.
+- **The first answer on an umbrella places it.** Right without help is level 2, partly right is 1, wrong
+  leaves it at 0. An umbrella the diagnostic put at 2 is not placed again. So confirming one takes five
+  right answers from cold (one to place, two each for 3 and 4) and four after the diagnostic, not eight.
 - **Bars move on every level-up** (fill is `sum(min(level, 4)) / 4n`), and the fourth pip is ringed.
 - **One theme for the pack**, kept in the synced state, with the button on every page.
 - **State sync** stamps each section's level separately and merges, so two devices never overwrite

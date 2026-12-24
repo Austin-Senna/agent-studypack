@@ -1,7 +1,7 @@
 {
   "name": "topic-explainer",
   "private": true,
-  "description": "Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per section. Triggers on \"explain this paper\", \"help me learn X\", \"make me an explainer\".",
+  "description": "Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per main topic. Triggers on \"explain this paper\", \"help me learn X\", \"make me an explainer\".",
   "license": "MIT",
   "repository": "github:Austin-Senna/agent-studypack",
   "type": "module",

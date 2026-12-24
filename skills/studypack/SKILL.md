@@ -95,7 +95,9 @@ once: experience, depth, images, then the statements. The results apply to every
 Print the plan in plain words and stop for a yes:
 
 - **Topics in learning order**, one line each saying what it explains. A topic never assumes a later one.
-- **Sections** under each topic with P0, P1 or P2 (topic-explainer, authoring rules §7.7).
+- **Skills** under each topic: its 4 to 8 top-level main sections, which are what the reader will level
+  (topic-explainer, authoring rules §7.7). Leave the sections under them out of what you show, but keep
+  them with their P0, P1 or P2 in the plan the builders get.
 - **Background, written once.** The first topic that needs a concept the user did not show they know
   gets the section. Later topics link to it.
 - **Code notes**: which topics get a paired page, and the files it covers.

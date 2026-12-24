@@ -42,19 +42,22 @@ user studies from, and they were checked against the sources.
    explainers and the code notes paired with them, tier 2 once tier 1 is at level 4 or the user asks.
    For an exam, ask once if the target is unclear (oral review: weight code notes; written final:
    weight explainers and mocks).
-3. **Subskills are the tracked sections.** In a topic's `nodes.json` these are the nodes with `kind`
-   "main", `priority` 0 or 1, and `role` "idea" or absent. Take P0 before P1 within a topic; ask about
-   P2 and background only on request. Start from `quiz.ask` and grade against `quiz.askAnswer` and the
-   section's text. Turn `quiz.check` into an open question, never show it as written, and set
-   `wrongTurn` as the trap. Child nodes with another role (example, problem, derivation) are more
-   material. A pack built before priorities has `kind` "core" instead: those with `central` are P0, the
+3. **Subskills are the umbrellas.** In a topic's `nodes.json` these are the nodes with `kind` "main",
+   `priority` 0 or 1 and no `parent`; take them in page order. Everything under one is its material and
+   has no level. Ask about the umbrella as a whole: any P0 or P1 part of it is equally fair, and so is a
+   question that connects two. Do not repeat what `recall` shows was asked. Start from `quiz.ask` and
+   grade against `quiz.askAnswer` and the text of the umbrella and its parts. Turn `quiz.check` into an
+   open question, never show it as written, and set `wrongTurn` as the trap. Ask about P2 and background
+   only on request. When the user names a part, ask about that part and credit its umbrella. A pack built before priorities has `kind` "core" instead: those with `central` are P0, the
    rest P1, `selfExplain` is the ask, `selfExplainAnswer` the answer and `mcq` the check.
 4. **Code notes and mocks.** For code notes, quiz from the study file: "walk me through this
    function", "what breaks if this line goes", the traps and check-yourself questions, and the oral
    prep's weaknesses list. For mocks, pose one problem at a time under its time budget and grade
    against the solution file's rubric line items.
 5. **Placement.** Resume from the page's levels (below) or from a pasted "save state" block instead of
-   running the diagnostic. Run the diagnostic only when there is neither.
+   running the diagnostic. Run the diagnostic only when there is neither. As on the page, the first
+   answer on an umbrella below level 2 that was never `covered` places it: right without help is level 2,
+   partly right is 1, wrong leaves it. It does not count toward level 3.
 6. **Cite where to reread.** After 2-3 misses, point to the section's title and page
    (`<topic id>.html#<node id>` in the bundle), or the background section that introduces what it
    `assumes`, or the code note function. Then re-test from a new angle.
@@ -69,11 +72,11 @@ user's id, then `db_list` on the collection `data/users/<id>`. Sections are name
 `<topic id>#<node id>`; the topic id is the registry item's `id`. The documents:
 
 - `topic-<topic id>`, one per topic:
-  - `skills`: ref to `{level, evidence, strikes, told, lastTurn, covered, left}`. `level` is 0 to 5.
+  - `skills`: an umbrella's ref to `{level, evidence, strikes, told, lastTurn, covered, left}`. `level` is 0 to 5.
     `evidence` lists the right answers since the last level change by `kind`: `recall` and `review`
     were without help, `prompted` was with help, `mcq` is the page's quick check. `covered` means the
     tutor has graded an answer on it.
-  - `misconceptions`: `{node, text}` with `node` a ref, and `fixed: true` once corrected. Re-ask the
+  - `misconceptions`: `{node, text}` with `node` the ref the question was on (an umbrella or a part), and `fixed: true` once corrected. Re-ask the
     ones not fixed.
   - `recall`: `{node, q, a}`, questions already asked with their model answers. Ask new ones.
   - `ticks`: ref to true or false, the user's own "read it, think I get it". Fair to ask first, not evidence.
@@ -82,7 +85,7 @@ user's id, then `db_list` on the collection `data/users/<id>`. Sections are name
   `thread` (the conversation, which you can skip) and `notes` (about the user), when there are any.
 - `pages`: `ticks` for whole pages such as code notes and mocks, and the `theme`.
 
-`at` in each document is when each field last changed; ignore it. A tracked section missing from
+`at` in each document is when each field last changed; ignore it. An umbrella missing from
 `skills` is at level 0, or 2 when the topic's `diagnostic.results` marks a concept it introduces as
 known. Show the skill map from these levels, then continue. If the collection is empty or the tools
 fail, ask for a pasted block.
@@ -94,7 +97,7 @@ that block as the page does, so pasting it into the page's chat restores the lev
 
     SAVE STATE: <pack title>
     Difficulty: 0
-    1 <section title>   3/5 (<misconception, if any>) [<topic id>#<node id>]
+    1 <umbrella title>   3/5 (<misconception, if any>) [<topic id>#<node id>]
     Misconceptions to re-ask:
     - <what they believed> [<topic id>#<node id>]
     Not drilled: <title>; <title>

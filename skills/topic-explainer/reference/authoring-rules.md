@@ -13,8 +13,8 @@ matter as much as the rules.
 3. **Every node declares what it `assumes`, and nothing may assume a concept introduced later.**
    This is the structural fix for expert blind spot, which does not respond to being told to
    write more clearly. (§6.13)
-4. **Every main section has a priority, and a P0 names the claim that rests on it.** P0 and P1 ideas
-   also carry `ask` and `askAnswer`, which the tutor asks and grades from. (§7.7)
+4. **Every main section has a priority, and a P0 names the claim that rests on it.** Top-level P0 and
+   P1 sections also carry `ask` and `askAnswer`, which the tutor asks and grades from. (§7.7)
 5. **Background sections come before main ones.** The sidebar heads each run of one kind, so a
    background section after a main one splits the page.
 6. **A `passage` is in the source word for word.** The reader opens it to check you.
@@ -318,17 +318,27 @@ Confidence routing (wrong + sure gets a re-ask, wrong + unsure does not) was rem
 was contested on conceptual material, where one study got the reverse, and a reader asked for the extra
 "How sure are you?" step on every question to go.
 
-### 7.7 Priorities: what the claims rest on **[D] + [U]**
+### 7.7 Skills and priorities **[D] + [U]**
+**A topic has 4 to 8 top-level main sections, and each is a skill**: a thing worth being able to explain
+cold, named the way you would name a skill ("Acceptor rules (Prepare / Accept)", not "The Accept
+handler's >= check"). The tutor levels these and nothing below them. Detail goes in child sections, any
+number of them: they are what it asks from. Past 8 the verifier warns `TOO_MANY_SKILLS`; group them.
+
+*Observed failure:* with a level on every P0 and P1 idea, a ten-topic pack had 60 to 100 of them and the
+questions went after small details.
+
 A main section is **P0** when a sentence of `meta.claimSummary` depends on it: remove the section and
-that claim is left unexplained. Name those sentences in `supports: [i]`, 0-based (`NO_CLAIM` otherwise).
+that claim is left unexplained. A top-level P0 names those sentences in `supports: [i]`, 0-based (`NO_CLAIM` otherwise).
 Write the claimSummary first; P0 follows from it, not from how interesting a section is. Keep it to
 the few the claims rest on, at most about half the main ideas (`TOO_MANY_P0`). **P1** supports a P0:
-the reader would follow the claim without it, but not trust it. **P2** is extra, folded on the page and
-never tracked.
+the reader would follow the claim without it, but not trust it. **P2** is extra, folded on the page, with
+no level; the tutor uses it only when the reader asks about it. Priority does not order the tutor's
+questions.
 
-Every P0 and P1 idea has one `ask`, the question you would put to someone who says they understand it,
-with the answer you would accept in `askAnswer`. The tutor builds on it and grades against it. Each P0
-also has **one** quick-check question (`check`). The quick check sits on its own at the end of the topic,
+Every skill has one `ask`, the question you would put to someone who says they understand it, with the
+answer you would accept in `askAnswer`. It should need the whole section, not one of its parts: the tutor
+opens with it, and the first answer places the reader. A child section may have its own; the tutor sees
+those too. Each P0 idea, at any depth, also has **one** quick-check question (`check`). The quick check sits on its own at the end of the topic,
 never on a section: a real reader found a quiz after every section heavy, and it duplicated the tutor's.
 Dosage is contested three ways; don't assert a number.
 

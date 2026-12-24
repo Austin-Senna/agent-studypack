@@ -1,6 +1,6 @@
 ---
 name: topic-explainer
-description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per section. Triggers on "explain this paper", "help me learn X", "make me an explainer".
+description: Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per main topic. Triggers on "explain this paper", "help me learn X", "make me an explainer".
 ---
 
 # Building a topic explainer
@@ -120,7 +120,9 @@ happen, and all look like success in a file listing.
 
 ### 2. Skim
 One read producing three artifacts:
-- **candidate tree** — 8–12 top-level nodes, each with 2–4 children
+- **candidate tree**: 4 to 8 top-level main sections, each with its detail in child sections. Each is a
+  skill the tutor levels: a thing worth being able to explain cold, named the way you would name a
+  skill ("Acceptor rules (Prepare / Accept)"). Background sections come on top of these
 - **prerequisite inventory** — concepts the source assumes without introducing
 - **unexplained claims** — assertions it makes but does not justify. These are the *only*
   legitimate targets for research fan-out
@@ -165,7 +167,8 @@ The score sets **defaults**, never forks content.
 
 ### 4. Plan and gate
 Merge failed items into background sections. Prune or extend the tree by depth. Print the tree in
-plain words, with the background sections kept and skipped, each main section's priority, and for
+plain words, with the background sections kept and skipped, the top-level main sections marked as what
+the reader will be leveled on, each main section's priority, and for
 each P0 the claim it backs, so the user can change one before anything is written.
 
 **Then propose resources and let the user pick.** Run one search for named resources that close
@@ -263,17 +266,21 @@ files to the bundle artifact and relink with studypack's
 **The tutor** is on by default; `--tutor off` leaves a chat that only answers questions.
 
 The page is the reference and the chat is how the reader studies. On "Quiz me" Claude asks one
-question at a time, starting with the section on screen, then the ticked ones, then P0 before P1,
-then the rest of the pack. Code decides what counts as a right answer's evidence, when a level moves
+question at a time, starting with the topic on screen, then the ticked ones, then the rest in page
+order, then the rest of the pack. A question is about a top-level section with everything under it, and
+Claude picks what to ask within that, knowing what it asked before. Code decides what counts as a right answer's evidence, when a level moves
 and what comes next; Claude grades one answer into JSON and words the next message. A wrong answer
 gets a narrower question, the third miss an explanation and one re-test. The reader can skip, ask why
 a question is asked, ask for an example or the answer, change the difficulty, or name a section, from
-the menu beside the input or by typing it. The same conversation takes the reader's own questions: they
+the menu beside the input or by typing it. Naming a child section, or its "Quiz me on this", gets one
+question on that part. The same conversation takes the reader's own questions: they
 are answered from the pack, never graded, and the tutor's question stays open.
 
-Every P0 and P1 idea has a level from 0 to 5, shown on the section, in the sidebar and on the hub.
-It rises after two right answers, one of them without help; a failed review lowers it; 4 is
-confirmed. The quick check counts for at most one of the two. Typing "save state" copies a block that
+Every top-level P0 or P1 main section has a level from 0 to 5, shown on the section, in the sidebar and
+on the hub. The sections under it have none: an answer about one counts for the section above. The first
+answer places it: right without help is level 2, partly right is 1. After that it rises after two right
+answers, one of them without help; a failed review lowers it; 4 is confirmed. The final check asks about
+every one of them. The quick check counts for at most one of the two. Typing "save state" copies a block that
 restores in the page or after `/agent-studypack:socratic-tutor resume from:` in Claude Code.
 
 A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
@@ -321,9 +328,9 @@ branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine 
   "nodes": [{
     "id", "title",
     "kind": "background | main",
-    "priority": 0,             // 0 main line, 1 supporting, 2 supplemental (folded, never tracked)
-    "role": "idea | example | problem | derivation | result",   // idea when absent; only ideas have a level; when to add others: §6.8
-    "parent": "<node-id>|null",
+    "priority": 0,             // 0 main line, 1 supporting, 2 supplemental (folded, no level)
+    "role": "idea | example | problem | derivation | result",   // idea when absent; when to add others: §6.8
+    "parent": "<node-id>|null",   // null under main with P0 or P1: a skill with a level (§7.7)
     "order": 7,
     "hook": "one sentence: why this node exists at all",
     "assumes": ["<concept-id>"],
@@ -334,9 +341,9 @@ branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine 
     "diagram": { "svg" | "mermaid", "alt", "cueCount": 7, "kind": "onion|dataflow|comparison|result" },
     //   five or more parts → "steps": [{ "svg" | "mermaid", "alt", "caption" }], each a redraw adding one part (§9.9)
     "figures": [{ "src": "figures/x.png", "alt", "caption", "credit", "url" }],  // inlined by the build
-    "supports": [0, 2],        // P0: the claimSummary sentences that rest on this section (§7.7)
+    "supports": [0, 2],        // top-level P0: the claimSummary sentences that rest on this section (§7.7)
     "quiz": {
-      "ask": "one open question for the tutor to build from",        // P0 and P1 ideas
+      "ask": "one open question for the tutor to build from",        // top-level P0 and P1; optional elsewhere
       "askAnswer": "the author's one-sentence model answer",
       "check": [{ "type": "mcq | tf", "stem", "options": [{ "text", "correct", "why" }] }]   // P0: exactly one; every option has a why
     },
