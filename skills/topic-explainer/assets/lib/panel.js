@@ -54,7 +54,8 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
     <div class="composer-foot">
       <label class="chat-model">Model <select data-chat-model>${tiers}</select></label>
       <span>Enter to send · Shift+Tab: model</span>
-    </div>`;
+    </div>
+    <p class="chat-saved" data-saved></p>`;
 }
 
 export function renderProgress(topics, tutor, href) {

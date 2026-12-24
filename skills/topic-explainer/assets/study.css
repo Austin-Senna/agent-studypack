@@ -171,7 +171,8 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .attached { flex-basis: 100%; display: flex; gap: .4rem; }
   .attached button { padding: 0; border: 0; background: none; cursor: pointer; }
   .attached img { display: block; height: 3.2rem; max-width: 7rem; object-fit: cover; border-radius: 6px; }
-  .composer-foot { display: flex; justify-content: space-between; gap: .5rem; margin: .4rem .9rem .7rem; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; }
+  .composer-foot { display: flex; justify-content: space-between; gap: .5rem; margin: .4rem .9rem .2rem; font-size: .72rem; color: var(--ink-soft); white-space: nowrap; }
+  .chat-saved { margin: 0 .9rem .6rem; font-size: .72rem; color: var(--ink-soft); }
   .chat-model { min-width: 0; display: flex; align-items: center; gap: .35rem; }
   .chat-model select { min-width: 0; border: 0; background: none; font-size: .72rem; cursor: pointer; }
 }

@@ -68,3 +68,13 @@ test('what was typed while a send was failing is kept after the text that comes 
   await sending;
   assert.equal(input.value, 'First\nSecond');
 });
+
+test('the panel says where state is saved', async () => {
+  const saved = async (fake) => {
+    const { panel } = await open(fake);
+    await new Promise(r => setTimeout(r, 0)); // the db connects on its own time
+    return panel.querySelector('[data-saved]').textContent;
+  };
+  assert.equal(await saved({}), 'Saved to your account');
+  assert.equal(await saved({ absent: ['db'] }), 'Saved in this browser');
+});
