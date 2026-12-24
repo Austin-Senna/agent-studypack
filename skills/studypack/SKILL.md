@@ -111,7 +111,8 @@ Give every section its node id in the plan. Builders run in parallel and link to
   `"mode": "topic"` and an `order` per explainer, no tiers.
 - Fan out independent work in parallel subagents in ONE message. Exam: one per explainer, one for
   code notes + cheatsheet, one for mocks. Topic: one per topic page, one for the code notes if there
-  is code. Topic pages follow topic-explainer, verify gate included; the gates above replace its own.
+  is code. All explainers follow topic-explainer, verify gate included; in a topic pack the gates
+  above replace its Phases 3 to 5.
 - Give each the verified facts it needs so they agree. Exam: spec parts, file paths, exam format.
   Topic: the full ordered plan with node ids, the diagnostic results, the source texts, the depth and
   image settings, and the resources picked for that topic.

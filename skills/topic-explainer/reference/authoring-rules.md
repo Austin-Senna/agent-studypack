@@ -35,7 +35,7 @@ Weng and Quanta, **not one offers a difficulty toggle.**
 All three layers ship to every reader **of a P0 or P1 idea**, but not all on screen: the intuition
 and the concrete instance are the body, and the formal layer renders collapsed under **Details**,
 opened by the reader who wants it (`teach`'s "smallest complete account first, add layers when
-asked"). A reader who wants more than Details asks the chat or the tutor; the page does not try
+asked"). A reader who wants more than Details asks the chat; the page does not try
 to pre-answer every follow-up. A background or P2 section is
 support, not the paper: it gets the intuition and one concrete instance, and a formal layer only
 when the main sections lean on its notation. What the diagnostic removes is never a whole layer of a
@@ -109,6 +109,10 @@ dense. 300 is a ceiling, not a target: background should be skimmable in under a
 section needs more, split it. **Depth comes from more sections, not longer ones**: put the worked example,
 the derivation or the practice problem in a child section with that `role`, so a reader looking the
 idea up finds it in place and one skimming can pass it.
+
+Add such a child only when the idea has a mechanism to trace or a calculation to do. An idea that is
+a definition, a comparison or a claim gets none: the verifier never asks for one, and an example made
+up to fill the slot is padding.
 
 Write in the plain spoken register of a senior engineer explaining to a colleague: the smallest
 complete account first, then stop. No framing labels ("the key insight", "the one idea to hold
@@ -214,8 +218,9 @@ A claim from someone else names them, with a link, in the sentence that makes it
 "[PostTrainBench](https://arxiv.org/abs/2603.08640) found agents editing their own evaluation in
 23 runs", never "one of these papers found" or "researchers have shown". The reader should never
 have to guess whose result a number is. Write links as `[title](url)`; the page renders them.
-Every node also lists its `sources` under its subtitle, with locators, so the section's origin is
-visible before the body. The verifier warns `UNNAMED_SOURCE` on an attribution with no link.
+Every node also lists its `sources`, with locators. The page shows each as a small number beside the
+subtitle that opens the label, the locator, the `passage` if you copied one, and a link. The verifier
+warns `UNNAMED_SOURCE` on an attribution with no link.
 *Observed failure:* a reader could not tell who "the researchers" were.
 
 ### 6.22 What could not be checked goes in `caveats` **[U]**
@@ -393,7 +398,7 @@ Rules that follow from it:
 - Before publishing, check each width against its value: width / value is constant within a panel.
 
 ### 9.7 Figures stay in the column; Mermaid is laid out to fit it **[U]**
-Every figure and diagram sits inside the 34rem text column under a height cap (24rem for paper
+Every figure and diagram sits inside the 50rem text column under a height cap (24rem for paper
 figures, 28rem for diagrams), and opens full size on click. No picture outweighs the prose beside it.
 
 Mermaid scales down to fit both the column and the height cap, so its layout must keep the

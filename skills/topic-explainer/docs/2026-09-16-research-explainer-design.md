@@ -1,7 +1,7 @@
 # research-explainer — design
 
 **Date:** 2026-09-16
-**Status:** approved, pending implementation plan
+**Status:** superseded by [topic packs](../../../docs/2026-12-23-topic-pack-design.md) (2026-12-23); kept as history
 
 A Claude Code skill that turns a topic or research paper into a single interactive HTML
 explainer, tailored at generation time to what the reader actually knows.

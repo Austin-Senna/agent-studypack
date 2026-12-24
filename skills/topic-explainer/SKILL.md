@@ -196,8 +196,8 @@ resource says about the gap it was picked for, with locators. Add every picked r
 dominates the cost — six fetches means every later turn re-reads everything fetched so far.
 
 ### 6. Author
-On the session's most capable model. **Read `reference/authoring-rules.md` before writing any node.** Its first
-three rules are the ones Phase 7 fails the build on.
+On the session's most capable model. **Read `reference/authoring-rules.md` before writing any node.** Its opening
+list is what Phase 7 fails the build on.
 
 Three more earn special attention because they come from watching this tool actually fail a
 reader, not from the literature (§6.17–6.19): **teach the axis, never the list**; **tell
@@ -245,11 +245,15 @@ The build reads `sources.json` from beside `nodes.json` and warns if it is missi
 with `user` keeps each reader's levels between devices (without them the browser keeps them). Open the local file, then publish the Artifact. Report both
 locations.
 
-**In a study pack.** When the explainer belongs to a course (a `registry.json` exists, made by
-code-explainer), add it to the registry as an `explainer` item (id, title, tier, dir, covers, why)
-and do not publish it alone: run studypack's `scripts/pack.py <study> --skip-pdf` and republish
-the pack's one bundle artifact, so the hub and every page's course rail include it (a registry with
-`"publish": "pages"` instead publishes it on its own and records its `url` and `slug`).
+**In a study pack** (a `registry.json` exists, made by studypack). When studypack briefs you with the
+plan and the diagnostic results, its gates replace Phases 3 to 5: ask nothing, write those results
+into `diagnostic`, keep the planned node ids, and build only your topic. A concept an earlier topic
+introduces is declared as `"introducedBy": "<topic id>.html#<node id>"` and linked, not rewritten.
+Add the page to the registry as an `explainer` item (id, title, dir, covers, why, and `order` in a
+topic pack or `tier` in an exam pack) and do not publish it alone: studypack's
+`scripts/pack.py <study> --skip-pdf` rebuilds the pack's one bundle artifact, so the hub and every
+page's rail include it (a registry with `"publish": "pages"` instead publishes it on its own and
+records its `url` and `slug`).
 
 **Local sources.** A published page cannot open a file:// link, so the page names such a source
 without linking it (a `[label](file://…)` citation shows as its label). In a study pack, upload the
@@ -318,7 +322,7 @@ branches. Breadth is cheap; depth is expensive. 10–20 items per level is fine 
     "id", "title",
     "kind": "background | main",
     "priority": 0,             // 0 main line, 1 supporting, 2 supplemental (folded, never tracked)
-    "role": "idea | example | problem | derivation | result",   // idea when absent; only ideas have a level
+    "role": "idea | example | problem | derivation | result",   // idea when absent; only ideas have a level; when to add others: §6.8
     "parent": "<node-id>|null",
     "order": 7,
     "hook": "one sentence: why this node exists at all",
@@ -357,4 +361,5 @@ check was wrong about them.
 - `reference/authoring-rules.md` — what to write and what never to write. Read before Phase 6.
 - `reference/evidence.md` — how much each rule is worth, and which popular claims are hollow.
 - `reference/diagram-subagent.md` — the brief for subagents drawing SVG diagrams (Phase 6b).
-- `docs/2026-09-16-research-explainer-design.md`: the argument behind the page.
+- `docs/2026-09-16-research-explainer-design.md`: the argument behind the page, superseded where they
+  differ by `<base>/../../docs/2026-12-23-topic-pack-design.md`.
