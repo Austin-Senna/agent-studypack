@@ -226,9 +226,10 @@ export const WORD_BUDGET = 300;
 // The collapsed Details block (spiral.formal) is opt-in depth, but still capped.
 export const DETAILS_BUDGET = 250;
 // What the reader sees: a [title](url) link shows its title, not its URL, whether it renders as a
-// link (web, bundle sibling) or as plain text (file://); see linkable() in lib/render.js.
+// link (web, bundle sibling) or as plain text (file://); see linkable() in lib/render.js. A formula
+// counts as one word however much TeX it takes to write, so typesetting never spends the budget.
 export function visibleWords(text) {
-  return normalizeWords(String(text ?? '').replace(/\[([^\]]+)\]\(([a-z]+:\/\/[^\s)]+|[A-Za-z0-9_-]+\.html(?:#[A-Za-z0-9-]+)?)\)/g, '$1')).length;
+  return normalizeWords(String(text ?? '').replace(new RegExp(MATH.source, 'g'), ' formula ').replace(/\[([^\]]+)\]\(([a-z]+:\/\/[^\s)]+|[A-Za-z0-9_-]+\.html(?:#[A-Za-z0-9-]+)?)\)/g, '$1')).length;
 }
 const MAX_SKILLS = 8;
 const STEP_CUES = 5;

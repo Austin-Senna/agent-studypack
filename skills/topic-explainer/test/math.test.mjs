@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { renderProse } from '../assets/lib/prose.js';
 import { bundle } from '../assets/build.mjs';
 import { renderQuickCheck } from '../assets/lib/render.js';
-import { checkMath } from '../assets/verify.mjs';
+import { checkMath, visibleWords } from '../assets/verify.mjs';
 
 const math = (html) => [...html.matchAll(/<(span|div) class="math( math-display)?" data-math>([\s\S]*?)<\/\1>/g)].map(m => ({ tag: m[1], display: Boolean(m[2]), tex: m[3] }));
 
@@ -80,4 +80,8 @@ test('the verifier fails TeX that cannot be typeset, and passes TeX that can', (
   assert.deepEqual(slips('$$\\begin{aligned} a &= b$$'), ['MATH_BROKEN']);
   assert.deepEqual(slips('text\n$$\na = b\n\nmore text'), ['MATH_UNCLOSED']);
   assert.deepEqual(slips('```\n$$ not math\n```'), []);
+});
+
+test('a formula counts as one word of the budget', () => {
+  assert.equal(visibleWords('the mean $\\bar{x} = \\frac{1}{n} \\sum_{i=1}^{n} x_i$ of it'), 5);
 });
