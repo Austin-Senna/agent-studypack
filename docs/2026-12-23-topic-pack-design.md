@@ -350,9 +350,9 @@ Unproven, and kept because Austin's own experience supports them: image input, r
 quiz option, and a personalised generated background per topic (which cuts against the "lens over
 the source" argument). The arena and the hypervisor pack are the test.
 
-**Attribution (to do, not part of the arena).** `skills/socratic-tutor/SKILL.md` is adapted from
-`github.com/janestreet/agent_skills` (MIT) and says so nowhere. Add their copyright and licence
-notice to the skill folder and credit it in the README.
+**Attribution.** `skills/socratic-tutor/SKILL.md` is adapted from
+`github.com/janestreet/agent_skills` (MIT). Their copyright and licence notice is in
+`skills/socratic-tutor/LICENSE-janestreet.md`, and the README and the skill credit it.
 
 ## For the arena
 

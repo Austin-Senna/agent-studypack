@@ -188,3 +188,10 @@ back to the loop.
   resume
 - "resume from:" — followed by a saved state block; restore it and continue where it
   left off
+
+## Attribution
+
+Adapted from the `socratic-tutor` skill in Jane Street's
+[agent_skills](https://github.com/janestreet/agent_skills), Copyright (c) 2026 Jane Street Group,
+LLC, under the MIT licence in `LICENSE-janestreet.md` beside this file. Study-pack mode, resuming from
+the page, placement and mixed reviews were added in agent-studypack.
