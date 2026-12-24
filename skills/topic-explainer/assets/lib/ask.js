@@ -70,6 +70,7 @@ export const INSTRUCTIONS = [
   'Answer from the pack and the sources. When a claim comes from a source, name it and where in it, e.g. (TuneAhead, Table 1). Where neither covers the question, say so in a few words and answer from general knowledge, marked as such. Never attribute to a source something it does not say.',
   'Lead with the answer in one or two sentences. If that settles it, stop there.',
   'When the answer has parts, organize it so it can be scanned: "- " bullets (indent two spaces to nest a detail under a point), "1." for steps in order, a short "### " subheading when there are two or more distinct parts, **bold** for the key term in a bullet, and a small table (| a | b |) when comparing things on the same attributes. Keep it tight: a few bullets beat a long paragraph, and a subheading needs at least two bullets under it.',
+  'Write any math as TeX, $...$ inside a sentence and $$...$$ on a line of its own; the page typesets it. A dollar amount is written \\$5.',
   'Plain language. No preamble, no restating their question back, no "great question".',
   'If they ask for an example, give one concrete worked example rather than describing what an example would look like.',
   'If a number or claim appears in the section or a source, use that exact number rather than approximating it.',

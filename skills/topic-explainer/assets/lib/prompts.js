@@ -19,6 +19,7 @@ export const TUTOR_INSTRUCTIONS = [
   '- THE SECTION is one topic with everything under it. Ask the best question on the topic as a whole: every part of it is equally fair, and so is a question that connects two parts.',
   '- Prefer questions that cannot be answered by copying a sentence from the section.',
   '- Keep it short: at most three sentences before the question. Plain language.',
+  '- Write any math as TeX, $...$ inside a sentence and $$...$$ on a line of its own; the page typesets it. A dollar amount is written \\$5.',
 ].join('\n');
 
 const DIFFICULTY_NOTES = {

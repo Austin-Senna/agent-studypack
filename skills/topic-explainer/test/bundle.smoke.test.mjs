@@ -28,6 +28,7 @@ function fakeDom(nodes) {
   doc.getElementById = () => el();
   doc.createElement = () => el();
   doc.body = el();
+  doc.head = el();
   return doc;
 }
 
@@ -48,6 +49,7 @@ function runBundle(nodes, { tutor = 'on', hash = '', pack } = {}) {
     setTimeout, clearTimeout, AbortController, CustomEvent, Event,
     addEventListener() {}, dispatchEvent() {}, scrollTo() {},
     Element: function () {}, DOMException: Error,
+    MutationObserver: class { observe() {} },
   };
   // `globalThis.localStorage` is read by storage.js via a try/catch, so expose it too.
   const fn = new Function(...Object.keys(sandbox), `${src}`);

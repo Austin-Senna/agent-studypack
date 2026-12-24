@@ -149,7 +149,7 @@ A quick run with no extra resources costs about $1.50 to $2.
 
 - **Required:** Node.js 20 or later.
 - **Optional:** `pdftoppm` (poppler) for cropping figures the arXiv HTML dropped; a browser tool (Playwright MCP or Claude in Chrome) for screenshotting inline-SVG figures and checking visuals; the Artifact tool (Claude Code connected to claude.ai) for publishing. Without it you get a local `index.html`.
-- **Outside claude.ai:** the chat and the tutor need the claude.ai viewer and hide themselves otherwise; levels, ticks and the quick checks still work, saved in the browser. Mermaid diagrams load from jsDelivr, so a local file needs internet for them.
+- **Outside claude.ai:** the chat and the tutor need the claude.ai viewer and hide themselves otherwise; levels, ticks and the quick checks still work, saved in the browser. Mermaid diagrams and the math typesetter (KaTeX) load from jsDelivr, so a local file needs internet for them; without it, math shows as its TeX.
 
 ## What you get
 

@@ -232,6 +232,24 @@ past them. Write them as plain statements of what is uncertain and what not to r
 verifier warns `CAVEAT_IN_BODY` when such a note sits in the spiral. They do not count toward the
 word budget.
 
+### 6.23 Math is TeX, and the page typesets it **[U]**
+
+Write a formula as TeX: `$...$` inside a sentence, `$$...$$` on lines of its own for a displayed
+equation (`aligned` for a derivation of several lines). KaTeX draws it; if it cannot load, the reader
+sees the TeX. A reader asked for this after a statistics pack shipped its formulas as Unicode in
+code blocks: readable, but nothing like the notation of the course they were preparing for.
+
+- It works in every text field of a node (hook, the three spiral layers, solution, wrong turn,
+  caveats, quiz stems, options and reasons) and in chat replies. It does **not** work in a title, a
+  diagram's alt text, or inside Mermaid and SVG labels: write those in plain words or Unicode.
+- An opening `$` is followed by a non-space and a closing `$` is not followed by a digit, so
+  "$5 and $10" stays money. Write a literal dollar sign inside prose near math as `\$`.
+- In a table cell write a conditioning bar as `\mid`, never `|`, which ends the cell.
+- Keep a fenced block for what is code or a table of numbers, not for equations.
+- In JSON every backslash is doubled: `"$\\frac{a}{b}$"`.
+- The verifier fails a brace, a `\begin` or a `$$` left open. Anything else KaTeX rejects shows in red
+  on the page, so look at every section once before publishing.
+
 ### 6.16 Banned outright
 
 - **Fun asides, fun facts, decorative imagery.** g = −0.16 to −0.33, worst when persistent on
