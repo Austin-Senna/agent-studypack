@@ -459,9 +459,9 @@ class PackTest(unittest.TestCase):
         self.assertNotIn("data-own", self.hub(registry()))
         self.write_topic("joins")
         hub = self.hub(registry())
-        self.assertIn('<section data-own hidden><h2>Your own</h2>', hub)
-        self.assertLess(hub.index('data-topic-levels="joins"'), hub.index('data-topic-levels="own"'))
-        self.assertLess(hub.index('data-topic-levels="own"'), hub.index("<h2>Mock exams</h2>"))
+        self.assertIn('<section data-own hidden><h2>Your own</h2><ul class="topic-levels" data-own-rows></ul>', hub)
+        self.assertLess(hub.index('data-topic-levels="joins"'), hub.index('data-own-rows'))
+        self.assertLess(hub.index('data-own-rows'), hub.index("<h2>Mock exams</h2>"))
 
     def test_mode_defaults_to_exam_and_groups_by_tier(self) -> None:
         reg = registry(tiers={"1": ["First", ""], "2": ["Second", ""]})

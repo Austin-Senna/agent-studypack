@@ -84,8 +84,7 @@ def sections(reg: dict, levelled: set) -> list:
         rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]], levelled) for e in found)
         out.append(f'<section><h2>{esc(name)}</h2><ul>{rows}</ul></section>')
     if levelled:  # study.js shows it once the reader has a skill of their own
-        out.append('<section data-own hidden><h2>Your own</h2><ul><li>'
-                   '<details class="topic-levels" data-topic-levels="own"><summary></summary><ul></ul></details></li></ul></section>')
+        out.append('<section data-own hidden><h2>Your own</h2><ul class="topic-levels" data-own-rows></ul></section>')
     loose = [n for n in notes if not n.get("pairs")]
     if loose:
         out.append('<section><h2>Code notes</h2><ul>' + "".join(

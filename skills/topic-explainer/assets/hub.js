@@ -6,7 +6,9 @@ export function startHub(app) {
   if (!pack) return;
   const paint = () => {
     pack.innerHTML = renderMeter(app.topics.flatMap(t => app.rows(t.id)));
-    for (const el of document.querySelectorAll('[data-own]')) el.hidden = !app.rows('own').length;
+    const own = app.rows('own');
+    for (const el of document.querySelectorAll('[data-own]')) el.hidden = !own.length;
+    for (const el of document.querySelectorAll('[data-own-rows]')) el.innerHTML = renderTopicRows(own, app.href);
     for (const el of document.querySelectorAll('[data-topic-levels]')) {
       const rows = app.rows(el.dataset.topicLevels);
       el.querySelector('summary').innerHTML = renderTopicLevels(rows, app.href);
