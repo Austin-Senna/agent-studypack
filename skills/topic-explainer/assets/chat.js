@@ -67,8 +67,8 @@ export async function startChat(app) {
   wireSheets();
   restoreThread();
   paintMode();
-  paintSaved();
-  docs.onChange(() => { paintAbout(); paintSaved(); if (!controller && savedThread() !== shownThread) restoreThread(); });
+ 
+  docs.onChange(() => { paintAbout(); if (!controller && savedThread() !== shownThread) restoreThread(); });
   addEventListener('section-change', paintAbout);
   if (app.tutorMode) {
     app.quizMe = (ref) => { setOpen(true); docs.set('chat', { mode: 'tutor' }); paintMode(); return tutorTurn({ action: 'redirect', ref }, `Quiz me on ${titleOf(ref)}.`); };
@@ -106,7 +106,6 @@ export async function startChat(app) {
     $('[data-chat-about]').innerHTML = mode() === 'ask' ? `Reading: <b>${escapeHtml(app.here().title)}</b>`
       : pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
   }
-  function paintSaved() { $('[data-saved]').textContent = docs.connected() ? 'Saved to your account' : 'Saved in this browser'; }
   function sectionLink(ref) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(titleOf(ref))}</a>`; }
 
   // The panel's width: dragged on its left edge or set with the arrow keys there, kept within what

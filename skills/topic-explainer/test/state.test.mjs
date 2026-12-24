@@ -121,21 +121,6 @@ test('nothing is written before the db has confirmed what it holds, and never fo
   assert.deepEqual(writes.map(([id, d]) => [id, d.ticks]), [['topic-a', { 'a#1': true, 'a#2': true }]]);
 });
 
-test('the page knows whether state reaches the account, and hears when that changes', () => {
-  let answer, fail;
-  const docs = open();
-  docs.connect({ onSnapshot: (next, error) => { answer = next; fail = error; } });
-  const snap = (fromCache) => ({ docs: [], metadata: { fromCache } });
-  answer(snap(true));
-  assert.equal(docs.connected(), false, 'a cached answer is not a connection');
-  const heard = [];
-  docs.onChange(() => heard.push(docs.connected()));
-  answer(snap(false));
-  answer(snap(false));
-  fail();
-  assert.deepEqual(heard, [true, false]);
-});
-
 test('without storage or a db the page still keeps its state for the visit', () => {
   const docs = open({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } });
   toggleTick(docs, 'a#1');

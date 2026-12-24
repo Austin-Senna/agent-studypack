@@ -106,7 +106,6 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
     // Another tab of the pack saved something.
     reload() { cache.clear(); notify(); },
     onChange(f) { listeners.push(f); },
-    connected: () => Boolean(remote),
     connect(collection) {
       collection.onSnapshot((snap) => {
         const theirs = new Map(snap.docs.map(d => [d.id, d.data()]));
@@ -118,11 +117,11 @@ export function createDocs(packKey, names, backing = defaultBacking()) {
           // A cached snapshot says what an earlier visit saw, not what is stored.
           if (!snap.metadata.fromCache && !writing.has(name) && !sameDoc(merged, saved) && Object.keys(merged.at).length) unsaved.add(name);
         }
-        const connecting = !snap.metadata.fromCache && !remote;
-        if (connecting) remote = collection;
-        if (changed || connecting) notify();
-        if (!snap.metadata.fromCache) for (const name of [...unsaved]) push(name);
-      }, () => { remote = null; notify(); });
+        if (changed) notify();
+        if (snap.metadata.fromCache) return;
+        remote = collection;
+        for (const name of [...unsaved]) push(name);
+      }, () => { remote = null; });
     },
   };
 }
