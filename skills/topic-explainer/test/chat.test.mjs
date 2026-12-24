@@ -78,3 +78,19 @@ test('the panel says where state is saved', async () => {
   assert.equal(await saved({}), 'Saved to your account');
   assert.equal(await saved({ absent: ['db'] }), 'Saved in this browser');
 });
+
+test('before a question is open, the header names the section the tutor then asks about', async () => {
+  const about = (panel) => panel.querySelector('[data-chat-about]').innerHTML;
+  const id = doc().meta.slug;
+  for (const [where, here, expected] of [
+    ['a page that is not a topic', { ref: null, title: 'Study hub' }, 'scaled-dot-product'],
+    ['a tracked section', { ref: `${id}#multi-head`, title: 'Multi-head' }, 'multi-head'],
+    ['a background section', { ref: `${id}#prereq-dot-product`, title: 'Dot product' }, 'scaled-dot-product'],
+  ]) {
+    const { app, panel, send } = await open({}, { here });
+    assert.match(about(panel), new RegExp(`^Starts with: <a href="#${expected}">`), where);
+    await send('Ready');
+    assert.equal(app.tutor().pending.node, `${id}#${expected}`, where);
+    assert.match(about(panel), new RegExp(`^Asking about: <a href="#${expected}">`), where);
+  }
+});

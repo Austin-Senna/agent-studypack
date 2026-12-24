@@ -4,7 +4,7 @@ import { buildTurns, promptBudget, copyForError, isFatal, tierLabel, toolStatus,
 import { searchChunks, formatExcerpts, catalog } from './lib/sources.js';
 import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
-import { takeTurn, askingOrder, parseCommand, addRecall, weakestAreas, levelOf, TARGET_LEVEL } from './lib/tutor.js';
+import { takeTurn, askingOrder, nextSection, parseCommand, addRecall, weakestAreas, levelOf, TARGET_LEVEL } from './lib/tutor.js';
 import { tutorTurns, gradePrompt } from './lib/prompts.js';
 import { packTools, sectionText, backgroundFor, whyAsked, findSection } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
@@ -69,7 +69,7 @@ export async function startChat(app) {
   restoreThread();
   paintMode();
   paintSaved();
-  docs.onChange(() => { paintSaved(); if (!controller && savedThread() !== shownThread) restoreThread(); });
+  docs.onChange(() => { paintAbout(); paintSaved(); if (!controller && savedThread() !== shownThread) restoreThread(); });
   addEventListener('section-change', paintAbout);
   if (app.tutorMode) {
     app.quizMe = (ref) => { setOpen(true); docs.set('chat', { mode: 'tutor' }); paintMode(); return tutorTurn({ action: 'redirect', ref }, `Quiz me on ${titleOf(ref)}.`); };
@@ -103,8 +103,9 @@ export async function startChat(app) {
   }
   function paintAbout() {
     const pending = app.tutor().pending;
+    const first = startRef();
     $('[data-chat-about]').innerHTML = mode() === 'ask' ? `Reading: <b>${escapeHtml(app.here().title)}</b>`
-      : pending ? `Asking about: ${sectionLink(pending.node)}` : `Starts with: <b>${escapeHtml(app.here().title)}</b>`;
+      : pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
   }
   function paintSaved() { $('[data-saved]').textContent = docs.connected() ? 'Saved to your account' : 'Saved in this browser'; }
   function sectionLink(ref) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(titleOf(ref))}</a>`; }
@@ -499,7 +500,7 @@ export async function startChat(app) {
     if (/SAVE STATE:/.test(text) && restore(text)) return;
     const command = attached.length ? null : parseCommand(text);
     if (command) return act(command.action, { said: text, about: command.about });
-    return tutorTurn({ action: 'answer' }, text);
+    return tutorTurn({ action: 'answer', ref: startRef() }, text);
   }
 
   async function act(action, { said = SAID[action], about = '' } = {}) {
@@ -517,12 +518,15 @@ export async function startChat(app) {
       const { pending } = app.tutor();
       if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending.node), node: pending.node }); return; }
     }
-    if (action === 'start') {
-      const { ref } = app.here();
-      const open = sections.some(s => s.ref === ref) && levelOf(app.tutor(), ref) < TARGET_LEVEL;
-      return tutorTurn({ action, ref: open ? ref : null }, said);
-    }
-    return tutorTurn({ action }, said);
+    return tutorTurn({ action, ref: startRef() }, said);
+  }
+
+  // Where the tutor starts when no question is open: the section in view while it is below target,
+  // else the first in asking order.
+  function startRef() {
+    const { order } = ctx();
+    const { ref } = app.here();
+    return order.includes(ref) && levelOf(app.tutor(), ref) < TARGET_LEVEL ? ref : nextSection(app.tutor(), order) ?? order[0];
   }
 
   function tutorTurn(turn, said) {
