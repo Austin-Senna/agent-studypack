@@ -39,7 +39,7 @@ is deliberate.
     for the Phase 6b visual check.
   - The Artifact tool (Claude Code connected to claude.ai) for publishing. Without it the result is
     the local `index.html`.
-- **Outside claude.ai:** the chat panel (tutor and Ask) uses the claude.ai viewer's `sample`
+- **Outside claude.ai:** the chat panel uses the claude.ai viewer's `sample`
   capability and hides itself when it is unavailable; levels, ticks and the quick check still work. Mermaid diagrams load from jsDelivr, so a
   local file needs internet for them.
 
@@ -256,18 +256,20 @@ without linking it (a `[label](file://…)` citation shows as its label). In a s
 files to the bundle artifact and relink with studypack's
 `scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
 
-**The tutor** is on by default; `--tutor off` builds the page with Ask only.
+**The tutor** is on by default; `--tutor off` leaves a chat that only answers questions.
 
-The page is the reference and the chat is how the reader studies. In Tutor mode Claude asks one
+The page is the reference and the chat is how the reader studies. On "Quiz me" Claude asks one
 question at a time, starting with the section on screen, then the ticked ones, then P0 before P1,
 then the rest of the pack. Code decides what counts as a right answer's evidence, when a level moves
 and what comes next; Claude grades one answer into JSON and words the next message. A wrong answer
 gets a narrower question, the third miss an explanation and one re-test. The reader can skip, ask why
-a question is asked, ask for an example or the answer, change the difficulty, or name a section.
+a question is asked, ask for an example or the answer, change the difficulty, or name a section, from
+the menu beside the input or by typing it. The same conversation takes the reader's own questions: they
+are answered from the pack, never graded, and the tutor's question stays open.
 
 Every P0 and P1 idea has a level from 0 to 5, shown on the section, in the sidebar and on the hub.
 It rises after two right answers, one of them without help; a failed review lowers it; 4 is
-confirmed. The quick check counts for at most one of the two. "Save state" copies a block that
+confirmed. The quick check counts for at most one of the two. Typing "save state" copies a block that
 restores in the page or after `/agent-studypack:socratic-tutor resume from:` in Claude Code.
 
 A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
