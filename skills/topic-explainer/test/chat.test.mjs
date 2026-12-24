@@ -5,27 +5,7 @@ import { createApp } from '../assets/app.js';
 import { startChat } from '../assets/chat.js';
 import { createTutor, levelOf } from '../assets/lib/tutor.js';
 import { fakeClaude } from './fake-claude.mjs';
-
-// Just enough DOM to drive the real panel: an element answers every selector with one stable child.
-function element() {
-  const found = new Map();
-  const handlers = {};
-  const el = {
-    value: '', innerHTML: '', textContent: '', hidden: false, dataset: {}, children: [], parent: null,
-    style: { setProperty() {}, removeProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
-    setAttribute() {}, focus() {}, getBoundingClientRect: () => ({ width: 0 }),
-    querySelector: (sel) => { if (!found.has(sel)) found.set(sel, element()); return found.get(sel); },
-    querySelectorAll: () => [],
-    addEventListener: (type, f) => { (handlers[type] ??= []).push(f); },
-    fire: (type, event = {}) => Promise.all((handlers[type] ?? []).map(f => f({ preventDefault() {}, ...event }))),
-    append(...els) { for (const e of els) { e.parent = el; el.children.push(e); } },
-    before(e) { e.parent = el.parent; el.parent.children.splice(el.parent.children.indexOf(el), 0, e); },
-    replaceChildren(...els) { el.children = els; },
-    remove() { el.parent.children = el.parent.children.filter(e => e !== el); },
-    get childElementCount() { return el.children.length; },
-  };
-  return el;
-}
+import { element } from './fake-dom.mjs';
 
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
 const image = () => new File(['x'], 'working.png', { type: 'image/png' });

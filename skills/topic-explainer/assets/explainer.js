@@ -5,6 +5,7 @@ import { quickCheck, isRight } from './lib/quiz.js';
 import { buildRefs } from './lib/refs.js';
 import { applyPageSignal, umbrellaOf } from './lib/tutor.js';
 import { toggleTick, checksOf, saveCheck } from './lib/state.js';
+import { sameDoc } from './lib/storage.js';
 import { renderLevelStrip } from './lib/levels.js';
 import { renderSidebar, renderSection, renderMasthead, renderQuickCheck, renderRefs, stepIndex } from './lib/render.js';
 
@@ -25,6 +26,7 @@ export function startPage(app) {
   const rootOf = (id) => id === QUICK_CHECK ? id : ancestorsOf(nodes, id)[0]?.id ?? id;
   const target = () => byId.has(location.hash.slice(1)) || location.hash === `#${QUICK_CHECK}` ? location.hash.slice(1) : null;
   let currentId = target() ?? views[0];
+  let shownChecks = null; // the answers the open quick check was painted with
   let mermaidLib = null; // loaded on first use; declared before the first render() reads it
 
   document.querySelector('.doc-title').textContent = doc.meta?.title ?? '';
@@ -39,7 +41,11 @@ export function startPage(app) {
   };
   app.onQuizReady = () => render({ keepScroll: true }); // the chat can ask now: offer it on each section
 
-  docs.onChange(() => { paintTree(); paintLevels(); });
+  docs.onChange(() => {
+    paintTree();
+    paintLevels();
+    if (currentId === QUICK_CHECK && !sameDoc(checksOf(docs, topicId), shownChecks)) paintQuickCheck();
+  });
   document.addEventListener('level-change', ({ detail: { node, from, to } }) => {
     const id = node.split('#')[1];
     if (!node.startsWith(`${topicId}#`)) return;
@@ -108,7 +114,6 @@ export function startPage(app) {
       const { tutor, changes } = applyPageSignal(app.tutor(), umbrellaOf(sections, refOf(id)), isRight(byId.get(id).quiz.check[0], chosen));
       app.saveTutor(tutor, changes);
     }
-    content.innerHTML = renderQuickCheck(nodes, checksOf(docs, topicId));
     content.querySelector(`[data-check="${CSS.escape(id)}"] a`)?.focus({ preventScroll: true });
   }
 
@@ -166,6 +171,11 @@ export function startPage(app) {
     filterTree();
   }
 
+  function paintQuickCheck() {
+    shownChecks = checksOf(docs, topicId);
+    content.innerHTML = renderQuickCheck(nodes, shownChecks);
+  }
+
   // Only the strips: repainting the section would close what the reader has open in it.
   function paintLevels() {
     for (const [id, row] of rowMap() ?? []) {
@@ -184,7 +194,7 @@ export function startPage(app) {
       const shown = [...idsUnder(root)].flatMap(id => refs.byNode.get(id));
       content.innerHTML = renderSection(root, { refs, rows: rowMap(), quizRef: app.quizMe && refOf }) + renderRefs([...new Set(shown)]);
     } else {
-      content.innerHTML = renderQuickCheck(nodes, checksOf(docs, topicId));
+      paintQuickCheck();
     }
     document.getElementById('masthead').hidden = rootId !== views[0];
     const at = views.indexOf(rootId);
