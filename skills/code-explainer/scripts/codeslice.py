@@ -45,6 +45,27 @@ def _def_regex(lang, name):
     return re.compile(rf"^\s*[\w<>\[\],\s\*&:~]*\b{n}\s*\([^;]*$")
 
 
+NOT_CODE = re.compile(r"""/\*.*?\*/|//[^\n]*|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""", re.S)
+
+
+def _blank(lines):
+    """The same lines with comments and strings blanked, so a name in them is not taken for code."""
+    return NOT_CODE.sub(lambda m: re.sub(r"[^\n]", " ", m[0]), "\n".join(lines)).split("\n")
+
+
+def _has_body(text):
+    """Whether a { body follows the parameter list in text: a call or a prototype ends in ; or ) first."""
+    depth = 0
+    for c in text:
+        if c in "()":
+            depth += 1 if c == "(" else -1
+            if depth < 0:
+                return False
+        elif depth == 0 and c in "{};":
+            return c == "{"
+    return False
+
+
 def _brace_end(lines, i):
     """Index of the line holding the brace that closes the block opened at/after line i."""
     depth, opened = 0, False
@@ -111,14 +132,20 @@ class Slicer:
         self.src = {k: open(v, encoding="utf-8").read().split("\n") for k, v in sources.items()}
         self.notes = notes
 
+    def _definitions(self, key, rx):
+        """(line index, match) of every definition in source `key` whose first line matches rx."""
+        lines = self.src[key]
+        if _lang(key) in ("py", "go", "rs"):   # the def, func or fn keyword already tells it from a call
+            return [(i, m) for i, m in enumerate(map(rx.match, lines)) if m]
+        code = _blank(lines)
+        return [(i, m) for i, m in enumerate(map(rx.match, code))
+                if m and (m[0].endswith("=") or _has_body("\n".join(code[i:])))]   # = is const f = ...
+
     def _find(self, name, src):
         for key in ([src] if src else list(self.src)):
             lang, lines = _lang(key), self.src[key]
-            rx = _def_regex(lang, name)
-            for i, ln in enumerate(lines):
-                if rx.match(ln):
-                    end = _indent_end(lines, i) if lang == "py" else _brace_end(lines, i)
-                    return key, i, end
+            for i, _ in self._definitions(key, _def_regex(lang, name)):
+                return key, i, _indent_end(lines, i) if lang == "py" else _brace_end(lines, i)
         raise SystemExit(f"missing function {name}" + (f" in {src}" if src else ""))
 
     def fn(self, name, src=None, with_notes=True):
@@ -176,19 +203,14 @@ class Slicer:
 
     def defined(self, src):
         """Names of top-level functions defined in `src` (best effort, for coverage)."""
-        lang, names = _lang(src), []
         pat = {
             "py": r"^\s*(?:async\s+)?def\s+(\w+)\s*\(",
             "go": r"^func\s+(?:\([^)]*\)\s*)?(\w+)\s*[\[(]",
             "rs": r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)",
-        }.get(lang, r"^[A-Za-z_][\w \*&<>:,]*?\b(\w+)\s*\([^;]*$")
+        }.get(_lang(src), r"^[A-Za-z_][\w \*&<>:,]*?\b(\w+)\s*\([^;]*$")
         skip = {"if", "for", "while", "switch", "return", "sizeof", "catch", "module_init",
                 "module_exit", "MODULE_LICENSE", "MODULE_AUTHOR", "MODULE_DESCRIPTION"}
-        for ln in self.src[src]:
-            m = re.match(pat, ln)
-            if m and m.group(1) not in skip:
-                names.append(m.group(1))
-        return names
+        return [m[1] for _, m in self._definitions(src, re.compile(pat)) if m[1] not in skip]
 
     def check_coverage(self, srcs=None, ignore=()):
         """Fail if a defined function has no notes (catches code added after notes were written)."""

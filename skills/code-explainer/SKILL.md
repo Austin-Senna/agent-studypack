@@ -5,8 +5,8 @@ description: Explain code the user wrote, for an exam or code review - full func
 
 # Code explainer: a study pack from the user's own code
 
-One of four skills in agent-studypack. **studypack** is the front door for a whole course folder and
-drives the others. **research-explainer** makes the concept pages (lectures,
+One of four skills in agent-studypack. **studypack** is the front door for an exam or a topic and
+drives the others. **topic-explainer** makes the concept pages (lectures,
 the background a homework assumes) with diagrams and a built-in tutor; **code-explainer** (this
 skill) explains the user's code and builds the pack around it; **socratic-tutor** drills the user
 on whatever has been compiled, highest priority first. Concepts before code: the user reads the
@@ -24,7 +24,7 @@ the exam room, so accuracy beats coverage.
 |---|---|---|
 | Cheatsheet | Look things up fast during an open-book exam | index, shared helpers, one section per assignment part, quiz answer sheet |
 | Study notes | Learn it | background chapters, then one guided file per part, check-yourself Q&A |
-| Lecture / concept notes | Learn the material the code assumes | interactive research-explainer pages with diagrams (preferred), plus markdown notes split into topic-sized PDFs; see `references/lectures.md` |
+| Lecture / concept notes | Learn the material the code assumes | interactive topic-explainer pages with diagrams (preferred), plus markdown notes split into topic-sized PDFs; see `references/lectures.md` |
 | Mock quizzes / finals (3) | Practice under time | modeled on the course's real past exams; match the real split (e.g. a coding section and a conceptual section are separate timed mocks); solutions with rubrics |
 | Oral review prep | Explain and defend | see `references/oral-review.md` |
 
@@ -60,6 +60,34 @@ closed book) if unknown: it decides the mock shape.
 8. **Report** briefly: files, page counts, anything in the user's code that looks wrong or
    missing (a quiz-relevant bug is worth flagging; fix their code only if they agree).
 
+## In a topic pack
+
+When studypack builds a pack to learn a topic, this skill makes only the study notes: one notes page
+per topic that has code, no cheatsheet, mocks or oral prep unless asked. The code may be the user's or
+a reference implementation they chose; for third-party code, name the repo, path and commit in each
+file's intro comment.
+
+- Register each page as `{"id", "kind": "notes", "pairs": "<topic id>", "title", "html": "html/<book>.html"}`,
+  where `<book>.pdf` is its entry in `books.json`. `pairs` puts it beside that topic on the hub and
+  must be the id of an `explainer` item, or the hub leaves the page out.
+- `pack.py` puts what that book's sections hold in `pack.json`, where the tutor reads it with
+  `read_code`: each function whole, with its IDEA block and end-of-line notes, and each `.md` or `.txt`
+  section under its title, up to 24,000 characters. Assembly and macros are not sliced, and two
+  functions or sections with one name on a page keep only the last.
+- Link each part to the umbrella it is about: `<topic>.html#<umbrella id>`, the paired topic's top-level
+  section, in the part's guide. The first such link in a file credits it, and every section of the
+  same part, to that umbrella: the tutor asks about that code there, and "Quiz me" on that section starts
+  there. A file that links to more than half of the topic's umbrellas counts as an overview and is
+  credited to none.
+- Head each function `---- name  (file:line)` and each assembly routine `====== file:line  name: what it is ======`:
+  the tutor's list of the code, and its link back to it, come from those lines.
+- A page built without `books.json` also needs `"src": "<folder>"` on its item: the tutor gets the `.md`
+  and `.txt` files in it, in file order, each under its first `# ` heading.
+- A system with no public code can still have a notes page: a step-by-step walk through the paper's
+  interface and workflows, in `.md` sections with its figures and links to the topic's umbrellas
+  (`references/generators.md`). Say at the top that it restates the paper, cite the section behind each
+  step, and label any pseudocode as a restatement. Never present invented code as the system's.
+
 ## The hub: one page with every link
 
 The course pipeline lives in the **studypack** skill (sibling folder, `<sp>` = `../studypack`):
@@ -67,7 +95,7 @@ registry, hub, rail, sources viewer, bundle and the one-command rebuild. This sk
 pages and PDFs (`codeslice.py`, `topdf.py`) and registers them.
 
 Keep `<study>/registry.json` (schema in `<sp>/scripts/hub.py`) listing every compiled page: explainers
-by priority tier, code notes paired to the explainer they implement, each mock with separate exam
+by priority tier (by `order` in a topic pack), code notes paired to the explainer they implement, each mock with separate exam
 and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>` renders
 `<study>/explainers/hub/index.html`.
 
@@ -76,7 +104,7 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   explainers, notes and references, `<id>.html` + `<id>-solutions.html` for mocks. Every link between
   pages is that bare file name (`registry.resolve`), so the folder works on disk and as one artifact.
   Publish it with publish_files (record `slug`, `url`, `version` under `registry["bundle"]`),
-  declare `{"sample": {}, "assets": {}}` on it once, and republish with `mode: "replace"`. Item ids
+  declare its capabilities once (studypack, step 5), and republish with `mode: "replace"`. Item ids
   must be file-name safe and never `index` or `sources`. `"publish": "pages"` keeps the old flow
   (one artifact per page, urls and slugs per item).
 
@@ -84,7 +112,8 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   `<study>/html/`; the bundle carries them.
   `--web-only` rebuilds just the pages, in seconds.
 - A book's web page keeps the PDF's cover-per-section structure as subpages, like an explainer's
-  tree: a contents sidebar with one entry per section, one section on screen at a time with
+  tree: a contents sidebar with one entry per section (sections titled `<part>: <label>` nest under
+  their part, see `references/generators.md`), one section on screen at a time with
   previous/next, a `#sNN-name` link per section, and mentions of a sibling file (`bg1_disk_layout.md`)
   linking to its subpage. Single files under `html/individual/` stay plain pages.
 - Mocks: register each one with its own exam page and its own solutions page (the
@@ -94,15 +123,14 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   sample exams visibly test. Never drop a topic for being unimportant; put it in priority 2.
 - For a whole course, the `studypack` skill is the front door: `<sp>/scripts/scan.py <course folder>`
   inventories slides, exams, specs and code repos, flags gaps, and on a re-run lists only sources
-  no page uses yet. studypack then drives this skill and research-explainer.
+  no page uses yet. studypack then drives this skill and topic-explainer.
 - `python3 <sp>/scripts/nav.py <study>` adds a course rail to every page in the registry: a thin
   left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
   pages), then republish.
-  The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
-  every link plus an "N of M ticked" bar. Ticks live in the reader's browser (localStorage, keyed by
-  course), so they are personal and need no capability; they never sync between devices.
-- Every page shares one look: `research-explainer/assets/theme.css` (Medium-like: white or #191919
+  The hub has a tick beside every page's name, where the reader marks it understood. In a bundle the
+  ticks sync between the reader's devices, and the tutor asks about ticked topics first.
+- Every page shares one look: `topic-explainer/assets/theme.css` (Medium-like: white or #191919
   page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
   links). Diagrams, figures and code sit inside the column on cards. Change the look there only;
   build.mjs, topdf.py (web pages), hub.py and nav.py all read it. Write `**term**` for the few

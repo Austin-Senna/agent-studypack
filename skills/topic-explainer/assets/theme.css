@@ -1,0 +1,60 @@
+/* agent-studypack design system: one look for every page (explainers, code notes, mocks, hub).
+   Reading-first, after long-form sites like Medium: a white or near-black page, one serif column of
+   about 800px, sans-serif headings, and colour only where it means something. The single accent
+   marks key terms (<strong>) and links; everything else is ink. Diagrams, figures and code stay
+   inside the same column, on a card, so a page can read like slides where it helps.
+   The code-explainer scripts read this same file; change the look here and nowhere else. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;        --surface: #f7f7f5;   --border: #e6e6e3;
+  --ink: #242424;       --ink-soft: #6b6b6b;
+  --accent: #1d5fd1;    --accent-soft: #edf2fc;
+  --figure-filter: none;
+  --ok: #1e7a4c;        --no: #b3261e;
+  --code-bg: #1e1f22;   --code-ink: #d4d4d4;
+  --serif: "Source Serif 4", Charter, "Iowan Old Style", Georgia, serif;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --measure: 50rem;     --wide: 50rem;
+  --sidebar: 17rem;     --chat: 23rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #191919;      --surface: #222222;   --border: #333333;
+    --ink: #e6e4e0;     --ink-soft: #a3a19d;
+    --accent: #8ab4f8;  --accent-soft: #1e2736;
+    --figure-filter: brightness(.88);
+    --ok: #7fcf9f;      --no: #f2a39a;
+    --code-bg: #141517;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #191919;        --surface: #222222;   --border: #333333;
+  --ink: #e6e4e0;       --ink-soft: #a3a19d;
+  --accent: #8ab4f8;    --accent-soft: #1e2736;
+  --figure-filter: brightness(.88);
+  --ok: #7fcf9f;        --no: #f2a39a;
+  --code-bg: #141517;
+}
+
+/* Reading type, the same in a topic's sections (.layer, headings on .node) and on every page built from
+   markdown (.prose-root). Body 21px serif with generous leading; headings sans, tight, bold. */
+.layer, .prose-root {
+  font-family: var(--serif); font-size: 1.3125rem; line-height: 1.62; letter-spacing: -.003em;
+  color: var(--ink);
+}
+.node h2, .prose-root h1 { font: 700 2rem/1.18 var(--sans); letter-spacing: -.022em; margin: 0 0 .5rem; text-wrap: balance; }
+.node h3, .prose-root h2 { font: 700 1.45rem/1.25 var(--sans); letter-spacing: -.018em; margin: 0 0 .4rem; }
+.prose-root h3 { font: 700 1.2rem/1.3 var(--sans); letter-spacing: -.018em; margin: 0 0 .4rem; }
+.layer strong, .prose-root strong { color: var(--accent); font-weight: 650; }
+.layer a, .prose-root a { color: inherit; text-decoration: underline; text-decoration-color: var(--accent);
+  text-underline-offset: 3px; }
+.layer code, .prose-root :not(pre) > code { font-family: var(--mono); font-size: .88em; background: var(--accent-soft);
+  padding: .1em .3em; border-radius: 3px; }
+/* Inline code has no break points of its own: let a long identifier wrap rather than widen the page. */
+:not(pre) > code { overflow-wrap: anywhere; }
+.scroll-x { max-width: 100%; overflow-x: auto; margin: 1.5rem 0; }
+.scroll-x table { border-collapse: collapse; width: 100%; font: .92rem/1.45 var(--sans); }
+.scroll-x th { text-align: left; font-weight: 700; border-bottom: 2px solid var(--ink); padding: .5rem .7rem; }
+.scroll-x td { border-bottom: 1px solid var(--border); padding: .5rem .7rem; vertical-align: top; }
+@media (max-width: 720px) { .node h2, .prose-root h1 { font-size: 1.6rem; } }

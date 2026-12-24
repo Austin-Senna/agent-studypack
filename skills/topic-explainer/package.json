@@ -1,0 +1,16 @@
+{
+  "name": "topic-explainer",
+  "private": true,
+  "description": "Use when turning a paper, topic, or arXiv ID into an interactive HTML explainer to learn from - short sections by priority, built to be looked up, with a Socratic tutor beside them that asks the questions and tracks a level per main topic. Triggers on \"explain this paper\", \"help me learn X\", \"make me an explainer\".",
+  "license": "MIT",
+  "repository": "github:Austin-Senna/agent-studypack",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "verify": "node assets/verify.mjs",
+    "build": "node assets/build.mjs"
+  }
+}

@@ -6,19 +6,22 @@ every other page beside it, so a course costs one artifact, not one per page.
 
 Run after hub.py and nav.py (pack.py does). Every page is self-contained (explainers inline their
 figures), so the bundle is flat: index.html (hub), sources.html (viewer), <id>.html for explainers,
-notes and references, <id>.html and <id>-solutions.html for mocks. Links between pages are those
+notes and references, <id>.html and <id>-solutions.html for mocks. Beside them go the files every
+page shares: study.js and study.css (levels and the chat) and pack.json (what the chat reads). Links between pages are those
 bare file names (registry.resolve), so they work from the folder on disk and inside the artifact alike.
 
 Then publish the folder with publish_files: every file as `as: <name>`, `mode: "replace"` on a
 republish so dropped pages go away, slug and base_version from registry["bundle"]. Declare the
-artifact's capabilities once: `sample` (the explainers' chat and tutor) and, when the pack has
-course sources, `assets` (the slide PDFs, uploaded to this same artifact).
+artifact's capabilities once: `{"sample": {"images": true}, "db": {}, "user": {}}` (the tutor, and each
+reader's levels kept privately) and, when the pack has course sources, `assets` (the slide PDFs,
+uploaded to this same artifact).
 """
 import json
 import os
 import shutil
 import sys
 
+from packdata import write_shared
 from registry import bundle_name, bundled, check_names, pages
 
 # publish_files limits for one call (see its tool description).
@@ -67,14 +70,17 @@ def main() -> None:
     files = assemble(study, reg)
     if not any(n == "index.html" for n, _, _ in files):
         raise SystemExit("no hub page: run hub.py first")
+    n_pages = len(files)
+    files += write_shared(study, reg, os.path.join(study, "bundle"))
     big = [n for n, _, b in files if b > MAX_FILE]
     if big:
         raise SystemExit(f"over 32 MiB, cannot publish: {big}")
     total = sum(b for _, _, b in files)
-    print(f"bundle: {len(files)} pages, {total / 2**20:.1f} MiB -> {os.path.join(study, 'bundle')}")
+    print(f"bundle: {n_pages} pages, {total / 2**20:.1f} MiB -> {os.path.join(study, 'bundle')}")
     print(f"open locally: file://{os.path.join(study, 'bundle', 'index.html')}")
     b = reg.get("bundle", {})
-    print(f"publish: {'slug ' + b['slug'] if b.get('slug') else 'new artifact (record slug, url, version under registry[\"bundle\"])'}")
+    where = f"slug {b['slug']}" if b.get("slug") else 'new artifact (record slug, url, version under registry["bundle"])'
+    print(f"publish: {where}")
     for i, batch in enumerate(calls(files), 1):
         mode = '"replace"' if i == 1 and b.get("slug") else "patch" if i > 1 else "(create)"
         print(f"  publish_files call {i} ({mode}):")

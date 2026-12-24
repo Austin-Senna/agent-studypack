@@ -1,12 +1,16 @@
 """Render a study pack to PDFs: dark code boxes on white pages, a cover page per section.
 
 Reads <study>/books.json:
-  {"books": {"X_cheatsheet.pdf": {"compact": true,
+  {"books": {"X_cheatsheet.pdf": {"compact": true, "title": "X cheatsheet",
                                    "sections": [["TITLE", "rel/path.c", "one-line desc"], ...]},
              ...}}
 compact = 7pt text, tight spacing (cheatsheets); covers are kept either way.
+title = the web page's heading (default: the file name). Neighbouring sections titled
+"<part>: <label>" with the same part are listed as one part in the web page's contents.
 Sources: .md (headings, ```fences```, tables, `code`, **bold**, *italic*, > quotes, ---), .txt (index:
 lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
+Markdown also takes [text](url) and ![caption](file): live links and embedded images on the web pages,
+their words in the PDFs. A code comment takes [text](url) too. An image path is relative to its markdown file.
 Writes <study>/pdf/<book> plus <study>/pdf/individual/<file>.pdf. Needs Google Chrome.
 Also writes <study>/html/<book>.html and <study>/html/individual/<file>.html: the same content as
 self-contained web pages (no print covers), ready to publish as artifacts and link from the hub.
@@ -17,6 +21,7 @@ previous/next, each at its own #sNN-name link, and every mention of another sect
 
 Run: python3 topdf.py <study dir> [--web-only]   (--web-only: html pages only, no Chrome, seconds)
 """
+import base64
 import html
 import json
 import os
@@ -24,6 +29,8 @@ import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ElementTree
+from itertools import groupby
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 STUDY = os.path.abspath(ARGS[0]) if ARGS else os.getcwd()
@@ -112,9 +119,19 @@ def hl_code(line, state):
     return "".join(out)
 
 
+LINK = r"!?\[[^\[\]]*\]\((?:[^()\s]|\([^()\s]*\))+\)"   # [text](url) or ![caption](file); the target may hold one (pair)
+INLINE = re.compile(rf"({LINK}|`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))")
+
+
+def link_parts(s):
+    """(words, target) of one LINK match."""
+    words, _, target = s.lstrip("!")[1:-1].partition("](")
+    return words, target
+
+
 def inline_md(s):
-    """Render `code`, **bold** and *italic* inside a markdown line."""
-    parts = re.split(r"(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))", s)
+    """Render `code`, **bold** and *italic* inside a markdown line; a link or image prints as its words."""
+    parts = INLINE.split(s)
     o = []
     for p in parts:
         if p.startswith("`") and p.endswith("`") and len(p) > 1:
@@ -123,6 +140,8 @@ def inline_md(s):
             o.append(f'<b style="color:#FFFFFF">{inline_md(p[2:-2])}</b>')
         elif p.startswith("*") and p.endswith("*") and len(p) > 2:
             o.append(f"<i>{inline_md(p[1:-1])}</i>")
+        elif re.fullmatch(LINK, p):
+            o.append(inline_md(link_parts(p)[0]))
         else:
             o.append(html.escape(p))
     return "".join(o)
@@ -219,7 +238,7 @@ def build(rel):
     elif rel.endswith(".txt"):
         lines = render_txt(text)
     else:
-        return "<div class=box>" + render_files(text) + "</div>"
+        return "<div class=box>" + comment_links(render_files(text), r"\1") + "</div>"
     return "<div class=box>" + assemble(lines) + "</div>"
 
 
@@ -252,6 +271,16 @@ def render_files(text, first=None):
         else:
             out.append(f'<div class="file f{i % 2}"><div class=fname>{html.escape(name)}</div>{body}</div>')
     return "".join(out)
+
+
+# [text](url) in a code comment. Only a web address or a page: `ops[i](vcpu)` in a comment is C.
+COMMENT = re.compile(rf'<span style="color:{C["comment"]}">.*?</span>')
+COMMENT_LINK = re.compile(r"\[([^\[\]]+)\]\((https?://[^\s()]+|[\w./-]+\.html(?:#[\w-]+)?)\)")
+
+
+def comment_links(code, link):
+    """Rendered code with the links in its comments replaced by `link`, a template of text and url."""
+    return COMMENT.sub(lambda m: COMMENT_LINK.sub(link, m[0]), code)
 
 
 CSS = """
@@ -312,10 +341,10 @@ def render(body, pdf, tmp, compact=False):
                     f"--print-to-pdf={pdf}", "file://" + hp], check=True, capture_output=True)
 
 
-# ---- Web pages: the agent-studypack reading theme (research-explainer/assets/theme.css). ----
+# ---- Web pages: the agent-studypack reading theme (topic-explainer/assets/theme.css). ----
 # Prose (markdown) becomes real paragraphs in one serif column; code stays in dark blocks that
 # break out wider, one block per source file. The PDFs above keep their own print styling.
-THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "research-explainer", "assets", "theme.css")
+THEME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "topic-explainer", "assets", "theme.css")
 FONTS = ("<link rel=preconnect href='https://fonts.googleapis.com'><link rel=preconnect href='https://fonts.gstatic.com' crossorigin>"
          "<link href='https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap' rel=stylesheet>")
 
@@ -329,22 +358,18 @@ main>.wide{grid-column:1/-1;justify-self:center;width:min(var(--code-wide),100%)
 .sec{margin:4.5rem 0 1.5rem;padding-top:2rem;border-top:1px solid var(--border)}
 .sec:first-child{margin-top:0;border-top:0;padding-top:0}
 .sec .kicker{font-family:var(--mono);font-size:.8rem;color:var(--ink-soft);margin:0 0 .5rem}
-.sec h1{font-size:2.4rem;line-height:1.12;margin:0 0 .6rem;font-weight:750}
 .sec .d{font-family:var(--sans);font-size:1rem;color:var(--ink-soft);margin:0}
-.prose-root h1{font-size:2rem;line-height:1.15;margin:2.5rem 0 .8rem}
-.prose-root h2{font-size:1.55rem;line-height:1.2;margin:2.25rem 0 .6rem}
-.prose-root h3{font-size:1.2rem;margin:1.75rem 0 .4rem}
-.prose-root p,.prose-root ul,.prose-root ol{margin:0 0 1.15rem}
-.prose-root li{margin:.3rem 0}
+div.prose-root :is(h1,h2,h3){margin-top:2.25rem}
 .prose-root blockquote{margin:1.5rem 0;padding:.2rem 0 .2rem 1.1rem;border-left:3px solid var(--accent);color:var(--ink-soft);font-style:italic}
 .prose-root hr{border:0;text-align:center;margin:2.5rem 0}.prose-root hr::before{content:"\\2022  \\2022  \\2022";color:var(--ink-soft);letter-spacing:.6em}
-.tbl{overflow-x:auto;margin:1.5rem 0}
-.tbl table{border-collapse:collapse;width:100%;font-family:var(--sans);font-size:.92rem;line-height:1.45}
-.tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
-.tbl td{border-bottom:1px solid var(--border);padding:.5rem .7rem;vertical-align:top}
+.prose-root figure{margin:2rem 0;padding:1rem;background:var(--surface);border:1px solid var(--border);border-radius:12px}
+.prose-root figure>:is(img,svg){display:block;max-width:100%;height:auto;margin:0 auto}
+.prose-root figure>img{background:#fff;border-radius:6px;filter:var(--figure-filter)}
+.prose-root figcaption{margin-top:.8rem;font:.9rem/1.45 var(--sans);color:var(--ink-soft)}
+main p img{max-width:100%}
 .code{background:var(--code-bg);color:var(--code-ink);border-radius:12px;margin:1.75rem 0;overflow:hidden}
+.code a{color:inherit}
 .code pre,div.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
-.tbl code{font-size:.88em}
 div.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:0 0 10px 10px;margin:0 0 1.5rem}
 div.prose-root pre:first-child,div.prose-root :not(.pager)+pre{border-radius:10px;margin-top:1.5rem}
 .code .file{margin:0;border:0;border-top:1px solid #33363c;border-radius:0;padding:0;border-left:4px solid #569CD6}
@@ -361,24 +386,25 @@ div.prose-root .pager{border-radius:10px 10px 0 0;margin:1.5rem 0 0;background:v
 .pager.in-name .md{order:-1;margin:0 .5rem 0 0}
 .pager button:disabled{opacity:.35;cursor:default}.pager .pc{min-width:7.5rem;text-align:center}.pager .md{margin-left:auto}
 .pager button:focus-visible,.code pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-@media (max-width:720px){main{padding:2rem 1rem 4rem}.sec h1{font-size:1.9rem}.code pre{font-size:12px;padding:.9rem}}
+@media (max-width:720px){main{padding:2rem 1rem 4rem}.code pre{font-size:12px;padding:.9rem}}
 body.book{display:grid;grid-template-columns:var(--sp-side,17rem) minmax(0,1fr);margin:0}
 body.book main{grid-column:2;min-width:0}
 .bk-side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:1.6rem 1rem 2rem;border-right:1px solid var(--border);background:var(--surface);font-family:var(--sans)}
 .bk-side .bk-title{font-weight:800;font-size:1.05rem;line-height:1.25;margin:0 0 1rem;color:var(--ink)}
-.bk-side ol{list-style:none;margin:0;padding:0;counter-reset:s}
-.bk-side li{counter-increment:s}
-.bk-side a{display:flex;gap:.55rem;padding:.45rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none;font-size:.92rem;line-height:1.3}
-.bk-side a::before{content:counter(s);min-width:1.4rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bk-side ol{list-style:none;margin:0;padding:0}
+.bk-side li{font-size:.92rem;line-height:1.3}
+.bk-side a,.bk-side .bk-part{display:block;margin:0;padding:.4rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none}
+.bk-side .bk-part{color:var(--ink);font:650 1em/1.3 var(--sans);letter-spacing:0;padding-top:.7rem}
+.bk-side ol ol{margin:0 0 .4rem .85rem;border-left:1px solid var(--border);padding-left:.4rem}
 .bk-side a:hover{background:var(--accent-soft);color:var(--ink)}
 .bk-side a[aria-current]{background:var(--accent-soft);color:var(--ink);font-weight:650}
-.bk-side a.bk-all::before{content:"";min-width:0}
 .bk-pager{display:flex;gap:1rem;margin:3.5rem 0 0;padding-top:1.25rem;border-top:1px solid var(--border);font-family:var(--sans)}
 .bk-pager a{color:var(--accent);text-decoration:none;font-weight:600}.bk-pager .nx{margin-left:auto;text-align:right}
 .bk-pager small{display:block;color:var(--ink-soft);font-weight:400}
 .views.js .view{display:none}.views.js .view.on{display:block}
-.toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{margin:0;border-top:1px solid var(--border)}
-.toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list a b{font-family:var(--sans)}
+.toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{border-top:1px solid var(--border)}
+.toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list :is(a b,.bk-part){font-family:var(--sans);font-weight:700}
+.toc-list .bk-part{margin:0;padding:.8rem .2rem .2rem}.toc-list ol{list-style:none;margin:0 0 .6rem;padding-left:1.4rem}.toc-list ol li{border:0}.toc-list ol a{padding:.35rem .2rem}.toc-list ol b{font-size:1.05rem;font-weight:600}
 .toc-list a span{display:block;color:var(--ink-soft);font-family:var(--sans);font-size:.92rem}
 a.xref{text-decoration:none;border-bottom:1px solid var(--accent)}
 @media (max-width:860px){body.book{display:block}.bk-side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border)}}
@@ -417,40 +443,100 @@ blocks.forEach(draw);}
 """
 
 
-def web_inline(s):
-    """`code`, **bold** (accent: key terms), *italic* for web prose."""
-    parts = re.split(r"(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*[^*\s][^*]*?\*(?![\w*]))", s)
+IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
+
+
+# An inlined SVG runs with the page's access to the reader's state, so only drawing is let in.
+SVG_TAGS = set("svg g defs title desc style path rect circle ellipse line polyline polygon text tspan "
+               "marker linearGradient radialGradient stop clipPath mask pattern use symbol".split())
+
+
+def svg_problem(text):
+    """Why this SVG may not be inlined, or None: a tag outside the drawing set, a handler, or a reference out of the file."""
+    if re.search(r"<!(DOCTYPE|ENTITY)", text, re.I):
+        return "a DOCTYPE or entity"
+    try:
+        root = ElementTree.fromstring(text[text.index("<svg"):])
+    except (ValueError, ElementTree.ParseError):
+        return "markup that does not parse"
+    for el in root.iter():
+        tag = el.tag.split("}")[-1]
+        if tag not in SVG_TAGS:
+            return f"<{tag}>"
+        if tag == "style" and re.search(r"@import|url\(|expression", el.text or "", re.I):
+            return "a style that loads something"
+        for name, value in el.attrib.items():
+            name = name.split("}")[-1].lower()
+            if name.startswith("on"):
+                return f"the handler {name}"
+            if name in ("href", "src") and not value.strip().startswith("#"):
+                return f"a link out of the file ({name})"
+            if re.search(r"url\(\s*['\"]?(?!#)|javascript:", value, re.I):
+                return f"a reference out of the file ({name})"
+    return None
+
+
+def web_image(alt, path):
+    """An image inside the page itself: SVG as markup, so it can use the theme's colours, others as data."""
+    ext = os.path.splitext(path)[1].lower()
+    if not os.path.exists(path) or ext not in {".svg", *IMAGES}:
+        raise SystemExit(f"image {path} is missing, or not a local svg, png, jpg, gif or webp file")
+    if ext == ".svg":
+        text = open(path, encoding="utf-8").read()
+        problem = svg_problem(text)
+        if problem:
+            raise SystemExit(f"image {path} cannot go in the page: it holds {problem}")
+        return text[text.index("<svg"):].strip()
+    data = base64.b64encode(open(path, "rb").read()).decode()
+    return f'<img src="data:image/{IMAGES[ext]};base64,{data}" alt="{html.escape(alt)}">'
+
+
+def web_link(words, url, folder):
+    """A link to the web, an address or another page of the pack; any other target leaves just the words."""
+    words = web_inline(words, folder)
+    if re.match(r"(?!https?://|mailto:)([a-z][a-z0-9+.-]*:|//)", url, re.I):
+        return words
+    return f'<a href="{html.escape(url)}">{words}</a>'
+
+
+def web_inline(s, folder):
+    """`code`, **bold** (accent: key terms), *italic*, links and images for web prose. `folder` is where
+    the markdown file is, for its image paths."""
+    parts = INLINE.split(s)
     o = []
     for p in parts:
         if p.startswith("`") and p.endswith("`") and len(p) > 1:
             o.append(f"<code>{html.escape(p[1:-1])}</code>")
         elif p.startswith("**") and p.endswith("**") and len(p) > 4:
-            o.append(f"<strong>{web_inline(p[2:-2])}</strong>")
+            o.append(f"<strong>{web_inline(p[2:-2], folder)}</strong>")
         elif p.startswith("*") and p.endswith("*") and len(p) > 2:
-            o.append(f"<em>{web_inline(p[1:-1])}</em>")
+            o.append(f"<em>{web_inline(p[1:-1], folder)}</em>")
+        elif re.fullmatch(LINK, p):
+            words, target = link_parts(p)
+            o.append(web_image(words, os.path.join(folder, target)) if p[0] == "!" else web_link(words, target, folder))
         else:
             o.append(html.escape(p))
     return "".join(o)
 
 
-def web_md(text):
-    """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, dark code fences."""
+def web_md(text, folder):
+    """Markdown -> semantic html: paragraphs, headings, lists, tables, quotes, figures, dark code fences."""
     out, para, lst, tbl, quote = [], [], None, [], []
     code, cbuf, state = False, [], {"bc": False}
 
     def flush():
         nonlocal lst
         if para:
-            out.append("<p>" + web_inline(" ".join(para)) + "</p>"); para.clear()
+            out.append("<p>" + web_inline(" ".join(para), folder) + "</p>"); para.clear()
         if lst:
             tag, items = lst
-            out.append(f"<{tag}>" + "".join(f"<li>{web_inline(i)}</li>" for i in items) + f"</{tag}>"); lst = None
+            out.append(f"<{tag}>" + "".join(f"<li>{web_inline(i, folder)}</li>" for i in items) + f"</{tag}>"); lst = None
         if tbl:
-            h = "".join(f"<th>{web_inline(c)}</th>" for c in tbl[0])
-            b = "".join("<tr>" + "".join(f"<td>{web_inline(c)}</td>" for c in r) + "</tr>" for r in tbl[1:])
-            out.append(f"<div class=tbl><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
+            h = "".join(f"<th>{web_inline(c, folder)}</th>" for c in tbl[0])
+            b = "".join("<tr>" + "".join(f"<td>{web_inline(c, folder)}</td>" for c in r) + "</tr>" for r in tbl[1:])
+            out.append(f"<div class=scroll-x><table><thead><tr>{h}</tr></thead><tbody>{b}</tbody></table></div>"); tbl.clear()
         if quote:
-            out.append("<blockquote>" + web_inline(" ".join(quote)) + "</blockquote>"); quote.clear()
+            out.append("<blockquote>" + web_inline(" ".join(quote), folder) + "</blockquote>"); quote.clear()
 
     for ln in text.split("\n"):
         if ln.startswith("```"):
@@ -468,9 +554,12 @@ def web_md(text):
             flush()
         elif h:
             flush(); n = min(len(h[1]), 3)
-            out.append(f"<h{n}>{web_inline(h[2])}</h{n}>")
+            out.append(f"<h{n}>{web_inline(h[2], folder)}</h{n}>")
         elif st == "---":
             flush(); out.append("<hr>")
+        elif st.startswith("!") and re.fullmatch(LINK, st):
+            flush()
+            out.append(f"<figure>{web_inline(st, folder)}<figcaption>{html.escape(link_parts(st)[0])}</figcaption></figure>")
         elif st.startswith("|"):
             if para or lst or quote:
                 flush()
@@ -505,10 +594,11 @@ def web_section(rel):
     """One source file as web content: prose for markdown, a wide dark code block otherwise."""
     text = open(os.path.join(STUDY, rel), encoding="utf-8").read().rstrip("\n")
     if rel.endswith(".md"):
-        return web_md(text)
+        return web_md(text, os.path.dirname(os.path.join(STUDY, rel)))
     if rel.endswith(".txt"):
         return "<div class='code wide'>" + assemble(render_txt(text)) + "</div>"
-    return "<div class='code wide'>" + render_files(text, os.path.basename(rel)) + "</div>"
+    code = comment_links(render_files(text, os.path.basename(rel)), r'<a href="\2">\1</a>')
+    return f"<div class='code wide'>{code}</div>"
 
 
 def nice(title):
@@ -549,17 +639,31 @@ def crosslink(body, secs, ids):
     return body
 
 
+def contents(secs, ids, row):
+    """The sections as list items, each `row(label, desc, id)`. Neighbours titled "<part>: <label>" with
+    the same part nest under it."""
+    titled = [(nice(t), d, vid) for (t, _, d), vid in zip(secs, ids)]
+    out = []
+    for (part, colon), found in groupby(titled, key=lambda s: s[0].partition(": ")[:2]):
+        found = list(found)
+        if colon and len(found) > 1:
+            rows = "".join(f"<li>{row(t.partition(': ')[2], d, vid)}</li>" for t, d, vid in found)
+            out.append(f"<li><p class=bk-part>{html.escape(part)}</p><ol>{rows}</ol></li>")
+        else:
+            out += [f"<li>{row(*s)}</li>" for s in found]
+    return "".join(out)
+
+
 def book_body(secs, title):
     """Sidebar of sections plus one subpage per section and a contents subpage."""
     ids = [view_id(n, rel) for n, (t, rel, d) in enumerate(secs, 1)]
     side = (f"<nav class=bk-side aria-label=Sections><p class=bk-title>{html.escape(title)}</p><ol>"
-            f'<li style="counter-increment:none"><a class=bk-all href="#contents">Contents</a></li>'
-            + "".join(f'<li><a href="#{vid}" data-v="{vid}">{html.escape(nice(t))}</a></li>' for (t, r, d), vid in zip(secs, ids))
+            '<li><a href="#contents">Contents</a></li>'
+            + contents(secs, ids, lambda label, d, vid: f'<a href="#{vid}">{html.escape(label)}</a>')
             + "</ol></nav>")
     toc = (f'<section class="view" data-v="contents"><header class=sec><h1>{html.escape(title)}</h1>'
-           f"<p class=d>{len(secs)} sections. Pick one, or start at the first and use Next.</p></header><ol class=toc-list>"
-           + "".join(f'<li><a href="#{vid}"><b>{n}. {html.escape(nice(t))}</b><span>{html.escape(d)}</span></a></li>'
-                     for n, ((t, r, d), vid) in enumerate(zip(secs, ids), 1))
+           "</header><ol class=toc-list>"
+           + contents(secs, ids, lambda label, d, vid: f'<a href="#{vid}"><b>{html.escape(label)}</b><span>{html.escape(d)}</span></a>')
            + "</ol></section>")
     views = []
     for n, ((t, rel, d), vid) in enumerate(zip(secs, ids)):
@@ -621,7 +725,7 @@ def main():
         if not WEB_ONLY:
             body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
             render(body, os.path.join(OUT, book), tmp, compact)
-        web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "), compact=compact)
+        web(secs, os.path.join(web_dir, stem + ".html"), cfg.get("title", stem.replace("_", " ")), compact=compact)
         print(book)
         for t, rel, d in secs:
             stem = os.path.splitext(rel.replace("/", "_"))[0]

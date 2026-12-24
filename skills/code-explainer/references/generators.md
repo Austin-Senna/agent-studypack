@@ -112,5 +112,22 @@ python3 <code-explainer skill dir>/scripts/topdf.py study
 }}
 ```
 
-Markdown subset the renderer supports: `#` headings, ```` ``` ```` fences (code highlighted),
-tables, `` `code` ``, `**bold**`, `*italic*`, `>` quotes, `---`. Nothing else (no lists rendering, no HTML).
+- `"title": "KVM/ARM code notes"` on a book is its web page's heading; without it the file name is.
+- When one part has several sections, title them `<part>: <label>` next to each other
+  (`"3. World switch: guide"`, `"3. World switch: macros"`). The web page's contents then show one row
+  for the part with `guide` and `macros` under it. The contents add no numbers, so put them in the titles.
+
+Markdown subset both renderers support: `#` headings, ```` ``` ```` fences (code highlighted),
+tables, `` `code` ``, `**bold**`, `*italic*`, `>` quotes, `---`. No HTML.
+
+- **Lists** (`- ` and `1. `, one level, a wrapped line indented) are real lists on the web page; the PDF
+  prints them as typed.
+- **Links** `[text](url)`: `https://...`, `http://...`, `mailto:...`, or relative, such as
+  `<topic id>.html#<node id>` for a topic page of the same pack. Any other target (`file://`) leaves only
+  its text, and so does the PDF. A comment in a code section takes them too, on one line, to a web
+  address or an `.html` page: `/* Idea: [granules](cca-design.html#granules) */`.
+- **Images** `![caption](figs/x.png)`: svg, png, jpg, gif or webp, with a path relative to the markdown
+  file and no spaces in it. Alone on a line it becomes a figure with its caption, so name the source
+  there. The image goes into the page itself; a missing file stops the build. An SVG can use the theme's
+  colours (`var(--ink)`, `var(--accent)`); give its ids a prefix of their own, since all of a book's
+  SVGs share one page. The PDF prints the caption.

@@ -1,8 +1,9 @@
 """Add a course rail to every page in <study>/registry.json, so each page links back to the hub.
 
 A thin strip on the far left (like a course site's nav); open it for the hub plus folders
-(priority tiers, code notes, mock exams, reference) that expand and collapse. The current page is
-marked and its folder starts open. On phones it is a button in the bottom-left corner.
+(topics or priority tiers, code notes, mock exams, reference) that expand and collapse. The current page is
+marked and its folder starts open. On phones it is a button in the bottom-left corner. In a bundle
+the levels and the chat ride along (packdata.page_block), so every page has both.
 
 Idempotent: the rail sits between NAV_START and NAV_END markers and is replaced on every run.
 Run after hub.py, before publishing:  python3 nav.py <study dir>
@@ -13,8 +14,8 @@ import os
 import re
 import sys
 
-from look import CHECK
-from registry import course_key, pages, resolve
+from packdata import page_block
+from registry import bundled, course_key, pages, resolve, topic_groups
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 NAV_START, NAV_END = "<!-- course-rail -->", "<!-- /course-rail -->"
@@ -50,22 +51,21 @@ html{padding-left:var(--cr-w)}
 #cr-panel .cr-sub{display:flex;gap:4px;padding-left:8px}
 #cr-panel .cr-sub a{font-size:13px}
 #cr-panel .cr-mock{padding:6px 10px 0;font-size:13px;color:var(--ink-soft,#6b6b6b)}
-#cr-done{border:2px solid var(--border,#e6e6e3)!important;border-radius:50%!important;width:34px!important;height:34px!important;color:var(--ink-soft,#6b6b6b)}
-#cr-done[aria-pressed="true"]{background:var(--ok,#1e7a4c)!important;border-color:var(--ok,#1e7a4c)!important;color:var(--bg,#fff)}
 #cr-panel a[data-done].cr-ok::after{content:" \\2713";color:var(--ok,#1e7a4c);font-weight:700}
-@media (max-width:600px){html{padding-left:0}#cr-rail{flex-direction:row}#cr-rail{top:auto;bottom:16px;left:16px;width:auto;padding:0;border:0;
- background:transparent}#cr-rail .cr-label{display:none}#cr-rail button{background:var(--ink,#242424);color:var(--bg,#fff);
- width:44px;height:44px;border-radius:22px}#cr-panel{left:0;width:min(320px,88vw)}}
+@media (max-width:600px){html{padding-left:0;padding-bottom:60px}
+ #cr-rail{flex-direction:row;top:auto;bottom:0;left:0;right:0;width:auto;height:60px;padding:8px 16px;
+ border-right:0;border-top:1px solid var(--border,#e6e6e3)}
+ #cr-rail .cr-label{display:block;writing-mode:horizontal-tb;transform:none;font-size:.85rem;color:var(--ink-soft,#6b6b6b);
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #cr-rail button{width:44px;height:44px;flex:none}#cr-panel{left:0;bottom:60px;width:min(320px,88vw)}}
 @media (prefers-reduced-motion:reduce){#cr-panel{transition:none}}
 @media print{#cr-rail,#cr-panel{display:none}html{padding-left:0}}
 """
 
 JS = """
-{const b=document.getElementById('cr-toggle'),p=document.getElementById('cr-panel'),t=document.getElementById('cr-done');
-const K=id=>'sp-done:'+t.dataset.course+':'+id,get=id=>{try{return localStorage.getItem(K(id))==='1'}catch(e){return false}};
-const paint=()=>{const on=get(t.dataset.id);t.setAttribute('aria-pressed',on);t.title=on?'Understood (click to untick)':'Tick when you understand this page';
- for(const l of p.querySelectorAll('a[data-done]'))l.classList.toggle('cr-ok',get(l.dataset.done))};
-t.addEventListener('click',()=>{try{localStorage.setItem(K(t.dataset.id),get(t.dataset.id)?'0':'1')}catch(e){}paint()});paint();
+{const b=document.getElementById('cr-toggle'),p=document.getElementById('cr-panel');
+const get=id=>{try{return localStorage.getItem('sp-done:'+p.dataset.course+':'+id)==='1'}catch(e){return false}};
+const paint=()=>{for(const l of p.querySelectorAll('a[data-done]'))l.classList.toggle('cr-ok',get(l.dataset.done))};paint();
 addEventListener('sp-ticks',paint);addEventListener('storage',paint);
 const set=o=>{p.classList.toggle('open',o);b.setAttribute('aria-expanded',o)};
 b.addEventListener('click',()=>set(!p.classList.contains('open')));
@@ -101,16 +101,15 @@ def folder(key: str, title: str, body: str, current: bool) -> str:
 
 
 def rail(reg: dict, here: str) -> str:
-    """The rail and its panel for the page whose registry id is `here` ('hub' for the hub)."""
+    """The rail and its panel for the page `here` ('hub' for the hub)."""
     items = reg["items"]
     kind = lambda k: [i for i in items if i["kind"] == k]
     hub_here = ' cr-here" aria-current="page' if here == "hub" else ""
     parts = [f'<a class="cr-home{hub_here}" href="{esc(reg.get("hub", {}).get("url"))}">Course hub</a>']
     if reg.get("sources", {}).get("url"):
         parts.append(a(reg["sources"]["url"], "Course sources (slides, exams)", here == "sources"))
-    for t, (name, _) in sorted(reg["tiers"].items()):
-        es = [e for e in kind("explainer") if str(e["tier"]) == t]
-        parts.append(folder(f"tier{t}", name, "".join(a(e.get("url"), e["title"], e["id"] == here, e["id"]) for e in es),
+    for key, name, es in topic_groups(reg):
+        parts.append(folder(key, name, "".join(a(e.get("url"), e["title"], e["id"] == here, e["id"]) for e in es),
                             any(e["id"] == here for e in es)))
     notes = kind("notes")
     if notes:
@@ -119,7 +118,7 @@ def rail(reg: dict, here: str) -> str:
     mocks = kind("mock")
     if mocks:
         body = "".join(f'<div class="cr-mock">{esc(m["title"])}</div><div class="cr-sub">'
-                       f'{a(m.get("url"), "exam", here == m["id"], m["id"])}{a(m.get("solutions_url"), "solutions", here == m["id"] + ":sol", m["id"] + ":sol")}</div>'
+                       f'{a(m.get("url"), "exam", here == m["id"], m["id"])}{a(m.get("solutions_url"), "solutions", here == m["id"] + ":sol")}</div>'
                        for m in mocks)
         parts.append(folder("mocks", "Mock exams", body, any(here in (m["id"], m["id"] + ":sol") for m in mocks)))
     refs = kind("reference")
@@ -130,9 +129,8 @@ def rail(reg: dict, here: str) -> str:
     return (f'{NAV_START}<style>{CSS}</style>'
             f'<nav id="cr-rail" aria-label="Course"><button id="cr-toggle" aria-expanded="false" aria-controls="cr-panel" '
             f'title="Course pages">{ICON}</button>'
-            f'<button id="cr-done" aria-pressed="false" data-id="{esc(here)}" data-course="{esc(course_key(reg))}">{CHECK}</button>'
             f'<span class="cr-label">{course}</span></nav>'
-            f'<div id="cr-panel"><p class="cr-course">{course}</p>{"".join(parts)}</div>'
+            f'<div id="cr-panel" data-course="{esc(course_key(reg))}"><p class="cr-course">{course}</p>{"".join(parts)}</div>'
             f'<script>{JS}</script>{NAV_END}')
 
 
@@ -153,7 +151,7 @@ def main() -> None:
     for here, rel in pages(reg):
         path = os.path.join(STUDY, rel)
         if os.path.exists(path):
-            inject(path, rail(reg, here))
+            inject(path, rail(reg, here) + (NAV_START + page_block(STUDY, reg, here) + NAV_END if bundled(reg) else ""))
             n += 1
         else:
             print(f"missing: {rel}")

@@ -37,9 +37,9 @@ def check_names(reg: dict) -> None:
     if bad:
         raise SystemExit(f"registry ids {bad} cannot name bundle files: use letters, digits, - and _, "
                          f"and not {sorted(RESERVED)}")
-    seen = {}
+    seen = {}   # keyed case-insensitively: on macOS and Windows, quiz.html and Quiz.html are one file
     for key, _ in pages(reg):
-        seen.setdefault(bundle_name(key), []).append(key)
+        seen.setdefault(bundle_name(key).casefold(), []).append(key)
     clash = {name: keys for name, keys in seen.items() if len(keys) > 1}
     if clash:
         raise SystemExit("pages would share a bundle file: " + "; ".join(f"{n} <- {', '.join(k)}" for n, k in clash.items()))
@@ -80,6 +80,21 @@ def resolve(reg: dict, study: str) -> dict:
         else:
             item.pop(field, None)
     return reg
+
+
+def explainers(reg: dict) -> list:
+    """The topic pages in study order: by `order` in a topic pack, by tier in an exam pack."""
+    found = [i for i in reg["items"] if i["kind"] == "explainer"]
+    if reg.get("mode") == "topic":
+        return sorted(found, key=lambda i: i["order"])
+    return sorted(found, key=lambda i: str(i["tier"]))
+
+
+def topic_groups(reg: dict) -> list:
+    """[(key, heading, explainers)] for the hub and the rail: one list of topics, or one per tier."""
+    if reg.get("mode") == "topic":
+        return [("topics", "Topics", explainers(reg))]
+    return [(f"tier{t}", name, [e for e in explainers(reg) if str(e["tier"]) == t]) for t, (name, _) in sorted(reg["tiers"].items())]
 
 
 def pages(reg: dict) -> list:

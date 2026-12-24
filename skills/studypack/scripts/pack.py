@@ -22,7 +22,7 @@ import sys
 from registry import bundled
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-EXPLAINER = os.path.join(HERE, "..", "..", "research-explainer", "assets")
+EXPLAINER = os.path.join(HERE, "..", "..", "topic-explainer", "assets")
 TOPDF = os.path.join(HERE, "..", "..", "code-explainer", "scripts", "topdf.py")
 
 
@@ -52,7 +52,8 @@ def main() -> None:
         nodes, src = os.path.join(d, "nodes.json"), os.path.join(d, "source.txt")
         verify = ["node", os.path.join(EXPLAINER, "verify.mjs"), nodes] + (["--source", src] if os.path.exists(src) else [])
         run(verify, f"verify {e['id']}")
-        run(["node", os.path.join(EXPLAINER, "build.mjs"), nodes, os.path.join(d, "site")], f"build {e['id']}")
+        as_page = ["--pack", e["id"]] if bundled(reg) else []
+        run(["node", os.path.join(EXPLAINER, "build.mjs"), nodes, os.path.join(d, "site"), *as_page], f"build {e['id']}")
     run([sys.executable, os.path.join(HERE, "hub.py"), study], "hub")
     run([sys.executable, os.path.join(HERE, "nav.py"), study], "course rail")
     if bundled(reg):

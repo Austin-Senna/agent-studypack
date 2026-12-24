@@ -1,0 +1,224 @@
+/* Colours, fonts and widths come from theme.css (inlined first). */
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1.3125rem/1.62 var(--serif); letter-spacing: -.003em;
+  display: grid;
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  border-right: 1px solid var(--border);
+  padding: 1.5rem 1rem;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  font-family: var(--sans); font-size: .875rem; line-height: 1.5;
+}
+.doc-title { font-weight: 600; color: var(--ink); margin: 0 0 1rem; }
+.tree-root, .tree-children { list-style: none; margin: 0; padding: 0; }
+.tree-children { margin-left: .85rem; border-left: 1px solid var(--border); padding-left: .6rem; }
+.tree-item {
+  display: flex; gap: .5rem; align-items: flex-start; justify-content: space-between;
+  padding: .3rem .45rem; border-radius: 5px;
+  color: var(--ink-soft); text-decoration: none;
+}
+.tree-item:hover { background: var(--accent-soft); }
+.tree-item.is-current { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.tree-item .label { min-width: 0; }
+.tree-p { font-size: .7rem; font-weight: 400; color: var(--ink-soft); }
+.tree-item .lvl { margin-top: .22rem; }
+.tree-role { margin-left: .4rem; font-size: .75rem; color: var(--ink-soft); font-weight: 400; }
+.tree-role::before { content: "· "; }
+.tree-group { display: flex; justify-content: space-between; margin: 1.3rem 0 .3rem; padding: 0 .45rem; font-size: .8rem;
+  font-weight: 700; color: var(--ink); }
+.tree-group span { font-weight: 400; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.tree-check { padding: .35rem .45rem; border-radius: 5px; text-decoration: none; }
+.tree-check:hover, .tree-check.is-current { background: var(--accent-soft); }
+.tree-extra summary { cursor: pointer; padding: .3rem .45rem; font-size: .8rem; color: var(--ink-soft); }
+#find { width: 100%; margin: 0 0 1rem; padding: .4rem .6rem; font: inherit; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--border); border-radius: 7px; }
+#find:focus { outline: none; border-color: var(--accent); }
+.tree-extra:not(:has([data-row]:not([hidden]))), .is-filtering :is(.meter, .tree-group) { display: none; }
+
+main { padding: 3.5rem 2.5rem 6rem; }
+/* One reading column, --measure wide; diagrams and figures sit inside it on slide-like cards. */
+.node { display: grid; grid-template-columns: minmax(0, 1fr) min(var(--measure), 100%) minmax(0, 1fr); }
+.node > * { grid-column: 2; min-width: 0; }
+.node > .diagram, .node > .paper-figure {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem 1.75rem; }
+.hook strong, .wrong-turn strong, .masthead strong { color: var(--accent); font-weight: 650; }
+.hook { color: var(--ink-soft); font-size: 1.1rem; margin: 0 0 1.5rem; }
+/* Where a section sits: priority, and what it is when it is not an idea. */
+.kicker { margin: 0 0 .5rem; font: .82rem/1.4 var(--sans); color: var(--ink-soft); }
+.kicker b { color: var(--ink); }
+.role { margin-left: .6rem; padding: .1rem .5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: .76rem; }
+.role::first-letter { text-transform: uppercase; }
+/* What belongs to a section sits under it, so looking it up shows its example and problem too. */
+.child { margin-top: 3.5rem; padding-top: 2.5rem; border-top: 1px solid var(--border); scroll-margin-top: 1rem; }
+.extra { max-width: var(--measure); margin: 2.5rem auto 0; padding: .9rem 1.1rem; border: 1px solid var(--border); border-radius: 12px; }
+.extra > summary { cursor: pointer; font: 600 1rem/1.4 var(--sans); }
+.extra > summary .kicker { margin-left: .5rem; font-weight: 400; }
+.extra[open] > summary { margin-bottom: 1.5rem; }
+/* References: a number in the text, the source on a click. */
+.ref { padding: 0 .1em; border: 0; background: none; cursor: pointer; font: 600 .68em/1 var(--sans); vertical-align: super; color: var(--accent); }
+.ref:hover, .ref:focus-visible { text-decoration: underline; }
+.ref-pop { position: fixed; inset: auto; margin: 0; width: min(24rem, calc(100vw - 24px)); max-height: 60vh; overflow-y: auto; padding: .9rem 1rem;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--ink); font: .85rem/1.5 var(--sans); letter-spacing: 0;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, .18); }
+.ref-pop p { margin: 0; } .ref-label { font-weight: 600; } .ref-label b { color: var(--accent); }
+.ref-locator { color: var(--ink-soft); }
+.ref-pop blockquote { margin: .7rem 0; padding-left: .8rem; border-left: 2px solid var(--accent); font: 1rem/1.5 var(--serif); }
+.ref-pop a { display: inline-block; margin-top: .5rem; color: var(--accent); }
+.layer { margin-block: 1.4rem; }
+/* A long code line scrolls inside the column; it never widens the page (phones). */
+pre:not(.mermaid) { max-width: 100%; overflow-x: auto; }
+/* The formal layer is the most precise statement, not necessarily notation: it is often
+   prose about method. Mark it with weight and a rule, and let `code` spans carry any maths. */
+.layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }
+.diagram { margin: 2.25rem 0; }
+/* Figures stay inside the text column and under a height cap, so no picture outweighs the prose
+   beside it; clicking one opens it full size (.lightbox), so the cap never costs detail. */
+.paper-figure { margin: 2.25rem 0; }
+.paper-figure img { display: block; max-width: 100%; max-height: 24rem; width: auto; height: auto;
+  margin: 0 auto; background: #fff; padding: .3rem; border-radius: 6px;
+  filter: var(--figure-filter); cursor: zoom-in; }
+.paper-figure figcaption { margin-top: .6rem; font-size: .85rem; color: var(--ink-soft); line-height: 1.5; }
+.paper-figure .credit { font-family: var(--sans); font-size: .78rem; }
+.paper-figure .credit a { color: var(--accent); }
+.diagram svg { display: block; width: 100%; height: auto; max-height: 28rem; margin: 0 auto; cursor: zoom-in; }
+.diagram-mermaid pre.mermaid { margin: 0; background: none; text-align: center; font-size: 0; }
+.diagram-mermaid pre.mermaid:not([data-processed]) { font-size: .8rem; color: transparent; min-height: 6rem; }
+.diagram-mermaid svg { width: auto; max-width: 100%; }
+
+.lightbox { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
+  padding: 2rem; background: rgba(0, 0, 0, .78); cursor: zoom-out; }
+.lightbox-panel { max-width: 95vw; max-height: 92vh; overflow: auto; background: var(--bg);
+  border-radius: 8px; padding: 1rem; }
+.lightbox-panel img { display: block; max-width: calc(95vw - 2rem); max-height: calc(92vh - 2rem);
+  background: #fff; filter: var(--figure-filter); }
+.lightbox-panel svg { display: block; width: min(1100px, calc(95vw - 2rem)); height: auto;
+  max-height: calc(92vh - 2rem); max-width: none; cursor: zoom-out; }
+.diagram-fallback { color: var(--ink-soft); font-style: italic; border-left: 2px solid var(--border);
+  padding-left: .8rem; }
+
+.wrong-turn {
+  border-left: 3px solid var(--no); background: var(--surface);
+  padding: .85rem 1rem; margin: 2rem 0; border-radius: 0 6px 6px 0;
+}
+.wrong-turn .belief { color: var(--ink-soft); margin: 0 0 .5rem; }
+.wrong-turn .correction { margin: 0; }
+
+/* The quick check: options are buttons until one is picked, then each carries its reason. */
+.checks { list-style: none; margin: 0; padding: 0; counter-reset: check; }
+.check { counter-increment: check; padding: 1.8rem 0; border-top: 1px solid var(--border); font-family: var(--sans); font-size: 1rem; line-height: 1.5; }
+.check-stem { margin: 0 0 1rem; font-weight: 650; font-size: 1.1rem; }
+.check-stem::before { content: counter(check) ". "; color: var(--ink-soft); }
+.options { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.options.is-tf { grid-template-columns: 1fr 1fr; }
+.option { display: block; width: 100%; padding: .7rem .9rem; text-align: left; font: inherit; color: var(--ink);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 10px; }
+button.option { cursor: pointer; } button.option:hover { border-color: var(--accent); background: var(--accent-soft); }
+.option.is-done { background: var(--surface); }
+.option-text { display: block; } .option-text::before { content: "\2717\00a0"; color: var(--ink-soft); }
+.option-text em { margin-left: .5rem; font-style: normal; font-size: .78rem; color: var(--ink-soft); }
+.option.is-correct { border-color: var(--ok); } .option.is-correct .option-text { font-weight: 650; }
+.option.is-correct .option-text::before { content: "\2713\00a0"; color: var(--ok); }
+.option.is-chosen:not(.is-correct) { border-color: var(--no); } .option.is-chosen:not(.is-correct) .option-text::before { color: var(--no); }
+.option-why { display: block; margin-top: .25rem; font-size: .9rem; color: var(--ink-soft); }
+.check-after { margin: .9rem 0 0; font-size: .95rem; } .check-after a { color: var(--accent); }
+.link-button { margin-top: .6rem; padding: .3rem 0; border: 0; background: none; cursor: pointer; font: .85rem var(--sans); color: var(--ink-soft); }
+.link-button:hover { color: var(--accent); }
+
+.pager { max-width: var(--measure); margin: 3rem auto 0; display: flex;
+  justify-content: space-between; gap: 1rem; }
+.pager a { font-family: var(--sans); color: var(--accent);
+  text-decoration: none; font-weight: 600; }
+.pager .next { margin-left: auto; }
+
+.masthead { max-width: var(--measure); margin: 0 auto 4.5rem; }
+.masthead h1 { font: 750 2.6rem/1.12 var(--sans); letter-spacing: -.022em; margin: 0 0 1.25rem; }
+.claim { font-size: 1.2rem; line-height: 1.55; margin: 0 0 1.25rem; }
+.sources { list-style: none; padding: 0; margin: 0; font-size: .85rem;
+  font-family: var(--sans); }
+.sources a { color: var(--accent); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
+  white-space: nowrap; }
+
+@media (max-width: 720px) {
+  body { grid-template-columns: 1fr; }
+  .doc-title { padding-right: 4.5rem; }
+  .sidebar { position: static; height: auto; border-right: none;
+    border-bottom: 1px solid var(--border); }
+  main { padding: 2rem 1rem 4rem; }
+}
+
+@media print {
+  body { display: block; }
+  .sidebar, .pager, .link-button, #find { display: none; }
+  .node { max-width: none; page-break-after: always; }
+}
+
+/* Rule 6.1: the formal layer is opt-in depth, collapsed under "Details". */
+details.layer-formal { border-left: 2px solid var(--border); padding-left: 1rem; }
+details.layer > summary { cursor: pointer; font: 600 .85rem/1.5 var(--sans); color: var(--accent); }
+details.layer[open] > summary { margin-bottom: .6rem; }
+
+.solution { padding: .8rem 1rem; border: 1px solid var(--border); border-radius: 12px; }
+
+/* Rule 9.9: a diagram built up one step at a time. */
+.diagram-steps .step-caption { margin: .6rem 0 0; font-size: .9rem; color: var(--ink-soft); text-align: center; }
+.step-controls { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem;
+  font-family: var(--sans); font-size: .85rem; }
+.step-btn { font: inherit; cursor: pointer; padding: .35rem .8rem; border-radius: 6px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--border); }
+.step-btn:hover:not([disabled]) { border-color: var(--accent); }
+.step-btn[disabled] { opacity: .4; cursor: default; }
+.step-count { color: var(--ink-soft); min-width: 6.5rem; text-align: center; }
+
+.wrong-turn a { color: inherit; text-decoration-color: var(--accent); text-underline-offset: 3px; }
+
+/* Rule 6.22: verification caveats, out of the way until wanted. */
+details.caveats { margin: 1.6rem 0 0; font-family: var(--sans);
+  font-size: .8rem; line-height: 1.5; color: var(--ink-soft); }
+details.caveats > summary { cursor: pointer; list-style: none; }
+details.caveats > summary::-webkit-details-marker { display: none; }
+details.caveats > summary::before { content: "▸ "; }
+details.caveats[open] > summary::before { content: "▾ "; }
+details.caveats p { margin: .4rem 0 0; }
+
+/* The contents fold to a thin rail. */
+.sidebar-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+.sidebar-toggle { flex-shrink: 0; font: inherit; font-size: 1rem; line-height: 1; cursor: pointer;
+  padding: .2rem .45rem; border-radius: 5px; background: none; color: var(--ink-soft);
+  border: 1px solid transparent; }
+.sidebar-toggle:hover { color: var(--ink); border-color: var(--border); }
+.sidebar-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.sidebar-collapsed { --sidebar: 2.75rem; }
+body.sidebar-collapsed .sidebar { padding: 1.4rem .35rem; overflow: hidden; }
+body.sidebar-collapsed .doc-title, body.sidebar-collapsed :is(#tree, #find) { display: none; }
+body.sidebar-collapsed .sidebar-head { justify-content: center; }
+
+@media (max-width: 720px) {
+  body.sidebar-collapsed { --sidebar: auto; }
+  body.sidebar-collapsed .sidebar { padding: 1rem; }
+  body.sidebar-collapsed .doc-title { display: block; }
+  body.sidebar-collapsed .sidebar-head { justify-content: space-between; }
+}
+@media (max-width: 720px) {
+  .node > .diagram, .node > .paper-figure { padding: 1rem; border-radius: 10px; }
+  .masthead h1 { font-size: 2rem; }
+}
+.tree-row { display: flex; align-items: flex-start; gap: .15rem; }
+.tree-row > .tree-item { flex: 1; }
+.mark { flex: none; width: 18px; height: 18px; margin: .45rem 0 0 .1rem; padding: 0; border-radius: 50%;
+  border: 1.5px solid var(--border); background: transparent; cursor: pointer; display: grid; place-items: center; }
+.mark::after { content: "\2713"; font-size: 11px; line-height: 1; color: transparent; font-weight: 700; }
+/* The reader's own tick is ink, not green: green is for what the tutor confirmed. */
+.mark:hover { border-color: var(--ink-soft); }
+.mark:hover::after { color: var(--ink-soft); }
+.mark[aria-pressed="true"] { background: var(--ink-soft); border-color: var(--ink-soft); }
+.mark[aria-pressed="true"]::after { color: var(--bg); }
+.mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
