@@ -64,14 +64,15 @@ def row(e: dict,
     notes: list,
     levelled: set,
 ) -> str:
-    """One explainer row, with the code notes paired to it beside the title. A topic the tutor levels
-    shows its levels (painted by study.js); any other page keeps its tick."""
-    side = "".join(f'<span class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</span>' for n in notes)
+    """One explainer row, with the code notes paired to it under the title. A topic the tutor levels
+    shows its levels (painted by study.js)."""
     if e["id"] in levelled:
-        return (f'<li class="topic"><div class="t">{link(e.get("url"), e["title"])}</div><div class="m">{esc(e.get("covers") or e.get("why"))}</div>'
-                f'<details class="topic-levels" data-topic-levels="{esc(e["id"])}"><summary></summary><ul></ul></details>{side}</li>')
-    return (f'<li>{tick(e["id"], e["title"])}<div><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
-            f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></div></li>')
+        about = (f'<div class="m">{esc(e.get("covers") or e.get("why"))}</div>'
+                 f'<details class="topic-levels" data-topic-levels="{esc(e["id"])}"><summary></summary><ul></ul></details>')
+    else:
+        about = f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div>'
+    side = "".join(f'<div class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</div>' for n in notes)
+    return f'<li><div class="t">{tick(e["id"], e["title"])}{link(e.get("url"), e["title"])}</div>{about}{side}</li>'
 
 
 def sections(reg: dict, levelled: set) -> list:
@@ -85,20 +86,20 @@ def sections(reg: dict, levelled: set) -> list:
     loose = [n for n in notes if not n.get("pairs")]
     if loose:
         out.append('<section><h2>Code notes</h2><ul>' + "".join(
-            f'<li>{tick(n["id"], n["title"])}<div class="t">{link(n.get("url"), n["title"])}</div></li>' for n in loose) + "</ul></section>")
+            f'<li><div class="t">{tick(n["id"], n["title"])}{link(n.get("url"), n["title"])}</div></li>' for n in loose) + "</ul></section>")
     groups = {}
     for m in kind("mock"):
         groups.setdefault(m.get("section", "Mock exams"), []).append(m)
     if groups:
         body = "".join(f'<h3>{esc(g)}</h3><ul>' + "".join(
-            f'<li>{tick(m["id"], m["title"])}<div class="mock"><span class="t">{esc(m["title"])}</span>'
+            f'<li><div class="mock"><span class="t">{tick(m["id"], m["title"])}{esc(m["title"])}</span>'
             f'<span>{link(m.get("url"), "exam")}</span><span>{link(m.get("solutions_url"), "solutions")}</span></div></li>'
             for m in ms) + "</ul>" for g, ms in groups.items())
         out.append(f'<section><h2>Mock exams</h2>{body}</section>')
     refs = kind("reference")
     if refs:
         out.append('<section><h2>Reference</h2><ul>' + "".join(
-            f'<li>{tick(r["id"], r["title"])}<div><div class="t">{link(r.get("url"), r["title"])}</div><div class="m">{esc(r.get("why"))}</div></div></li>'
+            f'<li><div class="t">{tick(r["id"], r["title"])}{link(r.get("url"), r["title"])}</div><div class="m">{esc(r.get("why"))}</div></li>'
             for r in refs) + "</ul></section>")
     return out
 
@@ -131,18 +132,16 @@ main{{max-width:var(--measure);margin:0 auto;padding:4rem 1.5rem 6rem}}
 h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.025em;margin:0 0 1rem;font-weight:800}}
 .lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
 .pack-levels{{margin-top:2rem}}.pack-levels .meter{{font-size:1.4rem}}
-li.topic{{display:block}}
 section{{margin-top:3.5rem}}
 h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .8rem;font-weight:750}}
 h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}
-ul{{list-style:none;margin:0;padding:0}}li{{padding:1rem 0;border-top:1px solid var(--border);display:grid;grid-template-columns:2.5rem 1fr;align-items:start}}
-.tick{{width:26px;height:26px;margin-top:.1rem;border-radius:50%;border:2px solid var(--border);background:transparent;color:transparent;cursor:pointer;display:inline-grid;place-items:center;padding:0;flex:none}}
+ul{{list-style:none;margin:0;padding:0}}li{{padding:1rem 0 1rem 30px;border-top:1px solid var(--border)}}
+.tick{{width:20px;height:20px;margin:0 10px 0 -30px;vertical-align:middle;border-radius:50%;border:2px solid var(--border);background:transparent;color:transparent;cursor:pointer;display:inline-grid;place-items:center;padding:0}}.tick svg{{width:13px;height:13px}}
 .tick:hover{{border-color:var(--ok);color:var(--ok)}}
 .tick[aria-pressed="true"]{{background:var(--ok);border-color:var(--ok);color:var(--bg)}}
-.pair .tick{{width:20px;height:20px;margin:0 .4rem 0 0;vertical-align:-4px}}.pair .tick svg{{width:13px;height:13px}}
 .t{{font-family:var(--sans);font-weight:700;font-size:1.1rem;line-height:1.35}}
 a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
-.pair{{display:inline-block;font-family:var(--sans);font-size:.9rem;margin:.35rem 1rem 0 0;color:var(--ink-soft)}}
+.pair{{font-family:var(--sans);font-size:.9rem;margin-top:.5rem;color:var(--ink-soft)}}
 .pair a{{color:var(--accent)}}
 .wip{{font-family:var(--sans);font-style:normal;font-size:.8rem;color:var(--ink-soft);margin-left:.5rem}}
 .m{{font-size:1rem;color:var(--ink-soft);margin-top:.2rem}}.m b{{color:var(--accent);font-weight:600}}

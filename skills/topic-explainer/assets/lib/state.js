@@ -36,9 +36,10 @@ export function writeTutor(docs, topics, { skills, misconceptions, recall, ...re
   docs.set('chat', { tutor: rest });
 }
 
-// Refs of the sections the reader ticked: their own "read it, think I get it".
+// What the reader ticked, their own "read it, think I get it": refs of sections, and ids of whole pages.
 export function ticksOf(docs, topics) {
-  return new Set(topics.flatMap(t => Object.entries(docs.get(topicDoc(t.id)).ticks ?? {}).filter(([, on]) => on).map(([ref]) => ref)));
+  return new Set(['pages', ...topics.map(t => topicDoc(t.id))]
+    .flatMap(name => Object.entries(docs.get(name).ticks ?? {}).filter(([, on]) => on).map(([id]) => id)));
 }
 export function toggleTick(docs, ref) {
   const { ticks = {} } = docs.get(topicDoc(topicOf(ref)));

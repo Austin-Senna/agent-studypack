@@ -372,15 +372,18 @@ class PackTest(unittest.TestCase):
         data = json.loads(block.split("window.PACK=")[1].split("</script>")[0].replace("<\\/", "</"))
         self.assertEqual((data["page"], [t["id"] for t in data["topics"]]), ("mock-1", ["joins"]))
 
-    def test_a_topic_shows_levels_where_other_pages_keep_their_tick(self) -> None:
+    def test_every_page_has_its_tick_on_the_hub_right_before_its_name_and_none_on_the_rail(self) -> None:
         self.write_topic("joins")
-        self.assertRegex(rail(registry(), "joins", {"joins"}), 'data-id="joins"[^>]* hidden>')
-        self.assertNotRegex(rail(registry(), "mock-1", {"joins"}), 'data-id="mock-1"[^>]* hidden>')
-        self.write(registry())
-        subprocess.run([sys.executable, os.path.join(SCRIPTS, "hub.py"), self.study], check=True, capture_output=True)
-        hub = read(os.path.join(self.study, "explainers", "hub", "index.html"))
+        reg = registry()
+        reg["items"].append({"id": "code", "kind": "notes", "pairs": "joins", "title": "Join code", "html": "notes/code.html"})
+        hub = self.hub(reg)
         self.assertIn('data-topic-levels="joins"', hub)
-        self.assertIn("data-pack-levels", hub)
+        for id, before in (("joins", '<div class="t">'), ("later", '<div class="t">'), ("mock-1", '<span class="t">'),
+                           ("sheet", '<div class="t">'), ("code", '<div class="pair">')):
+            self.assertEqual(hub.count(f'data-done="{id}"'), 1, id)
+            self.assertIn(f'{before}<button class="tick" data-done="{id}"', hub)
+        for here in ("joins", "code", "hub"):
+            self.assertEqual(rail(reg, here).split("</nav>")[0].count("<button"), 1, "only the one that opens the menu")
 
     def test_the_hub_has_one_bar_and_it_is_the_levels(self) -> None:
         self.write_topic("joins")
@@ -409,7 +412,7 @@ class PackTest(unittest.TestCase):
         self.assertEqual(levels, sorted(levels))
         self.assertIn("<h2>Topics</h2>", hub)
         self.assertGreater(hub.rindex("Join code"), levels[1], "paired notes sit in their topic's row")
-        links = rail(resolve(reg, self.study), "hub", set())
+        links = rail(resolve(reg, self.study), "hub")
         self.assertIn("<summary>Topics</summary>", links)
         self.assertEqual(order(links, 'href="%s.html"'), sorted(order(links, 'href="%s.html"')))
         pack = json.loads(read(os.path.join(self.study, "bundle", "pack.json")))

@@ -37,6 +37,8 @@ test('what one page saves, the pack\'s other pages read: levels, ticks, checks a
   assert.equal(hub.get('chat').thread[0].content, 'hi');
   toggleTick(hub, 'a#1');
   assert.equal(ticksOf(hub, TOPICS).size, 0);
+  hub.set('pages', { ticks: { b: true, notes: false } });
+  assert.deepEqual([...ticksOf(hub, TOPICS)], ['b'], 'a page ticked on the hub too');
 });
 
 test('a quick check keeps the first pick only, and says when a pick was the first', () => {

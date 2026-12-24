@@ -417,6 +417,8 @@ test('questions start in the open topic, with ticked sections first, then page o
   assert.deepEqual(askingOrder(PACK), ['a#1', 'a#2', 'b#1', 'b#2']);
   assert.deepEqual(askingOrder(PACK, { topic: 'b' }), ['b#1', 'b#2', 'a#1', 'a#2']);
   assert.deepEqual(askingOrder(PACK, { topic: 'b', ticks: new Set(['b#2', 'a#2']) }), ['b#2', 'b#1', 'a#2', 'a#1']);
+  assert.deepEqual(askingOrder(PACK, { ticks: new Set(['b', 'b#2']) }), ['b#2', 'b#1', 'a#1', 'a#2'], 'a topic ticked on the hub goes first');
+  assert.deepEqual(askingOrder(PACK, { topic: 'a', ticks: new Set(['b']) }), ['a#1', 'a#2', 'b#1', 'b#2'], 'after the open one');
 });
 
 test('"Quiz me" starts on the umbrella in view until it is at target, then on the next one', () => {

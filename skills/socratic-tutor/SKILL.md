@@ -93,7 +93,7 @@ user's id, then `db_list` on the collection `data/users/<id>`. Sections are name
 - `chat`: `tutor` (`difficulty` from -2 to 2, `pending` the open question, `reviewed` the
   topics that have had their mixed review, review counters),
   `thread` (the conversation, which you can skip) and `notes` (about the user), when there are any.
-- `pages`: `ticks` for whole pages such as code notes and mocks, and the `theme`.
+- `pages`: `ticks` for whole pages (topics, code notes, mocks) by registry id, and the `theme`.
 
 `at` in each document is when each field last changed; ignore it. An umbrella missing from
 `skills` is at level 0, or 2 when the topic's `diagnostic.results` marks a concept it introduces as

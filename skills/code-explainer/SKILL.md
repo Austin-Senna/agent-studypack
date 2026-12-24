@@ -120,9 +120,8 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   left strip that opens into the hub plus expandable folders (tiers, code notes, mocks, reference),
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
   pages), then republish.
-  The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
-  every link. In a bundle, topic pages show the tutor's levels instead,
-  and ticks sync between the reader's devices with them.
+  The hub has a tick beside every page's name, where the reader marks it understood. In a bundle the
+  ticks sync between the reader's devices, and the tutor asks about ticked topics first.
 - Every page shares one look: `topic-explainer/assets/theme.css` (Medium-like: white or #191919
   page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
   links). Diagrams, figures and code sit inside the column on cards. Change the look there only;

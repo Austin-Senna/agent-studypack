@@ -78,7 +78,7 @@ async function connectDb(docs) {
   if (id) docs.connect(db.collection(`data/users/${id}`));
 }
 
-// The hub and the rail keep a tick per page (notes, mocks) in localStorage; carry those along too.
+// The hub keeps a tick per page in localStorage; carry those along too.
 function syncPageTicks(docs, prefix) {
   const local = () => Object.fromEntries(Object.keys(localStorage).filter(k => k.startsWith(prefix))
     .map(k => [k.slice(prefix.length), localStorage.getItem(k) === '1']));

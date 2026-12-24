@@ -186,14 +186,14 @@ function raiseIfEarned(skill, node, changes) {
 
 export function explainAfter(difficulty) { return difficulty < 0 ? 2 : 3; }
 
-// The order umbrellas are asked in: the topic the reader has open, then the rest of the pack. Within
-// a topic, the ones they ticked (read, so fair to ask) come first, otherwise page order.
+// The order umbrellas are asked in: the topic the reader has open, then the ones they ticked (read, so
+// fair to ask), then the rest of the pack. Within a topic, ticked umbrellas come first, otherwise page order.
 export function askingOrder(sections, { topic = null, ticks = new Set() } = {}) {
   const topics = [...new Set(sections.map(s => s.topic))];
-  const rank = (s) => [s.topic === topic ? -1 : topics.indexOf(s.topic), ticks.has(s.ref) ? 0 : 1];
+  const rank = (s) => [s.topic === topic ? 0 : ticks.has(s.topic) ? 1 : 2, topics.indexOf(s.topic), ticks.has(s.ref) ? 0 : 1];
   return [...sections].sort((a, b) => {
     const [x, y] = [rank(a), rank(b)];
-    return x[0] - y[0] || x[1] - y[1];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   }).map(s => s.ref);
 }
 
