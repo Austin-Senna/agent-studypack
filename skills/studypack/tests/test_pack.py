@@ -229,6 +229,15 @@ class PackTest(unittest.TestCase):
         self.assertIn('data-topic-levels="joins"', hub)
         self.assertIn("data-pack-levels", hub)
 
+    def test_the_hub_shows_a_tier_by_name_without_narrating_it(self) -> None:
+        reg = registry()
+        reg["tiers"]["1"] = ["First things", "why these come first"]
+        self.write(reg)
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "hub.py"), self.study], check=True, capture_output=True)
+        hub = read(os.path.join(self.study, "explainers", "hub", "index.html"))
+        self.assertIn("First things", hub)
+        self.assertNotIn("why these come first", hub)
+
     def write_topic(self, name: str) -> None:
         """The topic.json a pack build of one topic leaves beside its page."""
         path = os.path.join(self.study, "explainers", name, "site", "topic.json")

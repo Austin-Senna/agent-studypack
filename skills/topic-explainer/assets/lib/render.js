@@ -17,7 +17,7 @@ export function renderSidebar(nodes, { currentId, rows = null, ticked = new Set(
     const role = roleOf(node) === 'idea' ? '' : `<span class="tree-role">${escapeHtml(roleOf(node))}</span>`;
     const priority = isTracked(node) ? `<span class="tree-p" title="${PRIORITY_NAMES[node.priority]}">P${node.priority}</span> ` : '';
     const kids = children.length ? `<ul class="tree-children">${children.map(item).join('')}</ul>` : '';
-    return `<li data-row="${id}"><div class="tree-row"><button type="button" class="mark" data-mark="${id}" aria-pressed="${on}" aria-label="Read: ${escapeHtml(node.title)}" title="${on ? 'Read (click to untick)' : 'Tick when you have read this and think you get it'}"></button>`
+    return `<li data-row="${id}"><div class="tree-row"><button type="button" class="mark" data-mark="${id}" aria-pressed="${on}" aria-label="Read: ${escapeHtml(node.title)}" title="Read"></button>`
       + `<a href="#${id}" class="${classes}"${node.id === currentId ? ' aria-current="true"' : ''}><span class="label">${priority}${escapeHtml(node.title)}${role}</span>${rows?.has(node.id) ? renderLevel(rows.get(node.id)) : ''}</a></div>${kids}</li>`;
   };
   const roots = buildTree(nodes);
@@ -209,7 +209,7 @@ export function renderQuickCheck(nodes, answers) {
     <article class="node quick-check">
       <header>
         <h2>Quick check</h2>
-        <p class="hook">${answered ? `${right} right of ${answered} answered, ${total} in all.` : `${total} question${total === 1 ? '' : 's'}, one per main-line section.`}</p>
+        ${answered ? `<p class="hook">${right} right of ${answered} answered, ${total} in all</p>` : ''}
       </header>
       <ol class="checks">${items}</ol>
     </article>`;

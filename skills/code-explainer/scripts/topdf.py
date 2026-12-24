@@ -557,7 +557,7 @@ def book_body(secs, title):
             + "".join(f'<li><a href="#{vid}" data-v="{vid}">{html.escape(nice(t))}</a></li>' for (t, r, d), vid in zip(secs, ids))
             + "</ol></nav>")
     toc = (f'<section class="view" data-v="contents"><header class=sec><h1>{html.escape(title)}</h1>'
-           f"<p class=d>{len(secs)} sections. Pick one, or start at the first and use Next.</p></header><ol class=toc-list>"
+           "</header><ol class=toc-list>"
            + "".join(f'<li><a href="#{vid}"><b>{n}. {html.escape(nice(t))}</b><span>{html.escape(d)}</span></a></li>'
                      for n, ((t, r, d), vid) in enumerate(zip(secs, ids), 1))
            + "</ol></section>")

@@ -36,7 +36,6 @@ CSS = """
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans)}
 main{max-width:var(--measure);margin:0 auto;padding:3rem 1.5rem 6rem}
 h1{font-size:2.3rem;letter-spacing:-.025em;margin:0 0 .5rem;font-weight:800}
-.lede{font-family:var(--serif);font-size:1.15rem;color:var(--ink-soft);margin:0 0 2rem}
 nav.files{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 2rem}
 nav.files a{font-size:.9rem;padding:.35rem .7rem;border:1px solid var(--border);border-radius:999px;color:var(--ink);text-decoration:none}
 nav.files a[aria-current]{background:var(--accent);border-color:var(--accent);color:var(--bg)}
@@ -92,8 +91,7 @@ def page(reg: dict) -> str:
             f'<meta name="claude:search" content="The course sources behind a set of study pages: lecture slides, '
             f'handouts and sample exams, shown page by page, with links that open a file at a given slide.">'
             f'{FONTS_LINK}<style>{open(THEME, encoding="utf-8").read()}{CSS}</style></head><body><main>'
-            f'<h1>{course} sources</h1><p class="lede">The slides and handouts the study pages cite. '
-            f'A citation like "s.18" opens here at slide 18.</p><nav class="files">{chips}</nav>'
+            f'<h1>{course} sources</h1><nav class="files">{chips}</nav>'
             f'<h2 id="title"></h2><p id="status"></p><div id="pages"></div></main>'
             f'<script type="module">{JS % {"pdfjs": PDFJS, "files": data}}</script></body></html>')
 

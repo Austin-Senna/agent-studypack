@@ -69,7 +69,7 @@ html{padding-left:var(--cr-w)}
 JS = """
 {const b=document.getElementById('cr-toggle'),p=document.getElementById('cr-panel'),t=document.getElementById('cr-done');
 const K=id=>'sp-done:'+t.dataset.course+':'+id,get=id=>{try{return localStorage.getItem(K(id))==='1'}catch(e){return false}};
-const paint=()=>{const on=get(t.dataset.id);t.setAttribute('aria-pressed',on);t.title=on?'Understood (click to untick)':'Tick when you understand this page';
+const paint=()=>{const on=get(t.dataset.id);t.setAttribute('aria-pressed',on);t.title='Understood';
  for(const l of p.querySelectorAll('a[data-done]'))l.classList.toggle('cr-ok',get(l.dataset.done))};
 t.addEventListener('click',()=>{try{localStorage.setItem(K(t.dataset.id),get(t.dataset.id)?'0':'1')}catch(e){}dispatchEvent(new Event('sp-ticks'))});paint();
 addEventListener('sp-ticks',paint);addEventListener('storage',paint);

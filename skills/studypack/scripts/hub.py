@@ -3,7 +3,7 @@
 registry.json:
 {
   "course": "Distributed systems",
-  "tiers": {"1": ["Priority 1", "why these first"], "2": ["Priority 2", "..."]},
+  "tiers": {"1": ["Priority 1", "why these first (not shown)"], "2": ["Priority 2", "..."]},
   "items": [
     {"id": "consensus", "kind": "explainer", "tier": 1, "title": "...", "covers": "L05, L06",
      "why": "sample exam Q5-Q8", "url": "https://claude.ai/...", "dir": "explainers/consensus"},
@@ -55,7 +55,7 @@ def link(url: str, text: str) -> str:
 def tick(id: str, label: str) -> str:
     """A tick the reader sets when they understand a page; kept in this browser only."""
     return (f'<button class="tick" data-done="{esc(id)}" aria-pressed="false" '
-            f'aria-label="Understood: {esc(label)}" title="Tick when you understand this">{CHECK}</button>')
+            f'aria-label="Understood: {esc(label)}" title="Understood">{CHECK}</button>')
 
 
 def row(e: dict,
@@ -77,10 +77,10 @@ def sections(reg: dict, levelled: set) -> list:
     items = reg["items"]
     kind = lambda k: [i for i in items if i["kind"] == k]
     notes, out = kind("notes"), []
-    for t, (name, desc) in sorted(reg["tiers"].items()):
+    for t, (name, _) in sorted(reg["tiers"].items()):
         rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]], levelled)
                        for e in kind("explainer") if str(e["tier"]) == t)
-        out.append(f'<section><h2>{esc(name)}</h2><p class="d">{esc(desc)}</p><ul>{rows}</ul></section>')
+        out.append(f'<section><h2>{esc(name)}</h2><ul>{rows}</ul></section>')
     loose = [n for n in notes if not n.get("pairs")]
     if loose:
         out.append('<section><h2>Code notes</h2><ul>' + "".join(
@@ -93,7 +93,7 @@ def sections(reg: dict, levelled: set) -> list:
             f'<li>{tick(m["id"], m["title"])}<div class="mock"><span class="t">{esc(m["title"])}</span>'
             f'<span>{link(m.get("url"), "exam")}</span><span>{link(m.get("solutions_url"), "solutions")}</span></div></li>'
             for m in ms) + "</ul>" for g, ms in groups.items())
-        out.append(f'<section><h2>Mock exams</h2><p class="d">Take it timed, then open the solutions.</p>{body}</section>')
+        out.append(f'<section><h2>Mock exams</h2>{body}</section>')
     refs = kind("reference")
     if refs:
         out.append('<section><h2>Reference</h2><ul>' + "".join(
@@ -117,12 +117,7 @@ def main() -> None:
     levelled = {t["outline"]["id"] for t in topics(STUDY, reg)} if bundled(reg) else set()
     body = "".join(sections(reg, levelled))
     ticks = body.count('class="tick"')
-    built = f'{done} of {total} pages {"built" if bundled(reg) else "published"}'
-    progress = (f'<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} ticked as understood · {built}</div>'
-                if ticks else f'<div class="count">{built}</div>')
-    lede = ("Concept explainers first, with the code notes beside the concept each depends on, then timed mocks. Priority 1 is what the exam visibly tests."
-            if any(i["kind"] == "mock" for i in reg["items"]) or not levelled else
-            "Topics in learning order. Study with the tutor on any page; it sets the level of each section from your answers.")
+    progress = f'<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} understood</div>' if ticks else ""
     course = esc(reg.get("course", "Course"))
     theme = open(THEME, encoding="utf-8").read()
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -141,9 +136,8 @@ h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.0
 .pack-levels{{margin-top:2rem}}.pack-levels .meter{{font-size:1.4rem}}
 li.topic{{display:block}}.topic-levels{{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.8rem}}.topic-levels .meter{{flex:1 1 12rem}}
 section{{margin-top:3.5rem}}
-h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .3rem;font-weight:750}}
+h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .8rem;font-weight:750}}
 h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}
-.d{{color:var(--ink-soft);margin:0 0 1rem;font-size:1.05rem}}
 ul{{list-style:none;margin:0;padding:0}}li{{padding:1rem 0;border-top:1px solid var(--border);display:grid;grid-template-columns:2.5rem 1fr;align-items:start}}
 .tick{{width:26px;height:26px;margin-top:.1rem;border-radius:50%;border:2px solid var(--border);background:transparent;color:transparent;cursor:pointer;display:inline-grid;place-items:center;padding:0;flex:none}}
 .tick:hover{{border-color:var(--ok);color:var(--ok)}}
@@ -159,8 +153,7 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 .mock a{{color:var(--accent)}}
 </style></head><body><main>
 <h1>{course} study hub</h1>
-<p class="lede">{lede}</p>
-{f'<p class="lede">Every slide and exam the pages cite is in <a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">course sources</a>.</p>' if reg.get("sources", {}).get("url") else ""}
+{f'<p class="lede"><a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">Course sources</a></p>' if reg.get("sources", {}).get("url") else ""}
 {'<div class="pack-levels" data-pack-levels></div>' if levelled else ""}
 {progress}
 {body}

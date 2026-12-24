@@ -24,7 +24,7 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
         <button type="button" data-mode="ask">Ask</button>
       </div>
       <div class="chat-actions">
-        <button class="chat-icon" type="button" data-chat-clear title="Clear this conversation. Levels and notes stay.">Clear</button>
+        <button class="chat-icon" type="button" data-chat-clear title="Clear the conversation">Clear</button>
         <button class="chat-icon chat-close" type="button" data-chat-close aria-label="Collapse chat">×</button>
       </div>
       ${tutor ? `<nav class="chat-sheets" aria-label="Tutor views">${SHEETS.map(([id, name]) =>
@@ -34,11 +34,9 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
     <div class="sheet" data-sheet-body hidden></div>
     <div class="thread" data-thread aria-live="polite"></div>
     <div class="chat-empty" data-empty="tutor">
-      <p>The tutor asks one question at a time, about anything in the pack, and sets your levels from your answers.</p>
-      <button type="button" class="btn is-primary" data-act="start">Start with this page</button>
+      <button type="button" class="btn is-primary" data-act="start">Quiz me</button>
     </div>
     <div class="chat-empty" data-empty="ask">
-      <p>Ask about anything in the pack or the sources behind it.</p>
       <div class="chips">${QUICK_PROMPTS.map(p => `<button class="chip" type="button" data-quick="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>
     </div>
     <div class="chips steering" data-steering>${STEERING.map(([id, name, title]) =>
@@ -46,14 +44,13 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
       <button class="chip" type="button" data-ask-about title="Name a section to be asked about">Ask me about…</button></div>
     <form class="composer" data-form>
       <div class="attached" data-attached hidden></div>
-      <button class="attach" type="button" data-attach aria-label="Attach an image" title="Attach an image. You can also paste or drop one." hidden>+</button>
+      <button class="attach" type="button" data-attach aria-label="Attach an image" title="Attach an image" hidden>+</button>
       <input type="file" data-file multiple hidden>
       <textarea data-input rows="1"></textarea>
       <button type="submit" data-send>Send</button>
     </form>
     <div class="composer-foot">
       <label class="chat-model">Model <select data-chat-model>${tiers}</select></label>
-      <span>Enter to send · Shift+Tab: model</span>
     </div>`;
 }
 
