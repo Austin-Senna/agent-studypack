@@ -1,14 +1,13 @@
-// The chat panel's DOM: one conversation for the whole pack, in two modes. One tutor turn is worked
-// out in lib/step.js; this file streams the replies and shows them.
-import { buildTurns, promptBudget, copyForError, isFatal, tierLabel, toolStatus, nextTier, appendTurns } from './lib/ask.js';
-import { searchChunks, formatExcerpts, catalog } from './lib/sources.js';
+// The chat panel's DOM: one conversation for the whole pack, where the reader answers the tutor and
+// asks questions of their own. One turn is worked out in lib/step.js; this file streams and shows it.
+import { promptBudget, copyForError, isFatal, tierLabel, toolStatus, nextTier, appendTurns } from './lib/ask.js';
 import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
 import { askingOrder, nextSection, parseCommand, levelOf, TARGET_LEVEL } from './lib/tutor.js';
 import { planStep, keepLive } from './lib/step.js';
-import { packTools, sectionText, whyAsked, findSection } from './lib/pack.js';
+import { packTools, whyAsked, findSection } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
-import { renderProse, escapeHtml } from './lib/prose.js';
+import { renderProse, inline, escapeHtml } from './lib/prose.js';
 import { renderLevelChange } from './lib/levels.js';
 import { renderPanel, renderProgress } from './lib/panel.js';
 
@@ -54,7 +53,6 @@ export async function startChat(app) {
   const file = $('[data-file]');
   const grow = autoGrow(input);
 
-  const mode = () => app.tutorMode ? docs.get('chat').mode ?? 'tutor' : 'ask';
   const savedThread = () => docs.get('chat').thread ?? [];
   const notes = () => docs.get('chat').notes ?? topics.map(t => t.diagnostic).filter(Boolean).join('\n');
   // The notes as Claude gets them: the reader's text, plus what is still going wrong.
@@ -65,12 +63,11 @@ export async function startChat(app) {
   wireResize();
   wireComposer();
   restoreThread();
-  paintMode();
- 
-  docs.onChange(() => { paintAbout(); if (!controller && savedThread() !== shownThread) restoreThread(); });
-  addEventListener('section-change', paintAbout);
+  paintOpen();
+  docs.onChange(() => { paintOpen(); if (!controller && savedThread() !== shownThread) restoreThread(); });
+  addEventListener('section-change', paintOpen);
   if (app.tutorMode) {
-    app.quizMe = (ref) => { setOpen(true); docs.set('chat', { mode: 'tutor' }); paintMode(); return tutorTurn({ action: 'redirect', ref }, `Quiz me on ${titleOf(ref)}.`); };
+    app.quizMe = (ref) => { setOpen(true); return say({ action: 'redirect', ref }, `Quiz me on ${titleOf(ref)}.`); };
     app.onQuizReady?.();
   }
 
@@ -91,20 +88,18 @@ export async function startChat(app) {
     setOpen(innerWidth >= WIDE && (docs.get('ui').chatOpen ?? true), { focus: false });
   }
 
-  function paintMode() {
-    for (const b of panel.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', String(b.dataset.mode === mode()));
-    for (const e of panel.querySelectorAll('[data-empty]')) e.hidden = e.dataset.empty !== mode() || thread.childElementCount > 0;
-    input.placeholder = mode() === 'tutor' ? 'Answer the tutor…' : 'Ask about the pack…';
+  // Everything that follows from whether the tutor has a question open.
+  function paintOpen() {
+    const { pending } = app.tutor();
+    const first = app.tutorMode && startRef();
+    $('[data-empty]').hidden = thread.childElementCount > 0;
+    input.placeholder = pending ? 'Answer or ask…' : 'Ask…';
     input.setAttribute('aria-label', input.placeholder);
-    paintAbout();
-  }
-  function paintAbout() {
-    const pending = app.tutor().pending;
-    const first = startRef();
     // Steering acts on the open question; without one there is only starting.
     for (const b of panel.querySelectorAll('[data-menu] [data-act]')) b.hidden = (b.dataset.act === 'start') === Boolean(pending);
-    $('[data-chat-about]').innerHTML = mode() === 'ask' ? `Reading: <b>${escapeHtml(app.here().title)}</b>`
-      : pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
+    const about = $('[data-chat-about]');
+    about.innerHTML = pending ? `Asking about: ${sectionLink(pending.node)}` : first ? `Starts with: ${sectionLink(first)}` : '';
+    about.hidden = !about.innerHTML;
   }
   function sectionLink(ref) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(titleOf(ref))}</a>`; }
 
@@ -168,13 +163,12 @@ export async function startChat(app) {
       if (!text && !attached.length) return;
       input.value = '';
       grow();
-      const sent = await (mode() === 'ask' ? ask(text || 'What does this image show?') : typed(text || 'My answer is in the image.'));
+      const sent = await typed(text || (app.tutor().pending ? 'My answer is in the image.' : 'What does this image show?'));
       if (sent !== false) return;
       input.value = [text, input.value].filter(Boolean).join('\n'); // ahead of anything typed since
       grow();
     });
-    for (const b of panel.querySelectorAll('[data-mode]')) b.addEventListener('click', () => { docs.set('chat', { mode: b.dataset.mode }); paintMode(); input.focus(); });
-    for (const b of panel.querySelectorAll('[data-quick]')) b.addEventListener('click', () => ask(b.dataset.quick));
+    for (const b of panel.querySelectorAll('[data-quick]')) b.addEventListener('click', () => say({ action: 'question' }, b.dataset.quick));
     for (const b of panel.querySelectorAll('[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
     if (app.tutorMode) wireMenu();
     $('[data-chat-clear]').addEventListener('click', () => {
@@ -247,7 +241,7 @@ export async function startChat(app) {
     app.saveTutor(saved.tutor);
     if (saved.notes) docs.set('chat', { notes: saved.notes });
     keep({ role: 'note', content: 'Saved state restored.' });
-    paintMode();
+    paintOpen();
     return true;
   }
 
@@ -276,7 +270,7 @@ export async function startChat(app) {
     } else if (entry.reread) {
       el.innerHTML = `Worth rereading: ${entry.reread.map(r => `<a href="${escapeHtml(app.href(r.ref))}">${escapeHtml(r.title)}</a>`).join(', ')}`;
     } else {
-      el.textContent = entry.content;
+      el.innerHTML = inline(escapeHtml(entry.content));
     }
     if (before) before.before(el); else thread.append(el);
     follow(thread, wasNear || entry.role === 'user');
@@ -312,7 +306,7 @@ export async function startChat(app) {
     thread.innerHTML = '';
     for (const t of shownThread) addTurn(t);
     thread.scrollTop = thread.scrollHeight;
-    paintMode();
+    paintOpen();
   }
 
   // Streams arrive in chunks a few times a second; showing each chunk as it lands reads as lurching
@@ -364,11 +358,13 @@ export async function startChat(app) {
   function stopExchange() { controller?.abort(); activeTyping?.stop(); }
 
   // One exchange: show the reader's message, stream Claude's reply, and keep both only once the
-  // reply has fully arrived. `plan` builds the turn list (the tutor grades the answer there first)
-  // and says how to commit the result. Returns false when nothing was kept, so a typed message can
-  // go back in the input; the images it carried go back here.
-  async function exchange(asked, plan) {
+  // reply has fully arrived. Returns false when nothing was kept, so a typed message can go back in
+  // the input; the images it carried go back here.
+  async function say(turn, said) {
     if (!sample || controller) return false;
+    const before = app.tutor();
+    const history = savedThread().filter(t => t.role === 'user' || t.role === 'assistant');
+    const asked = { role: 'user', content: said };
     const images = attached;
     if (images.length) asked.images = images.length;
     attached = [];
@@ -378,7 +374,7 @@ export async function startChat(app) {
     const body = answerEl.querySelector('[data-body]');
     const status = (text) => setStatus(answerEl, text);
     status('Thinking');
-    paintMode();
+    paintOpen();
 
     const tier = model.value;
     controller = new AbortController();
@@ -403,17 +399,28 @@ export async function startChat(app) {
         },
       }));
       if (tools.length) options.tools = tools;
-      const { turns, commit } = await plan({ pack, options, status, used });
-      const { text, truncated, modelTierApplied } = await sample(turns, {
+      const step = await planStep({
+        sample, pack, tutor: before, turn, said, history, sections, ...ctx(), here: app.here(), notes: notesForModel(), options, maxBytes, status,
+      });
+      if (!step.node) used.clear(); // an answer names what it drew on, not what telling it from an attempt took
+      for (const label of step.sources) used.add(label);
+      const { text, truncated, modelTierApplied } = await sample(step.turns, {
         ...options,
         onText: ({ text }) => { status(''); typing.set(text); },
       });
       typing.set(text);
       await typing.done();
-      const said = [];
-      if (modelTierApplied && modelTierApplied !== tier) said.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
-      if (truncated) said.push('Cut short: ask for less at a time');
-      commit({ role: 'assistant', content: text, sources: [...used], tier: modelTierApplied ?? tier, note: said.join('. ') || undefined }, answerEl);
+      const notes = [];
+      if (modelTierApplied && modelTierApplied !== tier) notes.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
+      if (truncated) notes.push('Cut short: ask for less at a time');
+      const reply = { role: 'assistant', content: text, node: step.node, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
+      for (const n of step.above) addTurn(n, { before: answerEl });
+      setMeta(answerEl, reply);
+      for (const n of step.below) addTurn(n);
+      follow(thread, true);
+      save(asked, ...step.above, reply, ...step.below);
+      app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes);
+      paintProgress();
     } catch (e) {
       attached = [...images, ...attached];
       failed(e, typing, askedEl, answerEl);
@@ -423,7 +430,7 @@ export async function startChat(app) {
       activeTyping = null;
       send.textContent = 'Send';
       send.classList.remove('is-stop');
-      paintMode();
+      paintOpen();
     }
   }
 
@@ -447,39 +454,17 @@ export async function startChat(app) {
     }
   }
 
-  // ---- Ask ----
-
-  function ask(question) {
-    const here = app.here();
-    const history = savedThread().filter(t => t.role === 'user' || t.role === 'assistant');
-    const asked = { role: 'user', content: question };
-    return exchange(asked, async ({ pack, used }) => {
-      // Retrieval happens here, not in Claude, so answers are grounded even where tools are
-      // unavailable. A content-free prompt ("Explain this more simply") falls back to the title.
-      let hits = searchChunks(pack.chunks, question, 4);
-      if (!hits.length) hits = searchChunks(pack.chunks, `${question} ${here.title}`, 4);
-      for (const h of hits) used.add(h.label);
-      return {
-        turns: buildTurns(here.ref ? sectionText(pack, here.ref) : `Page: ${here.title}\n\n${here.text}`, history, question, {
-          catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes: notesForModel(), maxBytes,
-        }),
-        commit: (entry, el) => { setMeta(el, entry); save(asked, entry); },
-      };
-    });
-  }
   function save(...entries) {
     shownThread = appendTurns(savedThread(), ...entries);
     docs.set('chat', { thread: shownThread });
   }
 
-  // ---- Tutor ----
-
-  // What the reader typed: a pasted saved state, a command, or an answer.
+  // What the reader typed: a pasted saved state, a command, or a message.
   function typed(text) {
     if (/SAVE STATE:/.test(text) && restore(text)) return;
-    const command = attached.length ? null : parseCommand(text);
+    const command = attached.length || !app.tutorMode ? null : parseCommand(text);
     if (command) return act(command.action, { said: text, about: command.about });
-    return tutorTurn({ action: 'answer', ref: startRef() }, text);
+    return say({ action: 'answer' }, text);
   }
 
   async function act(action, { said = SAID[action], about = '' } = {}) {
@@ -496,14 +481,14 @@ export async function startChat(app) {
       if (!pack) { addTurn({ role: 'error', content: copyForError('pack_unavailable') }); return false; }
       if (action === 'redirect') {
         const found = findSection(pack, about);
-        if (found) return tutorTurn({ action, ref: found.ref }, said);
+        if (found) return say({ action, ref: found.ref }, said);
         keep({ role: 'user', content: said }, { role: 'note', content: 'No section matches that. Progress lists them all.' });
         return;
       }
       const { pending } = app.tutor();
-      if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending.node), node: pending.node }); return; }
+      if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending.node) }); return; }
     }
-    return tutorTurn({ action, ref: startRef() }, said);
+    return say({ action, ref: startRef() }, said);
   }
 
   // Where the tutor starts when no question is open: the section in view while it is below target,
@@ -512,26 +497,5 @@ export async function startChat(app) {
     const { order } = ctx();
     const { ref } = app.here();
     return order.includes(ref) && levelOf(app.tutor(), ref) < TARGET_LEVEL ? ref : nextSection(app.tutor(), order) ?? order[0];
-  }
-
-  function tutorTurn(turn, said) {
-    const before = app.tutor();
-    const asked = { role: 'user', content: said };
-    const history = savedThread().filter(t => t.role === 'user' || t.role === 'assistant');
-    return exchange(asked, async ({ pack, options, status }) => {
-      const step = await planStep({ sample, pack, tutor: before, turn, said, history, sections, ...ctx(), notes: notesForModel(), options, maxBytes, status });
-      return {
-        turns: step.turns,
-        commit: (entry, el) => {
-          for (const n of step.notes) addTurn(n, { before: el });
-          const reply = { ...entry, node: step.node, tier: undefined };
-          setMeta(el, reply);
-          follow(thread, true);
-          save(asked, ...step.notes, reply);
-          app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes);
-          paintProgress();
-        },
-      };
-    });
   }
 }

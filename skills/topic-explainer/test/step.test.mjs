@@ -18,33 +18,44 @@ const QUESTION = 'Right.\n\nWhy divide by the square root?';
 async function step(tutor, turn, { verdicts = [], said = 'My answer' } = {}) {
   const claude = fakeClaude({ verdicts });
   const plan = await planStep({
-    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], finals: [A], notes: '', options: {}, status() {},
+    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], finals: [A], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
     history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
   });
   return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
 }
 
 test('a right answer is graded against its section, banked, kept for recall, and followed by the next section', async () => {
-  const { tutor, node, notes, calls, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'correct', answer: 'It keeps the variance at one.' }] });
+  const { tutor, node, above, calls, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'correct', answer: 'It keeps the variance at one.' }] });
   assert.match(calls[0].input, /Scaled dot-product attention[\s\S]*Why divide by the square root\?[\s\S]*LEARNER'S ANSWER: My answer/);
   assert.deepEqual(skillOf(tutor, A).evidence, [{ kind: 'recall' }]);
   assert.deepEqual(tutor.recall, [{ node: A, q: 'Why divide by the square root?', a: 'It keeps the variance at one.' }]);
-  assert.deepEqual([node, tutor.pending.node, notes], [B, B, []]);
+  assert.deepEqual([node, tutor.pending.node, above], [B, B, []]);
   assert.match(direction, /^My answer[\s\S]*Grade: CORRECT/);
 });
 
-test('the answer that earns a level says so in the notes to show', async () => {
-  const { tutor, notes, changes } = await step(asking(A, { level: 2, evidence: [{ kind: 'recall' }] }), { action: 'answer' }, { verdicts: [{ result: 'correct' }] });
+test('the answer that earns a level is announced above the reply', async () => {
+  const { tutor, above, changes } = await step(asking(A, { level: 2, evidence: [{ kind: 'recall' }] }), { action: 'answer' }, { verdicts: [{ result: 'correct' }] });
   assert.equal(levelOf(tutor, A), 3);
-  assert.deepEqual(notes, [{ role: 'level', node: A, from: 2, to: 3 }]);
+  assert.deepEqual(above, [{ role: 'level', node: A, from: 2, to: 3 }]);
   assert.deepEqual(changes, [{ node: A, from: 2, to: 3 }]);
 });
 
 test('a miss stays on the section and names the background to reread', async () => {
-  const { node, notes, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'wrong' }] });
+  const { node, above, direction } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'wrong' }] });
   assert.equal(node, A);
-  assert.deepEqual(notes, [{ role: 'note', reread: [{ ref: 't#prereq-dot-product', title: pack.byRef.get('t#prereq-dot-product').title }] }]);
+  assert.deepEqual(above, [{ role: 'note', reread: [{ ref: 't#prereq-dot-product', title: pack.byRef.get('t#prereq-dot-product').title }] }]);
   assert.match(direction, /Grade: WRONG/);
+});
+
+test('a question asked mid-drill is answered from the section in view, records nothing, and leaves the question open', async () => {
+  const before = asking(A, { level: 2, strikes: 1, evidence: [{ kind: 'recall' }] });
+  const verdicts = [{ intent: 'question', result: 'wrong', misconception: 'x', answer: 'M' }];
+  const { tutor, above, below, turns, direction } = await step(before, { action: 'answer' }, { verdicts, said: 'What is a head?' });
+  assert.deepEqual(tutor, before);
+  assert.deepEqual([above, below], [[], [{ role: 'note', content: 'Still open: Why divide by the square root?' }]]);
+  assert.match(turns[0].content, /still open: "Why divide by the square root\?"[\s\S]*SECTION THEY ARE READING ---[\s\S]*SECTION: Multi-head/);
+  assert.match(direction, /^What is a head\?/);
+  assert.doesNotMatch(direction, /TUTOR DIRECTION/);
 });
 
 test('steering is worded without a grading call, and changes no evidence', async () => {
@@ -60,8 +71,8 @@ test('an unreadable grade is no grade; any other failure stops the turn', async 
 });
 
 test('an open question on a section the pack no longer has is dropped, not graded', async () => {
-  const { node, calls } = await step(asking('t#gone'), { action: 'answer', ref: B });
-  assert.deepEqual([node, calls], [B, []]);
+  const { tutor, calls, below } = await step(asking('t#gone'), { action: 'answer' });
+  assert.deepEqual([tutor.pending, calls, below], [null, [], []]);
 });
 
 test('what changed elsewhere during the reply is kept, unless this turn changed it too', () => {

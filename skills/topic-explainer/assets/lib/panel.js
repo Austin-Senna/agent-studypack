@@ -14,23 +14,15 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
   return `
     <div class="chat-resize" data-chat-resize role="separator" aria-orientation="vertical" aria-label="Resize the chat panel" tabindex="0"></div>
     <header class="chat-head">
-      <div class="chat-modes" role="group" aria-label="Mode">
-        ${tutor ? '<button type="button" data-mode="tutor">Tutor</button>' : ''}
-        <button type="button" data-mode="ask">Ask</button>
-      </div>
-      <div class="chat-actions">
-        ${tutor ? '<button class="chat-icon" type="button" data-act="progress" aria-expanded="false">Progress</button>' : ''}
-        <button class="chat-icon" type="button" data-chat-clear title="Clear the conversation">Clear</button>
-        <button class="chat-icon chat-close" type="button" data-chat-close aria-label="Collapse chat">×</button>
-      </div>
+      ${tutor ? '<button class="chat-icon" type="button" data-act="progress" aria-expanded="false">Progress</button>' : ''}
+      <button class="chat-icon" type="button" data-chat-clear title="Clear the conversation">Clear</button>
+      <button class="chat-icon chat-close" type="button" data-chat-close aria-label="Collapse chat">×</button>
     </header>
     <p class="chat-about" data-chat-about></p>
     <div class="sheet" data-sheet-body hidden></div>
     <div class="thread" data-thread aria-live="polite"></div>
-    <div class="chat-empty" data-empty="tutor">
-      <button type="button" class="btn is-primary" data-act="start">Quiz me</button>
-    </div>
-    <div class="chat-empty" data-empty="ask">
+    <div class="chat-empty" data-empty>
+      ${tutor ? '<button type="button" class="btn is-primary" data-act="start">Quiz me</button>' : ''}
       <div class="chips">${QUICK_PROMPTS.map(p => `<button class="chip" type="button" data-quick="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>
     </div>
     <form class="composer" data-form>

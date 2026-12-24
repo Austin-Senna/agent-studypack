@@ -77,11 +77,13 @@ export const INSTRUCTIONS = [
 
 // Turn list for the sample call: a standing instructions turn that is never dropped,
 // then the trimmed conversation, ending on the new question with its retrieved excerpts.
-export function buildTurns(context, history, question, { catalog = '', excerpts = '', notes = '', maxBytes = promptBudget() } = {}) {
+export function buildTurns(context, history, question, { catalog = '', excerpts = '', notes = '', open = '', maxBytes = promptBudget() } = {}) {
   return fitTurns(({ history, excerpts, context }) => {
     const lead = {
       role: 'user',
-      content: `${INSTRUCTIONS}${notes ? `\n\nWhat is known about them: ${notes}` : ''}\n\n--- THE SECTION THEY ARE READING ---\n${context}\n--- END OF SECTION ---`
+      content: `${INSTRUCTIONS}${notes ? `\n\nWhat is known about them: ${notes}` : ''}`
+        + (open ? `\n\nYou are also quizzing them, and this question of yours is still open: "${open}" The page repeats it below your answer, so do not repeat it, answer it or hint at its answer.` : '')
+        + `\n\n--- THE SECTION THEY ARE READING ---\n${context}\n--- END OF SECTION ---`
         + (catalog ? `\n\n--- SOURCES (index, label, url) ---\n${catalog}\n--- END OF SOURCES ---` : ''),
     };
     const tail = excerpts

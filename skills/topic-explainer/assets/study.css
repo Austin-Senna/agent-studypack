@@ -94,14 +94,11 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .chat-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; outline: none; }
   .chat-resize:hover, .chat-resize:focus-visible { background: linear-gradient(to right, transparent 3px, var(--accent) 3px 5px, transparent 5px); }
 
-  .chat-head { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; padding: .7rem .9rem; }
-  .chat-modes { display: flex; padding: 2px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); }
-  .chat-modes button { border: 0; background: none; cursor: pointer; padding: .25rem .8rem; border-radius: 6px; font-weight: 600; font-size: .85rem; color: var(--ink-soft); }
-  .chat-modes button[aria-pressed="true"] { background: var(--bg); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .14); }
-  .chat-actions { margin-left: auto; }
+  .chat-head { display: flex; align-items: center; gap: .3rem; padding: .45rem .6rem; }
   .chat-icon { cursor: pointer; background: none; border: 0; border-radius: 5px; padding: .3rem .4rem; font-size: .8rem; color: var(--ink-soft); }
   .chat-icon:hover { color: var(--ink); background: var(--surface); }
-  .chat-close { font-size: 1.25rem; line-height: 1; }
+  .chat-icon[aria-expanded="true"] { color: var(--accent); font-weight: 600; }
+  .chat-close { margin-left: auto; font-size: 1.25rem; line-height: 1; }
   .chat-about { padding: .5rem .9rem; border-block: 1px solid var(--border); font-size: .8rem; color: var(--ink-soft);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .chat-about b { color: var(--ink); font-weight: 600; }
@@ -151,7 +148,7 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
   .turn-meta { margin-top: .4rem; font-size: .75rem; color: var(--ink-soft); }
 
-  .chat-empty { padding: 1.2rem .9rem; } .btn.is-primary { color: var(--bg); }
+  .chat-empty { padding: 1.2rem .9rem; } .chat-empty .chips { margin-top: .9rem; } .btn.is-primary { color: var(--bg); }
   .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
   .chip { cursor: pointer; padding: .2rem .6rem; font-size: .76rem; border-radius: 999px; background: none; color: var(--ink-soft); border: 1px solid var(--border); }
   .chip:hover { border-color: var(--accent); color: var(--ink); }

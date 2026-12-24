@@ -515,8 +515,14 @@ test('an unprompted right answer marks a sticking point fixed instead of forgett
   assert.equal(run(prompted, 'a#1', [right], ctx).tutor.misconceptions[0].fixed, true);
 });
 
-test('a message with no question open is answered, then the first question follows', () => {
-  const step = takeTurn(createTutor(), { action: 'answer' }, ctx);
-  assert.equal(step.move.node, 'a#1');
-  assert.match(moveDirective(step.move, { title: 'T' }), /not an answer to an open question/);
+test('a message with no question open is a question of the reader\'s own, and opens nothing', () => {
+  const start = createTutor();
+  assert.deepEqual(takeTurn(start, { action: 'answer' }, ctx), { tutor: start, move: { type: 'answer' }, changes: [] });
+});
+
+test('a question of their own mid-drill is answered, whatever the grader said about it, and changes nothing', () => {
+  const open = run(createTutor(), 'a#1', [wrong], ctx).tutor;
+  const step = takeTurn(open, { action: 'answer', raw: { intent: 'question', ...wrong } }, ctx);
+  assert.deepEqual(step, { tutor: open, move: { type: 'answer' }, changes: [] });
+  assert.equal(step.tutor.pending.node, 'a#1');
 });

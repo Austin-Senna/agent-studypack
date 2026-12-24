@@ -80,7 +80,7 @@ test('before a question is open, the header names the section the tutor then ask
   ]) {
     const { app, panel, send } = await open({}, { here });
     assert.match(about(panel), new RegExp(`^Starts with: <a href="#${expected}">`), where);
-    await send('Ready');
+    await send('Quiz me');
     assert.equal(app.tutor().pending.node, `${id}#${expected}`, where);
     assert.match(about(panel), new RegExp(`^Asking about: <a href="#${expected}">`), where);
   }
@@ -111,4 +111,29 @@ test('typed "save state" prints a block that restores when pasted back, and prog
   await send('show progress');
   assert.equal(sheet.hidden, false);
   assert.match(sheet.innerHTML, /data-level="3"/);
+});
+
+test('one conversation: a question mid-drill is answered, and the next answer is graded on the question still open', async () => {
+  const { app, claude, send, thread } = await open({
+    replies: ['Think about size.\n\nWhy divide by the square root?', 'A softmax turns scores into weights.', 'Next?'],
+    verdicts: [{ intent: 'question', result: 'wrong' }, { intent: 'answer', result: 'correct', answer: 'M' }],
+  });
+  await send('Quiz me');
+  const { pending } = app.tutor();
+  await send('What is a softmax?');
+  assert.deepEqual(app.tutor().pending, pending);
+  assert.equal(app.tutor().turn, 0);
+  assert.equal(thread.children.at(-1).innerHTML, 'Still open: Why divide by the square root?');
+  await send('Why this question?');
+  await send('Large dot products saturate it.');
+  const graded = claude.calls.filter(c => c.json).at(-1).input;
+  assert.match(graded, /TUTOR'S MESSAGE[^\n]*\nThink about size\.\n\nWhy divide by the square root\?\n/);
+  assert.equal(app.tutor().recall[0].q, 'Why divide by the square root?');
+});
+
+test('with no question open a message is a question, and is not graded', async () => {
+  const { app, claude, send } = await open({ replies: ['An answer.'] });
+  await send('What is a softmax?');
+  assert.equal(claude.calls.length, 1);
+  assert.equal(app.tutor().pending, null);
 });

@@ -314,14 +314,14 @@ test('references are numbered across the page in reading order, and the same sou
   assert.match(renderRefs(mine), /<blockquote>the &lt;words&gt;<\/blockquote>[\s\S]*href="https:\/\/x\.org">Open the source/);
 });
 
-test('the chat panel is one frame with both modes, the steering and a model picker', () => {
+test('the chat panel is one conversation with a steering menu and a model picker', () => {
   const html = renderPanel({ tier: 'complex' });
   for (const a of ['skip', 'why', 'example', 'tell', 'easier', 'harder', 'start']) assert.ok(html.includes(`data-act="${a}"`), a);
-  for (const x of ['data-mode="tutor"', 'data-mode="ask"', 'data-ask-about', 'data-chat-close', 'data-chat-clear', '<textarea data-input']) assert.ok(html.includes(x), x);
+  for (const x of ['data-steer', 'data-ask-about', 'data-chat-close', 'data-chat-clear', '<textarea data-input']) assert.ok(html.includes(x), x);
   assert.match(html, /<option value="complex" selected>Deep<\/option>/);
   assert.match(html, /class="chat-resize" data-chat-resize role="separator" aria-orientation="vertical"[^>]*tabindex="0"/);
   const plain = renderPanel({ tutor: false });
-  assert.ok(!plain.includes('data-mode="tutor"') && !plain.includes('data-act="progress"'));
+  assert.ok(!plain.includes('data-steer') && !plain.includes('data-act='));
 });
 
 test('what the panel shows from the reader or the model is escaped', () => {

@@ -1,15 +1,18 @@
-// One tutor turn without the DOM: grade the answer when there is one, let lib/tutor.js decide the
-// move, and write the prompt that has Claude word it. chat.js streams the reply and shows the result.
+// One turn of the conversation without the DOM: grade the message when a question is open, let
+// lib/tutor.js decide the move, and write the prompt that has Claude word it. chat.js streams the
+// reply and shows the result.
 import { takeTurn, addRecall, weakestAreas } from './tutor.js';
 import { tutorTurns, gradePrompt } from './prompts.js';
+import { buildTurns } from './ask.js';
 import { sectionText, backgroundFor } from './pack.js';
 import { searchChunks, formatExcerpts, catalog } from './sources.js';
 import { sameDoc } from './storage.js';
 
 // `turn` is what the reader did ({ action, ref }), `said` their message as the thread shows it, and
-// `options` what every sample call of this exchange shares (signal, tools, images). Nothing is saved
-// here: `tutor` is the state to keep, and `notes` the lines to show, once the reply has arrived.
-export async function planStep({ sample, pack, tutor, turn, said, history, sections, order, finals, notes, options, maxBytes, status }) {
+// `options` what every sample call of this exchange shares (signal, tools, images); `here` is the
+// page or section in view. Nothing is saved here: `tutor` is the state to keep, and `above` and
+// `below` the lines to show around the reply, once it has arrived.
+export async function planStep({ sample, pack, tutor, turn, said, history, sections, order, finals, here, notes, options, maxBytes, status }) {
   const known = (ref) => pack.byRef.has(ref);
   const titleOf = (ref) => pack.byRef.get(ref).title;
   const section = (ref) => ({ title: titleOf(ref), text: sectionText(pack, ref) });
@@ -32,18 +35,30 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
   }
 
   const { tutor: next, move, changes, graded } = takeTurn({ ...tutor, pending }, { ...turn, raw }, { order, finals, known });
+  if (move.type === 'answer') {
+    // A content-free question ("Explain this more simply") finds nothing: fall back to the title.
+    const byText = searchChunks(pack.chunks, said, 4);
+    const hits = byText.length ? byText : searchChunks(pack.chunks, `${said} ${here.title}`, 4);
+    const open = pending ? question.trim().split(/(?<=[.?!])\s+/).at(-1) : '';
+    return {
+      changes, tutor: next, sources: hits.map(h => h.label), above: [], below: open ? [{ role: 'note', content: `Still open: ${open}` }] : [],
+      turns: buildTurns(here.ref ? sectionText(pack, here.ref) : `Page: ${here.title}\n\n${here.text}`, history, said, {
+        catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes, open, maxBytes,
+      }),
+    };
+  }
   const { node } = move;
   const hits = searchChunks(pack.chunks, `${titleOf(node)} ${turn.action === 'answer' ? said : ''}`, 3);
   const reread = graded && graded.result !== 'correct' ? backgroundFor(pack, graded.node).map(({ ref, title }) => ({ ref, title })) : [];
   return {
-    node, changes,
+    node, changes, sources: [], below: [],
     turns: tutorTurns(section(node), history, said, move, {
       catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes,
       difficulty: next.difficulty, answered: pending && pending.node !== node ? section(pending.node) : null,
       titleOf, weak: weakestAreas(next, sections), seed: pack.byRef.get(node).node.quiz?.ask ?? '', maxBytes,
     }),
     tutor: graded?.answer && question ? addRecall(next, graded.node, question.trim().split(/\n\s*\n/).at(-1), graded.answer) : next,
-    notes: [...changes.map(c => ({ role: 'level', ...c })), ...(reread.length ? [{ role: 'note', reread }] : [])],
+    above: [...changes.map(c => ({ role: 'level', ...c })), ...(reread.length ? [{ role: 'note', reread }] : [])],
   };
 }
 

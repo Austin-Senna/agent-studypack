@@ -51,7 +51,6 @@ function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}
     case 'complete':
       return `Grade: CORRECT. The learner has passed the final check. In two or three plain sentences: say so, then name their weakest areas${weak.length ? `, which were: ${weak.join('; ')}` : ' (none were recorded)'}. Do not ask a question.`;
     case 'question':
-      if (move.after === 'open') return `The learner is ready to start on ${about}. Ask your first question on it.`;
       if (move.after === 'redirect') return `The learner asked to be questioned on ${about}. Do not grade anything. Ask one question on it.`;
       if (move.after === 'skip') return `The learner skipped your last question. Do not answer it, grade it or comment on it. Ask one question on ${about}.`;
       if (move.after === 'missed') return `Grade: WRONG, after you had already explained it. In one or two sentences state the right answer plainly. Then move on: ask one question on ${about}.`;
@@ -61,7 +60,7 @@ function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}
       if (move.after === 'correct') {
         return `Grade: CORRECT. Confirm in at most one plain sentence, no praise, then ask one new question on ${about}, given above as THE SECTION.`;
       }
-      return `The learner's message was not an answer to an open question. Reply to it in a sentence or two from the section, then ask one question on ${about}.`;
+      return `The learner is ready to start on ${about}. Ask your first question on it.`;
     case 'narrow':
       if (move.after === 'review') {
         return `Grade: WRONG, on an idea from the earlier section ${about} that they had before. Do not give the answer. Ask one narrower question on ${about} that exposes the contradiction in what they said.`;
@@ -123,12 +122,12 @@ export function tutorTurns(target, history, learnerText, move, {
 export function gradePrompt(section, question, answer, { kind = 'check', overview = '', sections = '', notes = '' } = {}) {
   return [
     'You are grading one answer in a tutoring session on the section below. Be strict: levels are earned.',
-    'Reply with only a JSON object: {"intent": "answer" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
-    '- "intent": "answer" unless the message is not an answer but a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list, copied exactly).',
+    'Reply with only a JSON object: {"intent": "answer" | "question" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
+    '- "intent": "answer" unless the message is not an answer but a question of their own that they want answered ("question"; an attempt worded as a question is still an "answer"), a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list, copied exactly).',
     '- "correct": the answer itself states the idea the question asks for, and nothing in it contradicts the section. Wording does not matter; the idea does.',
     '- "partial": vague, hedged, incomplete, or right for a reason they did not give. Do not credit insight the learner did not express.',
     '- "wrong": states something the section contradicts, or misses the point.',
-    '- "offtopic": not an attempt at the question at all, such as a question of their own or a comment. "I don\'t know" is "wrong", not "offtopic".',
+    '- "offtopic": not an attempt at the question at all, such as a comment. "I don\'t know" is "wrong", not "offtopic".',
     kind === 'defense'
       ? '- The tutor was playing devil\'s advocate against a correct answer. "correct" only if the learner kept the correct position AND gave a reason that defeats the objection. Giving in to the objection is "wrong".'
       : '',

@@ -126,7 +126,7 @@ export function validateAssessment(raw) {
 // grade was made against. `known` says whether a ref names a real section.
 export function readIntent(raw, known) {
   const intent = String(raw?.intent ?? '');
-  if (intent === 'skip') return { action: 'skip' };
+  if (intent === 'skip' || intent === 'question') return { action: intent };
   const ref = intent.match(/^redirect:\s*(\S+)$/)?.[1];
   return ref && known(ref) ? { action: 'redirect', ref } : null;
 }
@@ -377,10 +377,10 @@ export function difficultyMove(tutor, delta) {
 export function takeTurn(tutor, { action, ref = null, raw = null }, ctx) {
   const intent = action === 'answer' && tutor.pending ? readIntent(raw, ctx.known) : null;
   if (intent) return takeTurn(tutor, intent, ctx);
+  // A question of the reader's own changes nothing: whatever was open stays open.
+  if (action === 'question' || (action === 'answer' && !tutor.pending)) return { tutor, move: { type: 'answer' }, changes: [] };
   if (action === 'redirect') return openMove(tutor, ref, 'redirect');
-  if (action === 'start' || !tutor.pending) {
-    return openMove(tutor, ref ?? nextSection(tutor, ctx.order) ?? ctx.order[0], action === 'answer' ? 'said' : 'open');
-  }
+  if (action === 'start' || !tutor.pending) return openMove(tutor, ref ?? nextSection(tutor, ctx.order) ?? ctx.order[0], 'open');
   switch (action) {
     case 'skip': return skipMove(tutor, ctx);
     case 'tell': case 'example': return tellMove(tutor, action);
@@ -394,7 +394,7 @@ export function takeTurn(tutor, { action, ref = null, raw = null }, ctx) {
 }
 
 const COMMANDS = {
-  harder: 'harder', easier: 'easier', skip: 'skip', 'just tell me': 'tell', 'show me an example': 'example',
+  'quiz me': 'start', harder: 'harder', easier: 'easier', skip: 'skip', 'just tell me': 'tell', 'show me an example': 'example',
   'why this question': 'why', 'show progress': 'progress', 'save state': 'save',
 };
 
