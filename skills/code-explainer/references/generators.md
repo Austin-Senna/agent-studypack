@@ -119,7 +119,8 @@ tables, `` `code` ``, `**bold**`, `*italic*`, `>` quotes, `---`. No HTML.
   prints them as typed.
 - **Links** `[text](url)`: `https://...`, `http://...`, `mailto:...`, or relative, such as
   `<topic id>.html#<node id>` for a topic page of the same pack. Any other target (`file://`) leaves only
-  its text, and so does the PDF.
+  its text, and so does the PDF. A comment in a code section takes them too, on one line, to a web
+  address or an `.html` page: `/* Idea: [granules](cca-design.html#granules) */`.
 - **Images** `![caption](figs/x.png)`: svg, png, jpg, gif or webp, with a path relative to the markdown
   file and no spaces in it. Alone on a line it becomes a figure with its caption, so name the source
   there. The image goes into the page itself; a missing file stops the build. An SVG can use the theme's

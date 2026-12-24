@@ -12,6 +12,7 @@ import tempfile
 import unittest
 
 SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts")
+TOPDF = os.path.join(SCRIPTS, "..", "..", "code-explainer", "scripts", "topdf.py")
 sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
@@ -280,7 +281,7 @@ class PackTest(unittest.TestCase):
                 f.write(data)
         with open(os.path.join(self.study, "books.json"), "w", encoding="utf-8") as f:
             json.dump({"books": {"code.pdf": {"sections": [["A", "n/a.md", ""]]}}}, f)
-        return subprocess.run([sys.executable, os.path.join(SCRIPTS, "..", "..", "code-explainer", "scripts", "topdf.py"), self.study, "--web-only"],
+        return subprocess.run([sys.executable, TOPDF, self.study, "--web-only"],
                               capture_output=True, text=True)
 
     def test_notes_pages_render_links_and_drop_targets_that_cannot_work(self) -> None:
@@ -293,6 +294,16 @@ class PackTest(unittest.TestCase):
                      '<strong><a href="https://x.org/a_(b)?q=1&amp;r=2">bold</a></strong>', '<a href="mailto:a@b.c">mail</a>',
                      '<li><a href="#s01-a">here</a></li>', '<th><a href="x.html">cell</a></th>',
                      "Not run, disk or host, nor <code>a[i](x)</code>.", '<a href="x&quot;onclick=&quot;y">quote</a>'):
+            self.assertIn(want, out)
+
+    def test_a_link_in_a_code_comment_is_a_link_on_the_page(self) -> None:
+        self.notes_texts({"html": "html/code.html"}, {"code.pdf": {"sections": [["C", "n/a.c", ""]]}}, {"n/a.c":
+            "/*\n * Idea: [Granules <1>](cca-design.html#granules), [spec](https://x.org/a?b=1&c=2)\n */\n"
+            "int f(void) // see [f](b.html)\n{\n\t/* ops[i](vcpu), [x](javascript:y.html) */\n\treturn g(\"[t](u.html)\");\n}\n"})
+        subprocess.run([sys.executable, TOPDF, self.study, "--web-only"], check=True, capture_output=True)
+        out = read(os.path.join(self.study, "html", "code.html"))
+        for want in ('Idea: <a href="cca-design.html#granules">Granules &lt;1&gt;</a>, <a href="https://x.org/a?b=1&amp;c=2">spec</a>',
+                     'see <a href="b.html">f</a>', "ops[i](vcpu), [x](javascript:y.html)", "&quot;[t](u.html)&quot;"):
             self.assertIn(want, out)
 
     def test_notes_pages_carry_their_images(self) -> None:

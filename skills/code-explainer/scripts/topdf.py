@@ -8,7 +8,7 @@ compact = 7pt text, tight spacing (cheatsheets); covers are kept either way.
 Sources: .md (headings, ```fences```, tables, `code`, **bold**, *italic*, > quotes, ---), .txt (index:
 lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
 Markdown also takes [text](url) and ![caption](file): live links and embedded images on the web pages,
-their words in the PDFs. An image path is relative to its markdown file.
+their words in the PDFs. A code comment takes [text](url) too. An image path is relative to its markdown file.
 Writes <study>/pdf/<book> plus <study>/pdf/individual/<file>.pdf. Needs Google Chrome.
 Also writes <study>/html/<book>.html and <study>/html/individual/<file>.html: the same content as
 self-contained web pages (no print covers), ready to publish as artifacts and link from the hub.
@@ -234,7 +234,7 @@ def build(rel):
     elif rel.endswith(".txt"):
         lines = render_txt(text)
     else:
-        return "<div class=box>" + render_files(text) + "</div>"
+        return "<div class=box>" + comment_links(render_files(text), r"\1") + "</div>"
     return "<div class=box>" + assemble(lines) + "</div>"
 
 
@@ -267,6 +267,16 @@ def render_files(text, first=None):
         else:
             out.append(f'<div class="file f{i % 2}"><div class=fname>{html.escape(name)}</div>{body}</div>')
     return "".join(out)
+
+
+# [text](url) in a code comment. Only a web address or a page: `ops[i](vcpu)` in a comment is C.
+COMMENT = re.compile(rf'<span style="color:{C["comment"]}">.*?</span>')
+COMMENT_LINK = re.compile(r"\[([^\[\]]+)\]\((https?://[^\s()]+|[\w./-]+\.html(?:#[\w-]+)?)\)")
+
+
+def comment_links(code, link):
+    """Rendered code with the links in its comments replaced by `link`, a template of text and url."""
+    return COMMENT.sub(lambda m: COMMENT_LINK.sub(link, m[0]), code)
 
 
 CSS = """
@@ -363,6 +373,7 @@ main p img{max-width:100%}
 .tbl th{text-align:left;font-weight:700;border-bottom:2px solid var(--ink);padding:.5rem .7rem}
 .tbl td{border-bottom:1px solid var(--border);padding:.5rem .7rem;vertical-align:top}
 .code{background:var(--code-bg);color:var(--code-ink);border-radius:12px;margin:1.75rem 0;overflow:hidden}
+.code a{color:inherit}
 .code pre,div.prose-root pre{margin:0;padding:.8rem 1.1rem;overflow-x:auto;font:13.5px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;tab-size:4}
 .tbl code{font-size:.88em}
 div.prose-root pre{background:var(--code-bg);color:var(--code-ink);border-radius:0 0 10px 10px;margin:0 0 1.5rem}
@@ -558,7 +569,8 @@ def web_section(rel):
         return web_md(text, os.path.dirname(os.path.join(STUDY, rel)))
     if rel.endswith(".txt"):
         return "<div class='code wide'>" + assemble(render_txt(text)) + "</div>"
-    return "<div class='code wide'>" + render_files(text, os.path.basename(rel)) + "</div>"
+    code = comment_links(render_files(text, os.path.basename(rel)), r'<a href="\2">\1</a>')
+    return f"<div class='code wide'>{code}</div>"
 
 
 def nice(title):
