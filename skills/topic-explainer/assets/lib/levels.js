@@ -1,12 +1,12 @@
 // How a level looks, everywhere it is shown: five pips and "3/5". Pure HTML strings.
 // The next pip fills halfway when half of what the next level needs is banked, so every right
-// answer moves something the reader can see.
+// answer moves something the reader can see. The fourth pip is ringed: that is the target.
 import { LEVEL_NAMES, MAX_LEVEL, TARGET_LEVEL, confirmedCount, targetProgress } from './tutor.js';
 import { escapeHtml } from './prose.js';
 
 function pips(level, half) {
   return `<span class="pips" aria-hidden="true">${Array.from({ length: MAX_LEVEL }, (_, i) =>
-    `<i${i < level ? ' class="on"' : i === level && half ? ' class="half"' : ''}></i>`).join('')}</span>`;
+    `<i${i < level ? ' class="on"' : i === level && half ? ' class="half"' : ''}${i === TARGET_LEVEL - 1 ? ' data-goal' : ''}></i>`).join('')}</span>`;
 }
 
 export function renderLevel({ level, half = false }) {

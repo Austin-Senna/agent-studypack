@@ -235,6 +235,12 @@ test('a level reads as n/5 with five pips, and half-earned progress fills half a
   assert.match(renderLevel({ level: 4 }), /is-confirmed/);
 });
 
+test('the fourth pip is marked as the goal at every level, on a section and in a level-up card', () => {
+  const goalAt = (html) => [...html.matchAll(/<i[^>]*>/g)].flatMap(([pip], i) => pip.includes('data-goal') ? [i + 1] : []);
+  for (const level of [0, 3, 4, 5]) assert.deepEqual(goalAt(renderLevel({ level })), [4]);
+  assert.deepEqual(goalAt(renderLevelChange({ from: 1, to: 2 }, 'A')), [4]);
+});
+
 test('a topic shows one tile per section, linked, and how many are confirmed', () => {
   const html = renderTiles([row(4), row(1, { half: true, title: 'B <i>' })]);
   assert.match(html, new RegExp(`href="#${A}"`));

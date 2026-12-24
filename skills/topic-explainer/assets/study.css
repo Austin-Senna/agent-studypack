@@ -13,6 +13,7 @@
 .pips i { width: 5px; height: 5px; border-radius: 1.5px; background: color-mix(in srgb, var(--ink-soft) 28%, transparent); }
 .pips i.on { background: var(--lv); }
 .pips i.half { background: linear-gradient(to right, var(--lv) 50%, color-mix(in srgb, var(--ink-soft) 28%, transparent) 0); }
+.pips [data-goal]:not(.on) { box-shadow: 0 0 0 1px var(--ok); }
 
 .lvl-strip { display: flex; align-items: center; gap: 1rem; padding: .7rem .9rem; margin: 0 0 .25rem;
   border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
