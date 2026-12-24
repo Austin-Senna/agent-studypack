@@ -112,6 +112,11 @@ python3 <code-explainer skill dir>/scripts/topdf.py study
 }}
 ```
 
+- `"title": "KVM/ARM code notes"` on a book is its web page's heading; without it the file name is.
+- When one part has several sections, title them `<part>: <label>` next to each other
+  (`"3. World switch: guide"`, `"3. World switch: macros"`). The web page's contents then show one row
+  for the part with `guide` and `macros` under it. The contents add no numbers, so put them in the titles.
+
 Markdown subset both renderers support: `#` headings, ```` ``` ```` fences (code highlighted),
 tables, `` `code` ``, `**bold**`, `*italic*`, `>` quotes, `---`. No HTML.
 

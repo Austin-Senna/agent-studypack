@@ -1,10 +1,12 @@
 """Render a study pack to PDFs: dark code boxes on white pages, a cover page per section.
 
 Reads <study>/books.json:
-  {"books": {"X_cheatsheet.pdf": {"compact": true,
+  {"books": {"X_cheatsheet.pdf": {"compact": true, "title": "X cheatsheet",
                                    "sections": [["TITLE", "rel/path.c", "one-line desc"], ...]},
              ...}}
 compact = 7pt text, tight spacing (cheatsheets); covers are kept either way.
+title = the web page's heading (default: the file name). Neighbouring sections titled
+"<part>: <label>" with the same part are listed as one part in the web page's contents.
 Sources: .md (headings, ```fences```, tables, `code`, **bold**, *italic*, > quotes, ---), .txt (index:
 lines like "00  TITLE" or ALL CAPS are headers), anything else = source code.
 Markdown also takes [text](url) and ![caption](file): live links and embedded images on the web pages,
@@ -27,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from itertools import groupby
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 STUDY = os.path.abspath(ARGS[0]) if ARGS else os.getcwd()
@@ -397,19 +400,20 @@ body.book{display:grid;grid-template-columns:var(--sp-side,17rem) minmax(0,1fr);
 body.book main{grid-column:2;min-width:0}
 .bk-side{position:sticky;top:0;height:100vh;overflow-y:auto;padding:1.6rem 1rem 2rem;border-right:1px solid var(--border);background:var(--surface);font-family:var(--sans)}
 .bk-side .bk-title{font-weight:800;font-size:1.05rem;line-height:1.25;margin:0 0 1rem;color:var(--ink)}
-.bk-side ol{list-style:none;margin:0;padding:0;counter-reset:s}
-.bk-side li{counter-increment:s}
-.bk-side a{display:flex;gap:.55rem;padding:.45rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none;font-size:.92rem;line-height:1.3}
-.bk-side a::before{content:counter(s);min-width:1.4rem;color:var(--ink-soft);font-variant-numeric:tabular-nums}
+.bk-side ol{list-style:none;margin:0;padding:0}
+.bk-side li{margin:0;font-size:.92rem;line-height:1.3}
+.bk-side a,.bk-side .bk-part{display:block;margin:0;padding:.4rem .55rem;border-radius:6px;color:var(--ink-soft);text-decoration:none}
+.bk-side .bk-part{color:var(--ink);font:650 1em/1.3 var(--sans);letter-spacing:0;padding-top:.7rem}
+.bk-side ol ol{margin:0 0 .4rem .85rem;border-left:1px solid var(--border);padding-left:.4rem}
 .bk-side a:hover{background:var(--accent-soft);color:var(--ink)}
 .bk-side a[aria-current]{background:var(--accent-soft);color:var(--ink);font-weight:650}
-.bk-side a.bk-all::before{content:"";min-width:0}
 .bk-pager{display:flex;gap:1rem;margin:3.5rem 0 0;padding-top:1.25rem;border-top:1px solid var(--border);font-family:var(--sans)}
 .bk-pager a{color:var(--accent);text-decoration:none;font-weight:600}.bk-pager .nx{margin-left:auto;text-align:right}
 .bk-pager small{display:block;color:var(--ink-soft);font-weight:400}
 .views.js .view{display:none}.views.js .view.on{display:block}
 .toc-list{list-style:none;padding:0;margin:1.5rem 0}.toc-list li{margin:0;border-top:1px solid var(--border)}
-.toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list a b{font-family:var(--sans)}
+.toc-list a{display:block;padding:.8rem .2rem;text-decoration:none;color:var(--ink)}.toc-list :is(a b,.bk-part){font-family:var(--sans);font-weight:700}
+.toc-list .bk-part{margin:0;padding:.8rem .2rem .2rem}.toc-list ol{list-style:none;margin:0 0 .6rem;padding-left:1.4rem}.toc-list ol li{border:0}.toc-list ol a{padding:.35rem .2rem}.toc-list ol b{font-size:1.05rem;font-weight:600}
 .toc-list a span{display:block;color:var(--ink-soft);font-family:var(--sans);font-size:.92rem}
 a.xref{text-decoration:none;border-bottom:1px solid var(--accent)}
 @media (max-width:860px){body.book{display:block}.bk-side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border)}}
@@ -611,17 +615,31 @@ def crosslink(body, secs, ids):
     return body
 
 
+def contents(secs, ids, row):
+    """The sections as list items, each `row(label, desc, id)`. Neighbours titled "<part>: <label>" with
+    the same part nest under it."""
+    titled = [(nice(t), d, vid) for (t, _, d), vid in zip(secs, ids)]
+    out = []
+    for (part, colon), found in groupby(titled, key=lambda s: s[0].partition(": ")[:2]):
+        found = list(found)
+        if colon and len(found) > 1:
+            rows = "".join(f"<li>{row(t.partition(': ')[2], d, vid)}</li>" for t, d, vid in found)
+            out.append(f"<li><p class=bk-part>{html.escape(part)}</p><ol>{rows}</ol></li>")
+        else:
+            out += [f"<li>{row(*s)}</li>" for s in found]
+    return "".join(out)
+
+
 def book_body(secs, title):
     """Sidebar of sections plus one subpage per section and a contents subpage."""
     ids = [view_id(n, rel) for n, (t, rel, d) in enumerate(secs, 1)]
     side = (f"<nav class=bk-side aria-label=Sections><p class=bk-title>{html.escape(title)}</p><ol>"
-            f'<li style="counter-increment:none"><a class=bk-all href="#contents">Contents</a></li>'
-            + "".join(f'<li><a href="#{vid}" data-v="{vid}">{html.escape(nice(t))}</a></li>' for (t, r, d), vid in zip(secs, ids))
+            '<li><a href="#contents">Contents</a></li>'
+            + contents(secs, ids, lambda label, d, vid: f'<a href="#{vid}">{html.escape(label)}</a>')
             + "</ol></nav>")
     toc = (f'<section class="view" data-v="contents"><header class=sec><h1>{html.escape(title)}</h1>'
            "</header><ol class=toc-list>"
-           + "".join(f'<li><a href="#{vid}"><b>{n}. {html.escape(nice(t))}</b><span>{html.escape(d)}</span></a></li>'
-                     for n, ((t, r, d), vid) in enumerate(zip(secs, ids), 1))
+           + contents(secs, ids, lambda label, d, vid: f'<a href="#{vid}"><b>{html.escape(label)}</b><span>{html.escape(d)}</span></a>')
            + "</ol></section>")
     views = []
     for n, ((t, rel, d), vid) in enumerate(zip(secs, ids)):
@@ -683,7 +701,7 @@ def main():
         if not WEB_ONLY:
             body = "".join(f"<div class=section>{cover(t, rel, d)}{build(rel)}</div>" for t, rel, d in secs)
             render(body, os.path.join(OUT, book), tmp, compact)
-        web(secs, os.path.join(web_dir, stem + ".html"), stem.replace("_", " "), compact=compact)
+        web(secs, os.path.join(web_dir, stem + ".html"), cfg.get("title", stem.replace("_", " ")), compact=compact)
         print(book)
         for t, rel, d in secs:
             stem = os.path.splitext(rel.replace("/", "_"))[0]

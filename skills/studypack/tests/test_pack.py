@@ -306,6 +306,28 @@ class PackTest(unittest.TestCase):
                      'see <a href="b.html">f</a>', "ops[i](vcpu), [x](javascript:y.html)", "&quot;[t](u.html)&quot;"):
             self.assertIn(want, out)
 
+    def test_the_contents_list_a_part_once_with_its_sections_under_it(self) -> None:
+        def book(name: str, **cfg) -> str:
+            titles = ("Start here", "1. The switch: guide", "1. The switch: C code", "Locks: state", "PART 2: A", "PART 2: B")
+            os.makedirs(os.path.join(self.study, "n"), exist_ok=True)
+            for i in range(len(titles)):
+                with open(os.path.join(self.study, "n", f"{i}.md"), "w", encoding="utf-8") as f:
+                    f.write("Text.")
+            with open(os.path.join(self.study, "books.json"), "w", encoding="utf-8") as f:
+                json.dump({"books": {f"{name}.pdf": {"sections": [[t, f"n/{i}.md", "about"] for i, t in enumerate(titles)], **cfg}}}, f)
+            subprocess.run([sys.executable, TOPDF, self.study, "--web-only"], check=True, capture_output=True)
+            return read(os.path.join(self.study, "html", f"{name}.html"))
+        out = book("KVMARM_notes", title="KVM/ARM notes")
+        side = out.split("<nav class=bk-side")[1].split("</nav>")[0]
+        self.assertIn('<li><a href="#s01-0">Start here</a></li><li><p class=bk-part>1. The switch</p>'
+                      '<ol><li><a href="#s02-1">guide</a></li><li><a href="#s03-2">C code</a></li></ol></li>'
+                      '<li><a href="#s04-3">Locks: state</a></li><li><p class=bk-part>Part 2</p>', side)
+        toc = out.split("<ol class=toc-list>")[1].split("</section>")[0]
+        self.assertEqual(toc.count("1. The switch"), 1)
+        self.assertIn('<a href="#s02-1"><b>guide</b><span>about</span></a>', toc)
+        self.assertIn("<h1>KVM/ARM notes</h1>", out)
+        self.assertIn("<h1>Other notes</h1>", book("Other_notes"))
+
     def test_notes_pages_carry_their_images(self) -> None:
         built = self.notes_page('![Who owns a page. Source: "X", Fig. 1.](fig/a.png)\n\nInline ![dot](fig/b.svg) too.',
                                 a_png=b"\x89PNG", b_svg=b'<?xml version="1.0"?><svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg>')

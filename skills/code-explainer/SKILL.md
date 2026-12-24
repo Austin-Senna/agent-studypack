@@ -105,7 +105,8 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   `<study>/html/`; the bundle carries them.
   `--web-only` rebuilds just the pages, in seconds.
 - A book's web page keeps the PDF's cover-per-section structure as subpages, like an explainer's
-  tree: a contents sidebar with one entry per section, one section on screen at a time with
+  tree: a contents sidebar with one entry per section (sections titled `<part>: <label>` nest under
+  their part, see `references/generators.md`), one section on screen at a time with
   previous/next, a `#sNN-name` link per section, and mentions of a sibling file (`bg1_disk_layout.md`)
   linking to its subpage. Single files under `html/individual/` stay plain pages.
 - Mocks: register each one with its own exam page and its own solutions page (the
