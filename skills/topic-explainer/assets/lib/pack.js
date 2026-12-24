@@ -102,13 +102,15 @@ export function claimSentences(doc) {
 }
 
 // The section a reader named in "ask me about …": the title sharing most of their words, if at least
-// half of those words are in it.
+// half of those words are in it or they gave the whole title. Of equal matches the shortest title wins.
 export function findSection(pack, text) {
   const wordsOf = (t) => new Set(terms(t.replaceAll('-', ' ')));
   const words = wordsOf(text);
-  const best = pack.sections.map(s => ({ s, hits: [...wordsOf(s.title)].filter(t => words.has(t)).length }))
-    .sort((a, b) => b.hits - a.hits)[0];
-  return best?.hits && best.hits >= words.size / 2 ? best.s : null;
+  const best = pack.sections.map(s => {
+    const title = wordsOf(s.title);
+    return { s, size: title.size, hits: [...title].filter(t => words.has(t)).length };
+  }).sort((a, b) => b.hits - a.hits || a.size - b.size)[0];
+  return best?.hits && (best.hits >= words.size / 2 || best.hits === best.size) ? best.s : null;
 }
 
 const textArg = (description) => ({ type: 'string', description });

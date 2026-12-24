@@ -111,4 +111,10 @@ test('"why this question" names the section and the claim that rests on it', () 
 test('"ask me about" finds a section by its words, or none', () => {
   assert.equal(findSection(pack(), parseCommand('Ask me about multi-head attention').about).ref, 'attention#multi-head');
   assert.equal(findSection(pack(), 'garbage collection'), null);
+  assert.equal(findSection(pack(), 'the multi-head attention code in the original paper, with examples').ref, 'attention#multi-head',
+    'a title named in full is found among other words');
+  const two = createPack({ topics: [{ id: 't', meta: { title: 'T' }, nodes: [
+    { id: 'a', kind: 'main', priority: 0, title: 'Four worlds and the granule table' },
+    { id: 'b', kind: 'main', priority: 0, title: 'Granule states' }] }], code: [], sources: [] });
+  assert.equal(findSection(two, 'granule').ref, 't#b', 'of equal matches the shortest title wins');
 });
