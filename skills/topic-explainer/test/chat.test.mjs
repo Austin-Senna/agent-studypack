@@ -11,17 +11,20 @@ import { element } from './fake-dom.mjs';
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
 const image = () => new File(['x'], 'working.png', { type: 'image/png' });
 
-async function open(fake, { here = { ref: null, title: 'A page', text: '' }, nodes = doc() } = {}) {
+// A topic page, or with `bundle` a page of a pack whose open view is `view`.
+async function open(fake, { here = { ref: null, title: 'A page', text: '' }, nodes = doc(), bundle = null, view = null } = {}) {
   const claude = fakeClaude(fake);
   const stored = new Map();
   Object.assign(globalThis, {
-    window: { NODES: nodes, claude }, innerWidth: 1400, addEventListener() {},
+    window: bundle ? { PACK: bundle, claude } : { NODES: nodes, claude }, innerWidth: 1400, addEventListener() {},
     matchMedia: () => ({ matches: true }), CustomEvent: class {}, cancelAnimationFrame() {},
     document: Object.assign(element(), { documentElement: element(), body: element(), createElement: element, dispatchEvent() {} }),
   });
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v) } });
+  if (bundle) Object.assign(document.querySelector('.view.on').dataset, { v: view });
+  if (bundle) Object.assign(document.querySelector('.view.on, main'), { innerText: 'Notes' });
   const app = createApp();
-  app.here = () => here;
+  if (!bundle) app.here = () => here;
   await startChat(app);
   const [panel] = document.body.children;
   const input = panel.querySelector('[data-input]');
@@ -140,6 +143,24 @@ test('a part named by the reader is asked about by name, and its umbrella gets t
   await send('Each head looks for something else.');
   assert.deepEqual(app.rows(id).map(r => [r.ref, r.level]), [[`${id}#scaled-dot-product`, 2]]);
   assert.equal(app.tutor().recall[0].node, `${id}#multi-head`);
+});
+
+test('on code notes the tutor starts with the umbrella of the section in view, else in the paired topic, and links the code it names', async () => {
+  const nodes = doc();
+  Object.assign(nodes.nodes.find(n => n.id === 'positional-encoding'), { priority: 1 });
+  const [first, second] = ['t#scaled-dot-product', 't#positional-encoding'];
+  const code = [{ page: 'notes', title: 'Code', topic: 't', texts: { encode: '/* ---- encode  (a.c:4) */' }, about: { encode: { view: 's02-a', umbrella: second } } }];
+  const PACK = { key: 'k', title: 'P', page: 'notes', pairs: 't', views: { 's02-a': second }, topics: [outline('basics', doc()), outline('t', nodes)] };
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ topics: [{ ...doc(), id: 'basics' }, { ...nodes, id: 't' }], code }) });
+  for (const [view, node, about] of [['s02-a', second, 't.html#positional-encoding'], ['contents', first, 't.html#scaled-dot-product']]) {
+    const { app, panel, send, thread } = await open({ replies: ['What does `encode` add?'] }, { bundle: PACK, view });
+    assert.match(panel.querySelector('[data-chat-about]').innerHTML, new RegExp(`^Starts with: <a href="${about}">`));
+    await send('Quiz me');
+    assert.equal(app.tutor().pending.node, node);
+    const meta = thread.children.at(-1).querySelector('[data-meta]').innerHTML;
+    if (node === second) assert.match(meta, /^On <a href="t\.html#positional-encoding">[^<]*<\/a> · Code: <a href="#s02-a">encode<\/a>$/);
+    else assert.doesNotMatch(meta, /Code/);
+  }
 });
 
 test('a paired question links both sections, in the header, under the message and in why it was asked', async () => {

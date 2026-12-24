@@ -395,6 +395,11 @@ this section and the design above disagree, this section wins.
   section gets one question on that part and credits the umbrella. Umbrellas are asked in page order, not
   P0 first. Why: with a level on every P0 and P1 idea a
   ten-topic pack had 60 to 100, and one question per small section made narrow questions.
+- **Code is asked about under its umbrella and has no levels of its own.** `pack.json` credits each code
+  notes section to the umbrella its part links to. A question or a grade on that umbrella gets a list of
+  the code (name, file and line), and Claude reads a function when it wants one. "Quiz me" on a notes page
+  starts on the umbrella of the section in view.
+- **Page ticks live on the hub**, a circle before each name. The rail's page list shows them and cannot change them.
 - **The first answer on an umbrella places it.** Right without help is level 2, partly right is 1, wrong
   leaves it at 0. An umbrella the diagnostic put at 2 is not placed again. So confirming one takes five
   right answers from cold (one to place, two each for 3 and 4) and four after the diagnostic, not eight.

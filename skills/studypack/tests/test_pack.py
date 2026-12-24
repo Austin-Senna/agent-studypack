@@ -17,7 +17,7 @@ sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
 from nav import rail  # noqa: E402
-from packdata import page_block, sliced, write_shared  # noqa: E402
+from packdata import linked_umbrella, page_block, sliced, write_shared  # noqa: E402
 from registry import bundle_name, bundled, check_names, explainers, moved_links, pages, resolve, topic_groups  # noqa: E402
 
 from codeslice import Slicer  # noqa: E402  (packdata puts its folder on the path)
@@ -264,6 +264,32 @@ class PackTest(unittest.TestCase):
         texts = self.notes_texts({"html": "notes/bb/site/bb.html", "src": "notes/bb"}, {},
                                  {"notes/bb/02.md": "No heading", "notes/bb/01.md": "Intro.\n\n# Boot\n\nFirst.", "notes/bb/build.py": "def main():\n    pass\n"})
         self.assertEqual(list(texts), ["Boot", "02"], "in file order, by heading, and not the script that built it")
+
+    def test_notes_are_credited_to_the_umbrella_their_part_links_to(self) -> None:
+        self.notes_texts({"html": "html/code.html"},
+                         {"code.pdf": {"sections": [["Start", "n/0.md", ""], ["1. Join: guide", "n/1.md", ""], ["1. Join: code", "n/1.c", ""], ["2. Sort", "n/2.py", ""], ["3. Ideas", "n/3.md", ""]]}},
+                         {"n/0.md": "Read this first.", "n/1.md": "On [joins](joins.html#a).", "n/1.c": "int lock(void)\n{\n\treturn 0;\n}\n",
+                          "n/2.py": "# See other-joins.html#a and joins.html#gone\ndef two():\n    return 2\n", "n/3.md": "joins.html#a"})
+        reg = registry()
+        reg["items"].append({"id": "code", "kind": "notes", "pairs": "joins", "title": "Notes", "html": "html/code.html"})
+        with tempfile.TemporaryDirectory() as out:
+            write_shared(self.study, reg, out)
+            (notes,) = json.loads(read(os.path.join(out, "pack.json")))["code"]
+        self.assertEqual({name: a["umbrella"] for name, a in notes["about"].items()},
+                         {"Start": None, "1. Join: guide": "joins#a", "lock": "joins#a", "two": None, "3. Ideas": "joins#a"})
+        self.assertEqual(notes["about"]["lock"]["view"], "s03-1")
+        shared = lambda page: json.loads(page_block(self.study, reg, page).split("window.PACK=")[1].split("</script>")[0].replace("<\\/", "</"))
+        self.assertEqual((shared("code")["pairs"], shared("code")["views"]), ("joins", {"s02-1": "joins#a", "s03-1": "joins#a", "s05-3": "joins#a"}))
+        self.assertNotIn("views", shared("joins"))
+        self.assertTrue(shared("hub")["topics"][0]["sections"][0]["code"])
+
+    def test_a_file_is_on_the_first_umbrella_it_links_to_unless_it_links_to_most(self) -> None:
+        umbrellas = [f"t#{x}" for x in "abcde"]
+        links = lambda ids: " ".join(f"t.html#{x}" for x in ids)
+        self.assertEqual(linked_umbrella(links("xba"), "t", umbrellas), "t#b")
+        self.assertIsNone(linked_umbrella(links("bac"), "t", umbrellas))
+        self.assertEqual(linked_umbrella(links("ba"), "t", umbrellas[:2]), "t#b", "two links are never an overview")
+        self.assertIsNone(linked_umbrella("Nothing.", "t", umbrellas))
 
     def test_a_function_keeps_the_idea_written_above_it(self) -> None:
         c = "/* ---- lock  (src/a.c:9)\n * IDEA Take the lock.\n *      Then check. */\nint lock(void)\n{\n\treturn 0;\n}\n\n/* ---- bare  (src/a.c:20) */\nint bare(void)\n{\n\treturn 1;\n}\n"

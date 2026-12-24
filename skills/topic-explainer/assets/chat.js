@@ -5,7 +5,7 @@ import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
 import { askingOrder, startSection, parseCommand, levelOf } from './lib/tutor.js';
 import { planStep, keepLive } from './lib/step.js';
-import { packTools, whyAsked, findSection } from './lib/pack.js';
+import { packTools, whyAsked, findSection, codeNamed } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
 import { renderProse, inline, escapeHtml } from './lib/prose.js';
 import { renderLevelChange } from './lib/levels.js';
@@ -58,7 +58,8 @@ export async function startChat(app) {
   const notes = () => docs.get('chat').notes ?? topics.map(t => t.diagnostic).filter(Boolean).join('\n');
   // The notes as Claude gets them: the reader's text, plus what is still going wrong.
   const notesForModel = () => [notes(), ...app.tutor().misconceptions.filter(m => !m.fixed).map(m => `- ${titleOf(m.node)}: ${m.text}`)].filter(Boolean).join('\n');
-  const ctx = () => ({ order: askingOrder(sections, { topic: app.topicId, ticks: app.ticks() }), sections });
+  const inView = () => { const { ref, umbrella } = app.here(); return ref ?? umbrella; };
+  const ctx = () => ({ order: askingOrder(sections, { topic: app.openTopic, ticks: app.ticks() }), sections });
 
   wireOpening();
   wireResize();
@@ -92,7 +93,7 @@ export async function startChat(app) {
   // Everything that follows from whether the tutor has a question open.
   function paintOpen() {
     const { pending } = app.tutor();
-    const first = app.tutorMode && startSection(app.tutor(), app.here().ref, ctx());
+    const first = app.tutorMode && startSection(app.tutor(), inView(), ctx());
     $('[data-empty]').hidden = thread.childElementCount > 0;
     input.placeholder = pending ? 'Answer or ask…' : 'Ask…';
     input.setAttribute('aria-label', input.placeholder);
@@ -102,8 +103,9 @@ export async function startChat(app) {
     about.innerHTML = pending ? `Asking about: ${sectionLinks(pending)}` : first ? `Starts with: ${sectionLink(first)}` : '';
     about.hidden = !about.innerHTML;
   }
-  function sectionLink(ref) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(titleOf(ref))}</a>`; }
+  function sectionLink(ref) { return linkTo({ ref, title: titleOf(ref) }); }
   function sectionLinks({ node, partner }) { return [node, partner].filter(Boolean).map(sectionLink).join(' and '); }
+  function linkTo({ ref, title }) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(title)}</a>`; }
 
   // The panel's width: dragged on its left edge or set with the arrow keys there, kept within what
   // leaves the reading column usable, and remembered in this browser.
@@ -270,7 +272,7 @@ export async function startChat(app) {
     } else if (entry.role === 'level') {
       el.innerHTML = renderLevelChange(entry, titleOf(entry.node));
     } else if (entry.reread) {
-      el.innerHTML = `Worth rereading: ${entry.reread.map(r => `<a href="${escapeHtml(app.href(r.ref))}">${escapeHtml(r.title)}</a>`).join(', ')}`;
+      el.innerHTML = `Worth rereading: ${entry.reread.map(linkTo).join(', ')}`;
     } else {
       el.innerHTML = inline(escapeHtml(entry.content));
     }
@@ -291,11 +293,13 @@ export async function startChat(app) {
     if (text) el.querySelector('[data-status-text]').textContent = text;
   }
 
-  // Under a tutor message, the section or two its question is on; under an answer, what it drew on.
-  function setMeta(el, { sources: used = [], tier, note, node, partner }) {
+  // Under a tutor message, the section or two its question is on and the code it names; under an
+  // answer, what it drew on.
+  function setMeta(el, { sources: used = [], tier, note, node, partner, code = [] }) {
     const meta = el.querySelector('[data-meta]');
     const parts = [];
     if (node) parts.push(`On ${sectionLinks({ node, partner })}`);
+    if (code.length) parts.push(`Code: ${code.map(linkTo).join(', ')}`);
     if (used.length) parts.push(escapeHtml(`Sources: ${used.join(' · ')}`));
     if (note) parts.push(escapeHtml(note));
     else if (tier && !node) parts.push(escapeHtml(tierLabel(tier)));
@@ -417,7 +421,8 @@ export async function startChat(app) {
       const notes = [];
       if (modelTierApplied && modelTierApplied !== tier) notes.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
       if (truncated) notes.push('Cut short: ask for less at a time');
-      const reply = { role: 'assistant', content: text, node: step.node, partner: step.partner, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
+      const code = step.node ? codeNamed(pack, [step.node, step.partner].filter(Boolean), text) : [];
+      const reply = { role: 'assistant', content: text, node: step.node, partner: step.partner, code, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
       for (const n of step.above) addTurn(n, { before: answerEl });
       setMeta(answerEl, reply);
       for (const n of step.below) addTurn(n);
@@ -492,6 +497,6 @@ export async function startChat(app) {
       const { pending } = app.tutor();
       if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending) }); return; }
     }
-    return say({ action, ref: app.here().ref }, said);
+    return say({ action, ref: inView() }, said);
   }
 }

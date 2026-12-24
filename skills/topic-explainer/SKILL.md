@@ -268,7 +268,8 @@ files to the bundle artifact and relink with studypack's
 The page is the reference and the chat is how the reader studies. On "Quiz me" Claude asks one
 question at a time, starting with the topic on screen, then the ticked ones, then the rest in page
 order, then the rest of the pack. A question is about a top-level section with everything under it, and
-Claude picks what to ask within that, knowing what it asked before. Code decides what counts as a right answer's evidence, when a level moves
+Claude picks what to ask within that, knowing what it asked before. Where a pack's code notes are on
+that section, the question may be about the code. Code decides what counts as a right answer's evidence, when a level moves
 and what comes next; Claude grades one answer into JSON and words the next message. A wrong answer
 gets a narrower question, the third miss an explanation and one re-test. The reader can skip, ask why
 a question is asked, ask for an example or the answer, change the difficulty, or name a section, from

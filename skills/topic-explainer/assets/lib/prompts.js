@@ -91,10 +91,14 @@ function directiveFor(move, { title = '', titleOf = (id) => id, weak = [], answe
 
 const notesBlock = (notes) => notes ? `\n\n--- YOUR NOTES ON THE LEARNER (they can see and edit these) ---\n${notes}\n--- END OF NOTES ---` : '';
 
+// What the code notes hold on the section, for asking and for grading alike.
+const codeBlock = (code) => code ? `--- ITS CODE NOTES (page | function or section | file:line) ---\n${code}\n--- END OF CODE NOTES ---\n`
+  + 'Questions may be about this code as well as the idea: what a function does, why it is written that way, what breaks if a line changes, how the code differs from the paper. Read a function or section with read_code before you ask about it or grade an answer on it, and name the function in backticks.' : '';
+
 // Turn list for one tutor message. Same shape and caps as Ask: a standing lead turn with the
 // instructions, the section the NEXT question is about and the source index; the trimmed thread;
 // then the learner's message with the page's direction and any retrieved excerpts. `target` and
-// `answered` are { title, text }.
+// `answered` are { title, text, code }; only the target's code is listed.
 export function tutorTurns(target, history, learnerText, move, {
   catalog = '', excerpts = '', difficulty = 0, answered = null, notes = '',
   titleOf = (id) => id, weak = [], answer = '', seed = '', asked = [], maxBytes = promptBudget(),
@@ -105,24 +109,25 @@ export function tutorTurns(target, history, learnerText, move, {
   const direction = `--- TUTOR DIRECTION (from the page, not the learner) ---\n`
     + `${moveDirective(move, { title: target.title, titleOf, weak, answer, seed, asked })}\n`
     + `Difficulty: ${DIFFICULTY_NOTES[difficulty] ?? DIFFICULTY_NOTES[0]}\n--- END OF DIRECTION ---`;
-  return fitTurns(({ history, excerpts, context }) => {
+  return fitTurns(({ history, excerpts, code, context }) => {
     const lead = {
       role: 'user',
-      content: `${TUTOR_INSTRUCTIONS}${notesBlock(notes)}\n\n--- THE SECTION ---\n${context}\n--- END OF SECTION ---${side}`
+      content: `${TUTOR_INSTRUCTIONS}${notesBlock(notes)}\n\n--- THE SECTION ---\n${context}\n--- END OF SECTION ---`
+        + (code ? `\n\n${codeBlock(code)}` : '') + side
         + (catalog ? `\n\n--- SOURCES (index, label, url) ---\n${catalog}\n--- END OF SOURCES ---` : ''),
     };
     const tail = [String(learnerText ?? '').slice(0, MAX_ANSWER_CHARS), direction,
       excerpts ? `--- SOURCE EXCERPTS ---\n${excerpts.slice(0, TUTOR_EXCERPT_CHARS)}\n--- END OF EXCERPTS ---` : '']
       .filter(Boolean).join('\n\n');
     return [lead, ...history, { role: 'user', content: tail }];
-  }, { history: trimHistory(history, TUTOR_HISTORY_TURNS), excerpts, context: target.text }, maxBytes);
+  }, { history: trimHistory(history, TUTOR_HISTORY_TURNS), excerpts, code: target.code, context: target.text }, maxBytes);
 }
 
 // The grading call. Its only output is a small JSON object, read by validateAssessment, readIntent
 // and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere;
 // in a pack too large for one prompt it is cut short, and list_pack has the rest.
 export function gradePrompt(section, question, answer, { kind = 'check', paired = false, sections = '', notes = '', maxBytes = promptBudget() } = {}) {
-  return fitTurns(({ excerpts, context }) => [{ role: 'user', content: [
+  return fitTurns(({ excerpts, code, context }) => [{ role: 'user', content: [
     'You are grading one answer in a tutoring session on the section below. Be strict: levels are earned.',
     'Reply with only a JSON object: {"intent": "answer" | "question" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
     '- "intent": "answer" unless the message is not an answer but a question of their own that they want answered ("question"; an attempt worded as a question is still an "answer"), a request to move on ("skip"), or to be asked about another section ("redirect:" and that section\'s ref from the list or list_pack, copied exactly).',
@@ -139,9 +144,10 @@ export function gradePrompt(section, question, answer, { kind = 'check', paired 
     'Judge against the section, its model answer and, where the question is about code, the real code read with read_code. Do not use outside knowledge to mark an answer wrong.',
     notesBlock(notes).trim(),
     `--- SECTION ---\n${context}\n--- END OF SECTION ---`,
+    codeBlock(code),
     paired ? 'The question connects the two sections above. Judge it against both.' : '',
     excerpts ? `--- SECTIONS (ref, title) ---\n${excerpts}\n--- END OF SECTIONS ---` : '',
     `TUTOR'S MESSAGE (ends with the question):\n${String(question ?? '').slice(-3000)}`,
     `LEARNER'S ANSWER: ${String(answer ?? '').slice(0, MAX_ANSWER_CHARS)}`,
-  ].filter(l => l !== '').join('\n') }], { excerpts: sections, context: section.text }, maxBytes)[0].content;
+  ].filter(l => l !== '').join('\n') }], { excerpts: sections, code: section.code, context: section.text }, maxBytes)[0].content;
 }

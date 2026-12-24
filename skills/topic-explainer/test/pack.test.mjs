@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createPack, outline, packTools, sectionText, backgroundFor, whyAsked, findSection } from '../assets/lib/pack.js';
+import { createPack, outline, packTools, sectionText, backgroundFor, whyAsked, findSection, material, codeNamed } from '../assets/lib/pack.js';
 import { upgrade } from '../assets/lib/schema.js';
 import { parseCommand } from '../assets/lib/tutor.js';
 
@@ -14,7 +14,8 @@ function pack(edit = () => {}) {
   const other = { id: 'other', ...upgrade(doc()), meta: { title: 'Other topic', claimSummary: 'One. Two.' } };
   return createPack({
     topics: [topic, other],
-    code: [{ page: 'notes', title: 'My code', topic: 'attention', texts: { softmax: 'def softmax(x): ...', 'Masks, and why': 'A mask hides the future.' } }],
+    code: [{ page: 'notes', title: 'My code', topic: 'attention', texts: { softmax: 'def softmax(x): ...', 'Masks, and why': 'A mask hides the future.' },
+      about: { softmax: { view: 's02-attn', umbrella: A }, 'Masks, and why': { view: 's03-masks', umbrella: null } } }],
     sources: [{ label: 'Paper', url: 'https://x.org', text: 'The softmax saturates when the logits grow large.' }],
   });
 }
@@ -72,6 +73,25 @@ test('long material is cut in the parts, never in the umbrella\'s own text', () 
   assert.equal(text.match(/own /g).length, 3000);
   assert.match(text, /SECTION: Long 1[\s\S]*SECTION: Long 2/);
   assert.ok(text.length < 26000, `${text.length}`);
+});
+
+test('a question\'s material lists the code credited to its umbrella, one line each, and the code a message names has a link', () => {
+  const about = (view, umbrella) => ({ view, umbrella });
+  const p = createPack({
+    topics: [{ id: 'attention', ...doc() }],
+    code: [{ page: 'notes', title: 'My code', topic: 'attention', texts: {
+      softmax: '/* ---- softmax  (attn.c:12)\n * IDEA Scores to weights. */\nint softmax(void) {}',
+      'The switch': '/*\n * PART 3\n */\n/* ====== run.S:86  enter_run: in and out ====== */\nENTRY(enter_run)\n/* ====== run.S:90  Traps, and more ====== */',
+      'The guide': '# Guide', elsewhere: '# ---- elsewhere  (b.py:3)\n',
+    }, about: { softmax: about('s02-attn', A), 'The switch': about('s03-switch', A), 'The guide': about('s01-guide', A), elsewhere: about('s04-b', null) } }],
+  });
+  const lines = ['notes | softmax | attn.c:12', 'notes | The switch | enter_run run.S:86; Traps, and more run.S:90', 'notes | The guide'].join('\n');
+  assert.equal(material(p, { node: A }).code, lines);
+  assert.equal(material(p, { node: 'attention#multi-head' }).code, lines, 'a part has its umbrella\'s');
+  assert.equal(material(p, { node: 'attention#prereq-dot-product' }).code, '');
+  assert.deepEqual(codeNamed(p, [A], 'Why does `enter_run(vcpu)` call `softmax`, and not `elsewhere` or softmaxes?'),
+    [{ ref: 'notes#s02-attn', title: 'softmax' }, { ref: 'notes#s03-switch', title: 'enter_run' }]);
+  assert.deepEqual(codeNamed(p, [A], 'Why is softmax slow?'), [], 'a plain word is not a function named');
 });
 
 test('a missed section points at the background it assumes, in this topic or another', () => {

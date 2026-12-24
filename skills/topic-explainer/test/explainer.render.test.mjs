@@ -255,7 +255,9 @@ test('a topic on the hub shows each section as n/5, linked and named, then its b
 });
 
 test('an opened topic names each section, with its bar, the goal mark and its level', () => {
-  const [first, second] = renderTopicRows([row(4), row(1, { title: 'B <i>' })], (ref) => `page.html#${ref}`).split('</li>');
+  const [first, second] = renderTopicRows([row(4), row(1, { title: 'B <i>', code: true })], (ref) => `page.html#${ref}`).split('</li>');
+  assert.match(second, /^<li [^>]* data-code>/);
+  assert.doesNotMatch(first, /data-code/);
   assert.match(first, new RegExp(`class="is-confirmed"[^>]*><a href="page.html#t#${A}">Attention</a>[\\s\\S]*--goal:80%[\\s\\S]*width:80%[\\s\\S]*<b>4</b>/5`));
   assert.match(second, /class=""[^>]*><a [^>]*>B &lt;i&gt;<\/a>[\s\S]*width:20%[\s\S]*<b>1<\/b>\/5/);
 });

@@ -44,9 +44,9 @@ export function renderTopicLevels(rows, href) {
   return `<span class="cells">${cells}</span>${renderMeter(rows)}`;
 }
 
-// The same sections named, one row each, for when the topic is opened.
+// The same sections named, one row each, for when the topic is opened; `code` marks one with code notes.
 export function renderTopicRows(rows, href) {
-  return rows.map(r => `<li class="${r.level >= TARGET_LEVEL ? 'is-confirmed' : ''}" data-cell="${escapeHtml(r.ref)}"><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>`
+  return rows.map(r => `<li class="${r.level >= TARGET_LEVEL ? 'is-confirmed' : ''}" data-cell="${escapeHtml(r.ref)}"${r.code ? ' data-code' : ''}><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>`
     + `<span class="level-bar" style="--goal:${100 * TARGET_LEVEL / MAX_LEVEL}%"><i style="width:${100 * r.level / MAX_LEVEL}%"></i></span><span><b>${r.level}</b>/${MAX_LEVEL}</span></li>`).join('');
 }
 

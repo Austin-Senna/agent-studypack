@@ -86,6 +86,26 @@ test('grading fits the prompt budget however many sections the pack has, and kee
   assert.match(calls[0].input, /--- SECTION ---[\s\S]*Scaled dot-product attention[\s\S]*--- SECTIONS[^\n]*\nt#[\s\S]*LEARNER'S ANSWER: My answer$/);
 });
 
+test('both calls list the code of the umbrella and say questions may be about it, and it is cut before the section is', async () => {
+  const texts = Object.fromEntries(Array.from({ length: 200 }, (_, i) => [`fn_${i}`, `/* ---- fn_${i}  (attn.c:${i + 1}) */\nint fn_${i}(void) {}`]));
+  const about = Object.fromEntries(Object.keys(texts).map(name => [name, { view: 's01-attn', umbrella: A }]));
+  const withCode = createPack({ topics: [{ ...doc, id: 't' }], code: [{ page: 'notes', title: 'Code', topic: 't', texts, about }] });
+  const both = async (maxBytes) => {
+    const { calls, turns } = await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'wrong' }], pack: withCode, maxBytes });
+    return [calls[0].input, turns[0].content];
+  };
+  for (const prompt of await both()) {
+    assert.match(prompt, /--- END OF SECTION ---[\s\S]*notes \| fn_0 \| attn\.c:1\n[\s\S]*fn_199[\s\S]*about this code as well as the idea/);
+    assert.doesNotMatch(prompt, /int fn_0/, 'the text is read with read_code');
+  }
+  const full = pack.byRef.get(A).node.spiral.formal.slice(-40);
+  for (const prompt of await both(8500)) {
+    assert.ok(prompt.includes(full), 'the section is whole');
+    assert.doesNotMatch(prompt, /fn_199/);
+  }
+  for (const prompt of (await step(asking(A), { action: 'answer' }, { verdicts: [{ result: 'wrong' }] })).turns) assert.doesNotMatch(prompt.content, /CODE NOTES/);
+});
+
 test('what changed elsewhere during the reply is kept, unless this turn changed it too', () => {
   const at = (a, b) => createTutor({ skills: { [A]: { level: a }, [B]: { level: b } } });
   const kept = keepLive(at(2, 1), at(1, 1), at(3, 3));

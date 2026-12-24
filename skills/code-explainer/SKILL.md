@@ -74,6 +74,13 @@ file's intro comment.
   `read_code`: each function whole, with its IDEA block and end-of-line notes, and each `.md` or `.txt`
   section under its title, up to 24,000 characters. Assembly and macros are not sliced, and two
   functions or sections with one name on a page keep only the last.
+- Link each part to the umbrella it is about: `<topic>.html#<umbrella id>`, the paired topic's top-level
+  section, in the part's guide. The first such link in a file credits it, and every section of the
+  same part, to that umbrella: the tutor asks about that code there, and "Quiz me" on that section starts
+  there. A file that links to more than half of the topic's umbrellas counts as an overview and is
+  credited to none.
+- Head each function `---- name  (file:line)` and each assembly routine `====== file:line  name: what it is ======`:
+  the tutor's list of the code, and its link back to it, come from those lines.
 - A page built without `books.json` also needs `"src": "<folder>"` on its item: the tutor gets the `.md`
   and `.txt` files in it, in file order, each under its first `# ` heading.
 - A system with no public code can still have a notes page: a step-by-step walk through the paper's

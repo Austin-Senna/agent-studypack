@@ -10,7 +10,8 @@ export function createApp() {
   const bundle = window.PACK ?? null; // written into every bundle page by studypack's nav.py
   const doc = window.NODES ? upgrade(window.NODES) : null;
   const slug = doc?.meta?.slug ?? 'explainer';
-  const topicId = doc ? bundle?.page ?? slug : null;
+  const page = bundle?.page ?? slug;
+  const topicId = doc ? page : null;
   const topics = bundle?.topics ?? [outline(topicId, doc)];
   const key = bundle?.key ?? slug;
   const topicIds = topics.map(t => t.id);
@@ -35,9 +36,11 @@ export function createApp() {
   if (bundle) syncPageTicks(docs, `sp-done:${key}:`);
   addEventListener('storage', (e) => { if (e.key?.startsWith(`topic-explainer:${key}:`)) docs.reload(); });
   connectDb(docs);
+  if (!doc) addEventListener('hashchange', () => dispatchEvent(new Event('section-change')));
 
   return {
     doc, topicId, topics, docs, loadPack,
+    openTopic: topicId ?? bundle?.pairs, // code notes belong to the topic they pair
     title: bundle?.title ?? doc?.meta?.title ?? '',
     tutorMode: window.TUTOR !== 'off' && topics.some(t => t.sections.length), // no umbrella, nothing to quiz on or level
     tutor: () => readTutor(docs, topics),
@@ -48,11 +51,18 @@ export function createApp() {
       for (const detail of changes) document.dispatchEvent(new CustomEvent('level-change', { detail }));
     },
     rows: (topicId) => skillRows(readTutor(docs, topics), topics.find(t => t.id === topicId).sections),
-    href: (ref) => ref.startsWith(`${topicId}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
-    // What the reader has open; the topic page replaces this with the section in view.
-    here: () => ({ ref: null, title: document.title, text: (document.querySelector('.view.on, main') ?? document.body).innerText.slice(0, 8000) }),
+    href: (ref) => ref.startsWith(`${page}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
+    // What the reader has open; the topic page replaces this with the section in view. On code notes,
+    // `umbrella` is what the section in view is credited to.
+    here: () => ({ ref: null, umbrella: umbrellaInView(bundle?.views ?? {}), title: document.title, text: (document.querySelector('.view.on, main') ?? document.body).innerText.slice(0, 8000) }),
     quizMe: null, // set by the chat once it can ask
   };
+}
+
+// A notes page of one section shows it without a view around it.
+function umbrellaInView(views) {
+  const open = document.querySelector('.view.on');
+  return open ? views[open.dataset.v] : Object.values(views)[0];
 }
 
 // Topic pages and the hub have the button in their markup; code notes, mocks and sources do not.

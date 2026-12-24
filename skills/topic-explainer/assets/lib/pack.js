@@ -1,6 +1,6 @@
 // The pack as the chat reads it: every topic's sections, the code notes' functions and prose, and the sources.
 // Claude reaches it through page tools, so a pack can be any size without filling the prompt.
-import { linearOrder, descendantsOf } from './tree.js';
+import { linearOrder, ancestorsOf, descendantsOf } from './tree.js';
 import { roleOf, isUmbrella, umbrellas } from './schema.js';
 import { placement, diagnosticLine } from './tutor.js';
 import { nodeContext } from './ask.js';
@@ -26,7 +26,31 @@ export function outline(id, doc) {
 export function createPack({ topics, code = [], sources = [] }) {
   const sections = topics.flatMap(topic => linearOrder(topic.nodes)
     .map(node => ({ ref: `${topic.id}#${node.id}`, title: node.title, topic, node })));
-  return { topics, code, sources, sections, chunks: chunkSources(sources), byRef: new Map(sections.map(s => [s.ref, s])) };
+  const codeTexts = code.flatMap(({ page, texts, about }) => Object.entries(texts).map(([name, text]) =>
+    ({ page, name, ref: `${page}#${about[name].view}`, umbrella: about[name].umbrella, routines: routinesIn(text) })));
+  return { topics, code, codeTexts, sources, sections, chunks: chunkSources(sources), byRef: new Map(sections.map(s => [s.ref, s])) };
+}
+
+// The functions and assembly routines a notes text holds, read from the headers the notes are written
+// with: "---- name  (file:line)" and "====== file:line  name: what it is ======".
+function routinesIn(text) {
+  const headers = text.matchAll(/^(?:\/\*|\/\/|#) (?:---- (\S+)  \((\S+:\d+)\)|={6,} (\S+:\d+)  (.+?)(?:: | =))/gm);
+  return [...headers].map(([, fn, at, start, routine]) => ({ name: fn ?? routine, at: at ?? start }));
+}
+
+// The code notes credited to the umbrellas these sections are in.
+function codeOf(pack, refs) {
+  const umbrellaRefs = refs.map((ref) => {
+    const { topic, node } = pack.byRef.get(ref);
+    return `${topic.id}#${(ancestorsOf(topic.nodes, node.id)[0] ?? node).id}`;
+  });
+  return pack.codeTexts.filter(t => umbrellaRefs.includes(t.umbrella));
+}
+
+// The code a tutor message names in backticks, each with its place on the notes page.
+export function codeNamed(pack, refs, message) {
+  const named = new Set([...message.matchAll(/`([^`\s(]+)(?:\([^`]*\))?`/g)].map(m => m[1]));
+  return codeOf(pack, refs).flatMap(t => t.routines.filter(r => named.has(r.name)).map(r => ({ ref: t.ref, title: r.name })));
 }
 
 // A section as Claude reads it: its text and model answer, then the same for each section under it.
@@ -42,10 +66,15 @@ export function sectionText(pack, ref, max = MAX_MATERIAL_CHARS) {
 }
 
 // What a question is on, as Claude reads it: its section, then the partner when it needs two, each
-// within its part of the cap.
+// within its part of the cap, and one line for each of their code notes (read_code gives the text).
 export function material(pack, { node, partner }) {
   const refs = [node, partner].filter(Boolean);
-  return { title: pack.byRef.get(node).title, text: refs.map(ref => sectionText(pack, ref, MAX_MATERIAL_CHARS / refs.length)).join('\n\n') };
+  const code = codeOf(pack, refs).map(({ page, name, routines }) =>
+    `${page} | ${name}${routines.length ? ` | ${routines.map(r => r.name === name ? r.at : `${r.name} ${r.at}`).join('; ')}` : ''}`);
+  return {
+    title: pack.byRef.get(node).title, code: code.join('\n'),
+    text: refs.map(ref => sectionText(pack, ref, MAX_MATERIAL_CHARS / refs.length)).join('\n\n'),
+  };
 }
 
 // Where to reread after a miss: the background sections that introduce what this one assumes.

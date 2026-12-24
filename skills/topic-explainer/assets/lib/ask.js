@@ -109,22 +109,23 @@ export function turnsBytes(turns) {
 
 // Shrink one call until it fits the byte budget, giving up what matters least first: the oldest
 // exchange (dropping to the next user turn, so the list still starts on one), then the retrieved
-// excerpts by halves, then the tail of the section text. The instructions and the new message are
-// never cut. `build` turns the three parts into a turn list.
-export function fitTurns(build, { history = [], excerpts = '', context = '' }, maxBytes) {
-  let turns = build({ history, excerpts, context });
+// excerpts by halves, then the list of code the same way, then the tail of the section text. The
+// instructions and the new message are never cut. `build` turns the parts into a turn list.
+export function fitTurns(build, { history = [], excerpts = '', code = '', context = '' }, maxBytes) {
+  let turns = build({ history, excerpts, code, context });
   while (turnsBytes(turns) > maxBytes && history.length) {
     history = history.slice(1);
     while (history.length && history[0].role !== 'user') history = history.slice(1);
-    turns = build({ history, excerpts, context });
+    turns = build({ history, excerpts, code, context });
   }
-  while (turnsBytes(turns) > maxBytes && excerpts) {
-    excerpts = excerpts.length < 400 ? '' : excerpts.slice(0, Math.floor(excerpts.length / 2));
-    turns = build({ history, excerpts, context });
+  const halve = (text) => text.length < 400 ? '' : text.slice(0, Math.floor(text.length / 2));
+  while (turnsBytes(turns) > maxBytes && (excerpts || code)) {
+    if (excerpts) excerpts = halve(excerpts); else code = halve(code);
+    turns = build({ history, excerpts, code, context });
   }
   while (turnsBytes(turns) > maxBytes && context.length > 1000) {
     context = context.slice(0, Math.floor(context.length * 0.75));
-    turns = build({ history, excerpts, context });
+    turns = build({ history, excerpts, code, context });
   }
   return turns;
 }

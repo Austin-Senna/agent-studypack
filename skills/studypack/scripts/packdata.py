@@ -2,13 +2,15 @@
 
 build.mjs --pack writes a topic.json beside each topic page. The outlines go into every page, so the
 hub and the sidebar can show levels at once; pack.json holds the sections, the code notes' functions
-and prose, and the source texts, and the chat fetches it when it is first used.
+and prose, and the source texts, and the chat fetches it when it is first used. Code notes have no
+levels of their own: each of their sections is credited to an umbrella of the topic they pair.
 """
 import json
 import os
 import re
 import subprocess
 import sys
+from typing import Optional
 
 from registry import course_key, explainers
 
@@ -17,6 +19,7 @@ ASSETS = os.path.join(HERE, "..", "..", "topic-explainer", "assets")
 sys.path.insert(0, os.path.join(HERE, "..", "..", "code-explainer", "scripts"))
 
 from codeslice import Slicer  # noqa: E402
+from topdf import view_id  # noqa: E402
 
 
 def item_dir(study: str, item: dict) -> str:
@@ -35,7 +38,14 @@ def page_block(study: str, reg: dict, page: str) -> str:
     outlines = [t["outline"] for t in topics(study, reg)]
     if not outlines:
         return ""
+    notes = note_sections(study, reg)
+    with_code = {s["umbrella"] for found in notes.values() for s in found if not s["path"].endswith(".md")}
+    for section in (s for o in outlines for s in o["sections"]):
+        section["code"] = section["ref"] in with_code
     data = {"key": course_key(reg), "title": reg.get("course", ""), "page": page, "topics": outlines}
+    if page in notes:   # where "Quiz me" starts: on the umbrella of the section in view, else in the paired topic
+        data["pairs"] = next(i.get("pairs") for i in reg["items"] if i["id"] == page)
+        data["views"] = {s["view"]: s["umbrella"] for s in notes[page] if s["umbrella"]}
     embedded = json.dumps(data).replace("</", "<\\/")
     return (f'<link rel="stylesheet" href="study.css"><script>window.PACK={embedded}</script>'
             '<script src="study.js" defer></script>')
@@ -61,14 +71,12 @@ def sliced(path: str) -> dict:
     return out
 
 
-def prose(path: str, title: str) -> dict:
-    """{heading: text} for one prose section; without a title, its first # heading or its file name."""
+def prose(path: str) -> str:
+    """The text of one prose section, up to the cap."""
     text = open(path, encoding="utf-8").read()
-    heading = re.search(r"^# (.+)", text, re.M)
-    name = title or (heading[1] if heading else os.path.splitext(os.path.basename(path))[0])
     if len(text) > MAX_PROSE:
         print(f"{path}: the tutor gets the first {MAX_PROSE} of its {len(text)} characters; split it to give it the rest")
-    return {name: text[:MAX_PROSE]}
+    return text[:MAX_PROSE]
 
 
 def note_files(study: str, item: dict, books: dict) -> list:
@@ -81,20 +89,58 @@ def note_files(study: str, item: dict, books: dict) -> list:
     return [(title, rel) for title, rel, *_ in book["sections"]]
 
 
-def code_notes(study: str, reg: dict) -> list:
-    """What the tutor can read of each code notes page, by name: whole functions and prose sections."""
+def linked_umbrella(text: str, topic: str, umbrellas: list) -> Optional[str]:
+    """The umbrella a notes file is on: the first one of the paired topic it links to
+    (`<topic>.html#<umbrella>`). A file that links to most of them is an overview, on none."""
+    refs = [f"{topic}#{id}" for id in re.findall(rf"(?<![\w-]){re.escape(topic)}\.html#([\w-]+)", text)]
+    linked = [r for r in refs if r in umbrellas]
+    overview = len(set(linked)) > max(2, len(umbrellas) / 2)
+    return linked[0] if linked and not overview else None
+
+
+def note_sections(study: str, reg: dict) -> dict:
+    """{notes page id: [{"title", "path", "view", "umbrella"}]}, in page order. The view is the section's
+    address on its page. A file with no umbrella of its own takes that of its part, the sections titled
+    "<part>: <label>" with it; so a guide's link covers the code beside it."""
     listed = os.path.join(study, "books.json")
     books = json.load(open(listed, encoding="utf-8"))["books"] if os.path.exists(listed) else {}
     books = {pdf.removesuffix(".pdf"): b for pdf, b in books.items()}
-    out = []
+    umbrellas = {t["outline"]["id"]: [s["ref"] for s in t["outline"]["sections"]] for t in topics(study, reg)}
+    out = {}
     for item in (i for i in reg["items"] if i["kind"] == "notes"):
-        texts = {}
-        for title, rel in note_files(study, item, books):
+        topic = item.get("pairs", "")
+        found, parts = [], {}
+        for n, (title, rel) in enumerate(note_files(study, item, books), 1):
             path = os.path.join(study, rel)
-            if os.path.exists(path):
-                texts |= prose(path, title) if os.path.splitext(rel)[1] in PROSE else sliced(path)
+            if not os.path.exists(path):
+                continue
+            text = open(path, encoding="utf-8").read()
+            if not title:
+                heading = re.search(r"^# (.+)", text, re.M)
+                title = heading[1] if heading else os.path.splitext(os.path.basename(path))[0]
+            umbrella = linked_umbrella(text, topic, umbrellas.get(topic, []))
+            if umbrella:
+                parts.setdefault(title.partition(": ")[0], umbrella)
+            found.append({"title": title, "path": path, "view": view_id(n, rel), "umbrella": umbrella})
+        for s in found:
+            s["umbrella"] = s["umbrella"] or parts.get(s["title"].partition(": ")[0])
+        out[item["id"]] = found
+    return out
+
+
+def code_notes(study: str, reg: dict) -> list:
+    """What the tutor can read of each code notes page, by name: whole functions and prose sections, and
+    `about` each its view on the page and its umbrella."""
+    out = []
+    items = {i["id"]: i for i in reg["items"]}
+    for page, sections in note_sections(study, reg).items():
+        texts, about = {}, {}
+        for s in sections:
+            found = {s["title"]: prose(s["path"])} if os.path.splitext(s["path"])[1] in PROSE else sliced(s["path"])
+            texts |= found
+            about |= {name: {"view": s["view"], "umbrella": s["umbrella"]} for name in found}
         if texts:
-            out.append({"page": item["id"], "title": item["title"], "topic": item.get("pairs"), "texts": texts})
+            out.append({"page": page, "title": items[page]["title"], "topic": items[page].get("pairs"), "texts": texts, "about": about})
     return out
 
 
