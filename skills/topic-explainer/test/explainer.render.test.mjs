@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { escapeHtml, renderProse } from '../assets/lib/prose.js';
 import { renderSidebar, renderNode, renderSection, renderRefs, renderMasthead, renderDiagram, stepIndex } from '../assets/lib/render.js';
-import { renderPanel, renderNotes, renderRecall, renderProgress, renderSaveSheet } from '../assets/lib/panel.js';
+import { renderPanel, renderProgress } from '../assets/lib/panel.js';
 import { renderLevel, renderLevelStrip, renderTopicLevels, renderTopicRows, renderMeter, renderLevelChange } from '../assets/lib/levels.js';
 import { buildRefs } from '../assets/lib/refs.js';
 import { buildTree } from '../assets/lib/tree.js';
@@ -321,7 +321,7 @@ test('the chat panel is one frame with both modes, the steering and a model pick
   assert.match(html, /<option value="complex" selected>Deep<\/option>/);
   assert.match(html, /class="chat-resize" data-chat-resize role="separator" aria-orientation="vertical"[^>]*tabindex="0"/);
   const plain = renderPanel({ tutor: false });
-  assert.ok(!plain.includes('data-mode="tutor"') && !plain.includes('data-sheet='));
+  assert.ok(!plain.includes('data-mode="tutor"') && !plain.includes('data-act="progress"'));
 });
 
 test('what the panel shows from the reader or the model is escaped', () => {
@@ -329,9 +329,4 @@ test('what the panel shows from the reader or the model is escaped', () => {
   const topics = [{ id: 't', title: 'T <i>', sections: [{ ref: 't#a', title: 'A <i>' }] }];
   const map = renderProgress(topics, tutor, (ref) => `#${ref}`);
   assert.match(map, /T &lt;i&gt;[\s\S]*A &lt;i&gt;[\s\S]*&lt;b&gt;/);
-  assert.match(renderNotes('<x>', tutor.misconceptions, () => 'A'), /&lt;x&gt;[\s\S]*&lt;b&gt;/);
-  assert.match(renderSaveSheet('<x>'), /&lt;x&gt;/);
-  const recall = renderRecall(topics, [{ node: 't#a', q: 'Why <q>?', a: 'Because.' }]);
-  assert.match(recall, /<summary>Why &lt;q&gt;\?<\/summary><p>Because\.<\/p>/);
-  assert.doesNotMatch(recall, /<details[^>]*open/, 'the answer waits for a click');
 });

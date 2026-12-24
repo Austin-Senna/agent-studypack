@@ -1,7 +1,7 @@
-// The chat panel as HTML strings: the frame, and the views that open inside it.
+// The chat panel as HTML strings: the frame, and the progress view that opens inside it.
 import { QUICK_PROMPTS, MODEL_TIERS } from './ask.js';
 import { skillRows } from './tutor.js';
-import { escapeHtml, renderProse } from './prose.js';
+import { escapeHtml } from './prose.js';
 import { renderLevel, renderMeter } from './levels.js';
 
 const STEERING = [
@@ -12,7 +12,6 @@ const STEERING = [
   ['easier', 'Easier', ''],
   ['harder', 'Harder', ''],
 ];
-const SHEETS = [['progress', 'Progress'], ['notes', 'Notes'], ['recall', 'Recall'], ['save', 'Save state']];
 
 export function renderPanel({ tutor = true, tier = 'default' } = {}) {
   const tiers = MODEL_TIERS.map(t => `<option value="${t.id}"${t.id === tier ? ' selected' : ''}>${escapeHtml(t.label)}</option>`).join('');
@@ -24,11 +23,10 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
         <button type="button" data-mode="ask">Ask</button>
       </div>
       <div class="chat-actions">
+        ${tutor ? '<button class="chat-icon" type="button" data-act="progress" aria-expanded="false">Progress</button>' : ''}
         <button class="chat-icon" type="button" data-chat-clear title="Clear the conversation">Clear</button>
         <button class="chat-icon chat-close" type="button" data-chat-close aria-label="Collapse chat">×</button>
       </div>
-      ${tutor ? `<nav class="chat-sheets" aria-label="Tutor views">${SHEETS.map(([id, name]) =>
-        `<button type="button" data-sheet="${id}" aria-expanded="false">${name}</button>`).join('')}</nav>` : ''}
     </header>
     <p class="chat-about" data-chat-about></p>
     <div class="sheet" data-sheet-body hidden></div>
@@ -61,32 +59,4 @@ export function renderProgress(topics, tutor, href) {
       <ul class="map">${rows.map(r => `<li><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>${renderLevel(r)}
         <span>${escapeHtml(r.note || r.text)}</span></li>`).join('')}</ul>`;
   }).join('');
-}
-
-export function renderNotes(notes, misconceptions, titleOf) {
-  const items = misconceptions.map((m, i) => `<li${m.fixed ? ' class="is-fixed"' : ''}><span><b>${escapeHtml(titleOf(m.node))}</b> ${m.fixed ? 'fixed: ' : ''}${escapeHtml(m.text)}</span>
-    <button type="button" class="chat-icon" data-drop-note="${i}" aria-label="Remove">×</button></li>`).join('');
-  return `
-    <label class="sheet-note" for="tutor-notes">What the tutor knows about you. It reads this with every message; edit it freely.</label>
-    <textarea id="tutor-notes" data-notes rows="6">${escapeHtml(notes)}</textarea>
-    <h4>Sticking points</h4>
-    ${items ? `<ul class="sticking">${items}</ul>` : '<p class="sheet-note">None recorded yet.</p>'}`;
-}
-
-// Questions only, for a cold reread; each answer opens on a click.
-export function renderRecall(topics, recall) {
-  const groups = topics.map(t => [t, recall.filter(r => r.node.startsWith(`${t.id}#`))]).filter(([, list]) => list.length);
-  if (!groups.length) return '<p class="sheet-note">Every question the tutor grades is kept here with its model answer, for a cold reread later.</p>';
-  return groups.map(([t, list]) => `<h4>${escapeHtml(t.title)}</h4>${list.map(r =>
-    `<details class="recall"><summary>${escapeHtml(r.q)}</summary>${renderProse(r.a)}</details>`).join('')}`).join('');
-}
-
-export function renderSaveSheet(text) {
-  return `
-    <p class="sheet-note" data-save-status role="status">Keep this anywhere. It restores here, or in Claude Code after <code>/agent-studypack:socratic-tutor resume from:</code></p>
-    <textarea data-save-block readonly rows="10" aria-label="Saved tutor state">${escapeHtml(text)}</textarea>
-    <button class="btn" type="button" data-save-copy>Copy</button>
-    <h4>Restore</h4>
-    <textarea data-restore-block rows="4" aria-label="Paste a saved state" placeholder="Paste a saved state"></textarea>
-    <button class="btn" type="button" data-restore>Restore</button>`;
 }

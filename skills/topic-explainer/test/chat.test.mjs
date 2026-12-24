@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createApp } from '../assets/app.js';
 import { startChat } from '../assets/chat.js';
+import { createTutor, levelOf } from '../assets/lib/tutor.js';
 import { fakeClaude } from './fake-claude.mjs';
 
 // Just enough DOM to drive the real panel: an element answers every selector with one stable child.
@@ -93,4 +94,21 @@ test('a theme picked on one page reaches the others through the reader\'s own st
   await open({ stored: Object.fromEntries(claude.docs) }); // another page: nothing in its localStorage
   await new Promise(r => setTimeout(r, 0));
   assert.equal(document.documentElement.dataset.theme, 'dark');
+});
+
+test('typed "save state" prints a block that restores when pasted back, and progress opens on request', async () => {
+  const { app, panel, send, thread } = await open({});
+  const ref = `${doc().meta.slug}#multi-head`;
+  app.saveTutor(createTutor({ skills: { [ref]: { level: 3, covered: true } } }));
+  await send('save state');
+  const block = thread.children.at(-1).querySelector('[data-body]').innerHTML;
+  assert.match(block, /SAVE STATE:[\s\S]*3\/5/);
+  app.saveTutor(createTutor());
+  await send(block.replace(/<[^>]+>/g, ''));
+  assert.equal(levelOf(app.tutor(), ref), 3);
+  const sheet = panel.querySelector('[data-sheet-body]');
+  sheet.hidden = true; // as the markup has it
+  await send('show progress');
+  assert.equal(sheet.hidden, false);
+  assert.match(sheet.innerHTML, /data-level="3"/);
 });

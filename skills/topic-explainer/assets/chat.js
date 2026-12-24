@@ -10,7 +10,7 @@ import { packTools, sectionText, whyAsked, findSection } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
 import { renderProse, escapeHtml } from './lib/prose.js';
 import { renderLevelChange } from './lib/levels.js';
-import { renderPanel, renderProgress, renderNotes, renderRecall, renderSaveSheet } from './lib/panel.js';
+import { renderPanel, renderProgress } from './lib/panel.js';
 
 const WIDE = 1100; // px: from here the panel starts open, since the tutor is the main way to study
 const SAID = { start: 'Quiz me.', skip: 'Skip.', tell: 'Just tell me.', example: 'Show me an example.', harder: 'Harder.', easier: 'Easier.', why: 'Why this question?' };
@@ -64,7 +64,6 @@ export async function startChat(app) {
   wireOpening();
   wireResize();
   wireComposer();
-  wireSheets();
   restoreThread();
   paintMode();
  
@@ -221,50 +220,21 @@ export async function startChat(app) {
     }));
   }
 
-  // ---- The views over the thread: progress, notes, recall, save state ----
+  // ---- Progress, over the thread ----
 
-  function openSheet(kind) {
-    const open = sheet.dataset.kind !== kind;
-    sheet.dataset.kind = open ? kind : '';
-    sheet.hidden = !open;
-    panel.classList.toggle('has-sheet', open);
-    for (const b of panel.querySelectorAll('[data-sheet]')) b.setAttribute('aria-expanded', String(open && b.dataset.sheet === kind));
-    if (open) paintSheet();
+  function toggleProgress() {
+    sheet.hidden = !sheet.hidden;
+    panel.classList.toggle('has-sheet', !sheet.hidden);
+    $('[data-act="progress"]').setAttribute('aria-expanded', String(!sheet.hidden));
+    paintProgress();
   }
-  function paintSheet() {
-    const tutor = app.tutor();
-    sheet.innerHTML = {
-      progress: () => renderProgress(topics, tutor, app.href),
-      notes: () => renderNotes(notes(), tutor.misconceptions, titleOf),
-      recall: () => renderRecall(topics, tutor.recall),
-      save: () => renderSaveSheet(saveState(app.title, topics, tutor, notes())),
-    }[sheet.dataset.kind]();
-  }
-  function wireSheets() {
-    for (const b of panel.querySelectorAll('[data-sheet]')) b.addEventListener('click', () => openSheet(b.dataset.sheet));
-    sheet.addEventListener('change', (e) => { if (e.target.matches('[data-notes]')) docs.set('chat', { notes: e.target.value }); });
-    sheet.addEventListener('click', async (e) => {
-      const drop = e.target.closest('[data-drop-note]');
-      if (drop) {
-        const tutor = app.tutor();
-        app.saveTutor({ ...tutor, misconceptions: tutor.misconceptions.filter((_, i) => i !== Number(drop.dataset.dropNote)) });
-        paintSheet();
-      }
-      if (e.target.closest('[data-save-copy]')) {
-        const block = $('[data-save-block]');
-        const copied = await navigator.clipboard.writeText(block.value).then(() => true, () => false);
-        if (!copied) block.select();
-        $('[data-save-status]').textContent = copied ? 'Copied.' : 'The clipboard is not available here. The text is selected: copy it by hand.';
-      }
-      if (e.target.closest('[data-restore]')) restore($('[data-restore-block]').value);
-    });
-  }
+  function paintProgress() { if (!sheet.hidden) sheet.innerHTML = renderProgress(topics, app.tutor(), app.href); }
+
   function restore(text) {
     const saved = readSaveState(text, app.tutor(), sections);
     if (!saved) return false;
     app.saveTutor(saved.tutor);
     if (saved.notes) docs.set('chat', { notes: saved.notes });
-    if (sheet.dataset.kind) openSheet(sheet.dataset.kind);
     keep({ role: 'note', content: 'Saved state restored.' });
     paintMode();
     return true;
@@ -503,7 +473,13 @@ export async function startChat(app) {
 
   async function act(action, { said = SAID[action], about = '' } = {}) {
     if (controller) return;
-    if (action === 'progress' || action === 'save') { if (sheet.dataset.kind !== action) openSheet(action); return; }
+    if (action === 'progress') return toggleProgress();
+    if (action === 'save') {
+      const text = saveState(app.title, topics, app.tutor(), notes());
+      const copied = await navigator.clipboard?.writeText(text).then(() => true, () => false);
+      addTurn({ role: 'assistant', content: `\`\`\`\n${text}\n\`\`\``, note: copied ? 'Copied' : undefined });
+      return;
+    }
     if (action === 'why' || action === 'redirect') {
       const pack = await app.loadPack().catch(() => null);
       if (!pack) { addTurn({ role: 'error', content: copyForError('pack_unavailable') }); return false; }
@@ -542,7 +518,7 @@ export async function startChat(app) {
           follow(thread, true);
           save(asked, ...step.notes, reply);
           app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes);
-          if (sheet.dataset.kind) paintSheet();
+          paintProgress();
         },
       };
     });
