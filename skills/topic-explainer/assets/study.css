@@ -2,7 +2,7 @@
    come from theme.css. */
 
 /* A level: "3/5" and five pips. Blue while it is being earned, green once confirmed (4 and 5). */
-.lvl, .lvl-strip, .lvl-card, .meter { --lv: var(--accent); font-family: var(--sans); }
+.lvl, .lvl-strip, .lvl-card, .meter, .topic-levels { --lv: var(--accent); font-family: var(--sans); }
 .is-confirmed { --lv: var(--ok); }
 .lvl.is-confirmed, .lvl-strip.is-confirmed, .lvl-card.is-confirmed { --lv: var(--ok); }
 .lvl { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px;
@@ -37,6 +37,21 @@
 .cell[data-level="1"] { --tint: 18%; } .cell[data-level="2"] { --tint: 34%; } .cell[data-level="3"] { --tint: 52%; }
 .cell:is([data-level="4"], [data-level="5"]) { background: var(--ok); color: var(--bg); }
 .cell:hover, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* A topic on the hub opens to its sections by name; the mark on each bar is the target. */
+.topic-levels { margin-top: .8rem; }
+.topic-levels summary { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; cursor: pointer; list-style: none; }
+.topic-levels summary::-webkit-details-marker { display: none; }
+.topic-levels summary::before { content: "\25B8"; font: 1.3rem/1 var(--sans); color: var(--ink-soft); }
+.topic-levels[open] summary::before { transform: rotate(90deg); }
+.topic-levels .meter { flex: 1 1 12rem; }
+.topic-levels ul { margin: .7rem 0 0; }
+.topic-levels li { display: grid; grid-template-columns: minmax(0, 1fr) 30% 2rem; gap: 1rem; align-items: center; padding: .45rem 0;
+  border: 0; font-size: .9rem; line-height: 1.35; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+.topic-levels li b { color: var(--lv); }
+.level-bar { position: relative; height: .4rem; border-radius: 1em; background: var(--border); }
+.level-bar i { display: block; height: 100%; border-radius: 1em; background: var(--lv); }
+.level-bar::after { content: ""; position: absolute; inset: -.2rem auto -.2rem var(--goal); width: 2px; background: var(--ok); }
 
 /* The moment a level moves: the card in the chat (styled with the panel), and the same section
    wherever it is on screen. */

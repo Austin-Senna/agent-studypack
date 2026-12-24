@@ -67,7 +67,7 @@ def row(e: dict,
     side = "".join(f'<span class="pair">{tick(n["id"], n["title"])}code: {link(n.get("url"), n["title"])}</span>' for n in notes)
     if e["id"] in levelled:
         return (f'<li class="topic"><div class="t">{link(e.get("url"), e["title"])}</div><div class="m">{esc(e.get("covers") or e.get("why"))}</div>'
-                f'<div class="topic-levels" data-topic-levels="{esc(e["id"])}"></div>{side}</li>')
+                f'<details class="topic-levels" data-topic-levels="{esc(e["id"])}"><summary></summary><ul></ul></details>{side}</li>')
     return (f'<li>{tick(e["id"], e["title"])}<div><div class="t">{link(e.get("url"), e["title"])}</div>{side}'
             f'<div class="m"><b>{esc(e.get("covers"))}</b> · {esc(e.get("why"))}</div></div></li>')
 
@@ -134,7 +134,7 @@ h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.0
 .bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
 .count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
 .pack-levels{{margin-top:2rem}}.pack-levels .meter{{font-size:1.4rem}}
-li.topic{{display:block}}.topic-levels{{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin-top:.8rem}}.topic-levels .meter{{flex:1 1 12rem}}
+li.topic{{display:block}}
 section{{margin-top:3.5rem}}
 h2{{font-family:var(--sans);font-size:1.6rem;letter-spacing:-.02em;margin:0 0 .8rem;font-weight:750}}
 h3{{font-family:var(--sans);font-size:1.05rem;margin:1.5rem 0 .3rem}}

@@ -43,6 +43,12 @@ export function renderTopicLevels(rows, href) {
   return `<span class="cells">${cells}</span>${renderMeter(rows)}`;
 }
 
+// The same sections named, one row each, for when the topic is opened.
+export function renderTopicRows(rows, href) {
+  return rows.map(r => `<li class="${r.level >= TARGET_LEVEL ? 'is-confirmed' : ''}" data-cell="${escapeHtml(r.ref)}"><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>`
+    + `<span class="level-bar" style="--goal:${100 * TARGET_LEVEL / MAX_LEVEL}%"><i style="width:${100 * r.level / MAX_LEVEL}%"></i></span><span><b>${r.level}</b>/${MAX_LEVEL}</span></li>`).join('');
+}
+
 // The moment a level moves, as a card in the conversation.
 export function renderLevelChange({ from, to }, title) {
   const up = to > from;

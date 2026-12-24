@@ -1,12 +1,16 @@
 // The hub's levels: each topic's sections and bar, and the pack's bar.
-import { renderTopicLevels, renderMeter } from './lib/levels.js';
+import { renderTopicLevels, renderTopicRows, renderMeter } from './lib/levels.js';
 
 export function startHub(app) {
   const pack = document.querySelector('[data-pack-levels]');
   if (!pack) return;
   const paint = () => {
     pack.innerHTML = renderMeter(app.topics.flatMap(t => app.rows(t.id)));
-    for (const el of document.querySelectorAll('[data-topic-levels]')) el.innerHTML = renderTopicLevels(app.rows(el.dataset.topicLevels), app.href);
+    for (const el of document.querySelectorAll('[data-topic-levels]')) {
+      const rows = app.rows(el.dataset.topicLevels);
+      el.querySelector('summary').innerHTML = renderTopicLevels(rows, app.href);
+      el.querySelector('ul').innerHTML = renderTopicRows(rows, app.href);
+    }
   };
   app.docs.onChange(paint);
   document.addEventListener('level-change', ({ detail: { node, from, to } }) => {

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { escapeHtml, renderProse } from '../assets/lib/prose.js';
 import { renderSidebar, renderNode, renderSection, renderRefs, renderMasthead, renderDiagram, stepIndex } from '../assets/lib/render.js';
 import { renderPanel, renderNotes, renderRecall, renderProgress, renderSaveSheet } from '../assets/lib/panel.js';
-import { renderLevel, renderLevelStrip, renderTopicLevels, renderMeter, renderLevelChange } from '../assets/lib/levels.js';
+import { renderLevel, renderLevelStrip, renderTopicLevels, renderTopicRows, renderMeter, renderLevelChange } from '../assets/lib/levels.js';
 import { buildRefs } from '../assets/lib/refs.js';
 import { buildTree } from '../assets/lib/tree.js';
 import { createTutor } from '../assets/lib/tutor.js';
@@ -252,6 +252,12 @@ test('a topic on the hub shows each section as n/5, linked and named, then its b
   assert.match(html, new RegExp(`data-level="4"[^>]*href="page.html#t#${A}"[^>]*><b>4</b>/5</a>`));
   assert.match(html, /title="B &lt;i&gt;"[^>]*level 1 of 5"><b>1<\/b>\/5<\/a>/);
   assert.match(html, /1 of 2 confirmed[\s\S]*<b>63%<\/b>/);
+});
+
+test('an opened topic names each section, with its bar, the goal mark and its level', () => {
+  const [first, second] = renderTopicRows([row(4), row(1, { title: 'B <i>' })], (ref) => `page.html#${ref}`).split('</li>');
+  assert.match(first, new RegExp(`class="is-confirmed"[^>]*><a href="page.html#t#${A}">Attention</a>[\\s\\S]*--goal:80%[\\s\\S]*width:80%[\\s\\S]*<b>4</b>/5`));
+  assert.match(second, /class=""[^>]*><a [^>]*>B &lt;i&gt;<\/a>[\s\S]*width:20%[\s\S]*<b>1<\/b>\/5/);
 });
 
 test('the bar over a set of sections is green for the confirmed ones and blue for the others\' progress', () => {
