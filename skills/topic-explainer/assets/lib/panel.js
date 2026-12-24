@@ -1,5 +1,5 @@
 // The chat panel as HTML strings: the frame, and the progress view that opens inside it.
-import { QUICK_PROMPTS, MODEL_TIERS } from './ask.js';
+import { MODEL_TIERS } from './ask.js';
 import { skillRows } from './tutor.js';
 import { escapeHtml } from './prose.js';
 import { renderLevel, renderMeter } from './levels.js';
@@ -23,7 +23,6 @@ export function renderPanel({ tutor = true, tier = 'default' } = {}) {
     <div class="thread" data-thread aria-live="polite"></div>
     <div class="chat-empty" data-empty>
       ${tutor ? '<button type="button" class="btn is-primary" data-act="start">Quiz me</button>' : ''}
-      <div class="chips">${QUICK_PROMPTS.map(p => `<button class="chip" type="button" data-quick="${escapeHtml(p)}">${escapeHtml(p)}</button>`).join('')}</div>
     </div>
     <form class="composer" data-form>
       <div class="attached" data-attached hidden></div>

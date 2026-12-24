@@ -36,7 +36,7 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
 
   const { tutor: next, move, changes, graded } = takeTurn({ ...tutor, pending }, { ...turn, raw }, { order, finals, known });
   if (move.type === 'answer') {
-    // A content-free question ("Explain this more simply") finds nothing: fall back to the title.
+    // A content-free question ("explain this more simply") finds nothing: fall back to the title.
     const byText = searchChunks(pack.chunks, said, 4);
     const hits = byText.length ? byText : searchChunks(pack.chunks, `${said} ${here.title}`, 4);
     const open = pending ? question.trim().split(/(?<=[.?!])\s+/).at(-1) : '';

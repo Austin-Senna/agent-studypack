@@ -261,12 +261,8 @@ export function startPage(app) {
     apply();
   }
 
+  // The app switches the theme. Mermaid bakes colours in when it draws, so redraw in the new one.
   function wireTheme() {
-    const root = document.documentElement;
-    document.getElementById('theme-toggle').addEventListener('click', () => {
-      const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      docs.set('pages', { theme: dark ? 'light' : 'dark' });
-      render({ keepScroll: true }); // Mermaid bakes colours in when it draws, so redraw in the new theme
-    });
+    document.getElementById('theme-toggle').addEventListener('click', () => render({ keepScroll: true }));
   }
 }

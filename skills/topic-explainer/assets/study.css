@@ -78,6 +78,10 @@
 /* The panel. Nested under the id so a host page's own rules for lists, links and headings (the hub,
    the code notes) cannot reach inside it. */
 html.chat-open { padding-right: var(--chat); }
+.theme-toggle { position: fixed; top: 1rem; right: 1rem; z-index: 10;
+  font-family: var(--sans); font-size: .8rem; cursor: pointer; padding: .3rem .6rem;
+  background: var(--surface); color: var(--ink-soft);
+  border: 1px solid var(--border); border-radius: 5px; }
 html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 .chat-toggle { position: fixed; right: 1rem; bottom: 1rem; z-index: 60; cursor: pointer; padding: .65rem 1.1rem;
   font: 650 .9rem/1.2 var(--sans); border: none; border-radius: 999px; background: var(--accent); color: var(--bg);
@@ -148,10 +152,7 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
   .turn-meta { margin-top: .4rem; font-size: .75rem; color: var(--ink-soft); }
 
-  .chat-empty { padding: 1.2rem .9rem; } .chat-empty .chips { margin-top: .9rem; } .btn.is-primary { color: var(--bg); }
-  .chips { display: flex; flex-wrap: wrap; gap: .35rem; }
-  .chip { cursor: pointer; padding: .2rem .6rem; font-size: .76rem; border-radius: 999px; background: none; color: var(--ink-soft); border: 1px solid var(--border); }
-  .chip:hover { border-color: var(--accent); color: var(--ink); }
+  .chat-empty { padding: 1.2rem .9rem; } .btn.is-primary { color: var(--bg); }
 
   /* margin-top: auto pins the composer to the bottom even when the thread is empty. */
   .composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .4rem; margin: auto .9rem 0; padding: .4rem;

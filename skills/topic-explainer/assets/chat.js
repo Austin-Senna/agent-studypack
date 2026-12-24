@@ -168,7 +168,6 @@ export async function startChat(app) {
       input.value = [text, input.value].filter(Boolean).join('\n'); // ahead of anything typed since
       grow();
     });
-    for (const b of panel.querySelectorAll('[data-quick]')) b.addEventListener('click', () => say({ action: 'question' }, b.dataset.quick));
     for (const b of panel.querySelectorAll('[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
     if (app.tutorMode) wireMenu();
     $('[data-chat-clear]').addEventListener('click', () => {

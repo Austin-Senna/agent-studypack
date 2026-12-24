@@ -19,6 +19,11 @@ export function createApp() {
   const applyTheme = () => { document.documentElement.dataset.theme = docs.get('pages').theme ?? ''; };
   docs.onChange(applyTheme);
   applyTheme();
+  document.querySelector('#theme-toggle')?.addEventListener('click', () => {
+    const now = document.documentElement.dataset.theme;
+    const dark = now ? now === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    docs.set('pages', { theme: dark ? 'light' : 'dark' });
+  });
   if (doc) takeOver(docs, topicId, loadOld(slug));
 
   let pack = null;

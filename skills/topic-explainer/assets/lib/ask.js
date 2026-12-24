@@ -163,8 +163,3 @@ export function toolStatus(name, input, sources) {
   return 'Working';
 }
 
-export const QUICK_PROMPTS = [
-  'Explain this more simply',
-  'Why does this matter?',
-  'Give me a concrete example',
-];

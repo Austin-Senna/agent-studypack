@@ -151,7 +151,7 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 .m{{font-size:1rem;color:var(--ink-soft);margin-top:.2rem}}.m b{{color:var(--accent);font-weight:600}}
 .mock{{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;align-items:baseline;font-family:var(--sans)}}.mock .t{{flex:1 1 14rem}}
 .mock a{{color:var(--accent)}}
-</style></head><body><main>
+</style></head><body><button class="theme-toggle" id="theme-toggle" type="button">Theme</button><main>
 <h1>{course} study hub</h1>
 {f'<p class="lede"><a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">Course sources</a></p>' if reg.get("sources", {}).get("url") else ""}
 {'<div class="pack-levels" data-pack-levels></div>' if levelled else ""}

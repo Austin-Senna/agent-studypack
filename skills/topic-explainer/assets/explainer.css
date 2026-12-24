@@ -151,11 +151,6 @@ button.option { cursor: pointer; } button.option:hover { border-color: var(--acc
   font-family: var(--sans); }
 .sources a { color: var(--accent); }
 
-.theme-toggle { position: fixed; top: 1rem; right: 1rem; z-index: 10;
-  font: inherit; font-size: .8rem; cursor: pointer; padding: .3rem .6rem;
-  background: var(--surface); color: var(--ink-soft);
-  border: 1px solid var(--border); border-radius: 5px; }
-
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);
   white-space: nowrap; }
 
