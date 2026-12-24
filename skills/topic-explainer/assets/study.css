@@ -177,10 +177,12 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
 body.is-resizing { cursor: col-resize; user-select: none; }
 @media (prefers-reduced-motion: reduce) { #chat .dots i { animation: none; } }
 @media (max-width: 720px) {
+  /* The theme button stays at the top of the page, instead of floating over the text as the reader scrolls. */
+  .theme-toggle { position: absolute; top: 1.2rem; }
   html.chat-open { padding-right: 0; overflow: hidden; }
   #chat { width: auto; left: 0; z-index: 80; border: 0; .chat-resize { display: none; } }
   .lvl-strip { flex-wrap: wrap; } .lvl-strip .btn { flex-basis: 100%; }
 }
 /* On phones the course rail is a bar along the bottom (studypack's nav.py). */
 @media (max-width: 600px) { html:has(#cr-rail) .chat-toggle { bottom: calc(60px + 1rem); } }
-@media print { #chat, .chat-toggle, .lvl-strip { display: none; } html.chat-open { padding-right: 0; } }
+@media print { #chat, .chat-toggle, .theme-toggle, .lvl-strip { display: none; } html.chat-open { padding-right: 0; } }

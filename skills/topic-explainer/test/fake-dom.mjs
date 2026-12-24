@@ -11,6 +11,7 @@ export function element() {
     addEventListener: (type, f) => { (handlers[type] ??= []).push(f); },
     fire: (type, event = {}) => Promise.all((handlers[type] ?? []).map(f => f({ preventDefault() {}, ...event }))),
     append(...els) { for (const e of els) { e.parent = el; el.children.push(e); } },
+    prepend(e) { e.parent = el; el.children.unshift(e); },
     before(e) { e.parent = el.parent; el.parent.children.splice(el.parent.children.indexOf(el), 0, e); },
     replaceChildren(...els) { el.children = els; },
     remove() { el.parent.children = el.parent.children.filter(e => e !== el); },

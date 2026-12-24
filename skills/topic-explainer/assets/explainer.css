@@ -156,9 +156,6 @@ button.option { cursor: pointer; } button.option:hover { border-color: var(--acc
 
 @media (max-width: 720px) {
   body { grid-template-columns: 1fr; }
-  /* At phone width the theme button stays at the top of the page beside the title, instead of floating
-     over the text as the reader scrolls. */
-  .theme-toggle { position: absolute; top: 1.2rem; right: 1rem; }
   .doc-title { padding-right: 4.5rem; }
   .sidebar { position: static; height: auto; border-right: none;
     border-bottom: 1px solid var(--border); }
@@ -167,7 +164,7 @@ button.option { cursor: pointer; } button.option:hover { border-color: var(--acc
 
 @media print {
   body { display: block; }
-  .sidebar, .pager, .theme-toggle, .link-button, #find { display: none; }
+  .sidebar, .pager, .link-button, #find { display: none; }
   .node { max-width: none; page-break-after: always; }
 }
 

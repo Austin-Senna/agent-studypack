@@ -19,7 +19,7 @@ export function createApp() {
   const applyTheme = () => { document.documentElement.dataset.theme = docs.get('pages').theme ?? ''; };
   docs.onChange(applyTheme);
   applyTheme();
-  document.querySelector('#theme-toggle')?.addEventListener('click', () => {
+  (document.querySelector('#theme-toggle') ?? addThemeToggle()).addEventListener('click', () => {
     const now = document.documentElement.dataset.theme;
     const dark = now ? now === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     docs.set('pages', { theme: dark ? 'light' : 'dark' });
@@ -53,6 +53,17 @@ export function createApp() {
     here: () => ({ ref: null, title: document.title, text: (document.querySelector('.view.on, main') ?? document.body).innerText.slice(0, 8000) }),
     quizMe: null, // set by the chat once it can ask
   };
+}
+
+// Topic pages and the hub have the button in their markup; code notes, mocks and sources do not.
+function addThemeToggle() {
+  const button = document.createElement('button');
+  button.className = 'theme-toggle';
+  button.id = 'theme-toggle';
+  button.type = 'button';
+  button.textContent = 'Theme';
+  document.body.prepend(button);
+  return button;
 }
 
 async function fetchPack() {

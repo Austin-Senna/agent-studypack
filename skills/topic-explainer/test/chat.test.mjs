@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createApp } from '../assets/app.js';
 import { startChat } from '../assets/chat.js';
+import { outline } from '../assets/lib/pack.js';
 import { createTutor, levelOf } from '../assets/lib/tutor.js';
 import { fakeClaude } from './fake-claude.mjs';
 import { element } from './fake-dom.mjs';
@@ -78,6 +79,22 @@ test('a theme picked on one page reaches the others through the reader\'s own st
   await open({ stored: Object.fromEntries(claude.docs) }); // another page: nothing in its localStorage
   await new Promise(r => setTimeout(r, 0));
   assert.equal(document.documentElement.dataset.theme, 'dark');
+});
+
+test('a pack page written without a theme button gets one that works, and a page with one keeps it', () => {
+  const pack = { key: 'k', title: 'P', page: 'sources', topics: [outline('t', doc())] };
+  for (const own of [null, element()]) {
+    Object.assign(globalThis, {
+      window: { PACK: pack }, addEventListener() {}, dispatchEvent() {}, matchMedia: () => ({ matches: false }),
+      document: Object.assign(element(), { documentElement: element(), body: element(), createElement: element, querySelector: () => own }),
+    });
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: () => null, setItem() {} } });
+    createApp();
+    assert.equal(document.body.childElementCount, own ? 0 : 1);
+    const button = own ?? document.body.children[0];
+    button.fire('click');
+    assert.equal(document.documentElement.dataset.theme, 'dark');
+  }
 });
 
 test('typed "save state" prints a block that restores when pasted back, and progress opens on request', async () => {
