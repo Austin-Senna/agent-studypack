@@ -763,3 +763,10 @@ test('a paired question names both sections, and a missed one states the model a
   assert.match(direction, /Grade: WRONG[\s\S]*It is: Because of X\.[\s\S]*"T"[\s\S]*"Title b#1"[\s\S]*need both ideas/);
   assert.match(moveDirective({ type: 'review', after: 'correct' }, { title: 'T' }), /new angle/);
 });
+
+test('the past questions shown to the model are the latest few, each cut short', () => {
+  const recall = Array.from({ length: 40 }, (_, i) => ({ node: A, q: `${i} ${'x'.repeat(900)}`, a: 'a' }));
+  const asked = questionsAsked(createTutor({ recall }), A, []);
+  assert.equal(asked.length, 12);
+  assert.ok(asked[11].startsWith('39 ') && asked.every(q => q.length <= 300));
+});

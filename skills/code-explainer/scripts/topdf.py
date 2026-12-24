@@ -445,6 +445,9 @@ blocks.forEach(draw);}
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 
 
+SVG_CODE = re.compile(r"<\s*(script|foreignObject|iframe|object|embed)\b|\son\w+\s*=|javascript:", re.I)
+
+
 def web_image(alt, path):
     """An image inside the page itself: SVG as markup, so it can use the theme's colours, others as data."""
     ext = os.path.splitext(path)[1].lower()
@@ -452,6 +455,8 @@ def web_image(alt, path):
         raise SystemExit(f"image {path} is missing, or not a local svg, png, jpg, gif or webp file")
     if ext == ".svg":
         text = open(path, encoding="utf-8").read()
+        if SVG_CODE.search(text):  # inlined markup runs with the page's access to the reader's state
+            raise SystemExit(f"image {path} holds a script, an event handler or foreign content; remove it")
         return text[text.index("<svg"):].strip()
     data = base64.b64encode(open(path, "rb").read()).decode()
     return f'<img src="data:image/{IMAGES[ext]};base64,{data}" alt="{html.escape(alt)}">'

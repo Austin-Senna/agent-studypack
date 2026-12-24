@@ -368,6 +368,13 @@ class PackTest(unittest.TestCase):
                       '<figcaption>Who owns a page. Source: &quot;X&quot;, Fig. 1.</figcaption></figure>', out)
         self.assertIn('Inline <svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg> too.', out, "inline, so it follows the theme")
 
+    def test_an_svg_that_carries_code_stops_the_build(self) -> None:
+        for bad in (b'<svg><script>alert(1)</script></svg>', b'<svg onload="x()"></svg>',
+                    b'<svg><a href="javascript:x()">a</a></svg>', b'<svg><foreignObject><b>x</b></foreignObject></svg>'):
+            built = self.notes_page("![dot](fig/b.svg)", b_svg=bad)
+            self.assertNotEqual(built.returncode, 0, bad)
+            self.assertIn("b.svg", built.stderr)
+
     def test_a_missing_image_stops_the_build_and_is_named(self) -> None:
         for src in ("fig/gone.png", "https://x.org/a.png"):
             built = self.notes_page(f"![x]({src})")

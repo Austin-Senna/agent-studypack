@@ -26,6 +26,8 @@ const REVIEW_GAP = 3;         // graded answers between two spaced reviews, at l
 const REVIEW_BASE = 3;        // a level-1 section comes due after this many graded answers; doubles per level
 const MIXED_TOPICS = 3;       // finished topics that set off a mixed review
 const MIXED_QUESTIONS = 5;
+const ASKED_KEPT = 12;         // past questions on one umbrella shown to the model
+const ASKED_CHARS = 300;
 const MAX_MISCONCEPTIONS = 12;
 const MAX_RECALL = 60;        // questions kept per topic
 const MAX_NOTE_CHARS = 160;
@@ -478,10 +480,11 @@ export function applyPageSignal(tutor, nodeId, correct) {
   return { tutor: next, changes };
 }
 
-// What this section's umbrella has been asked already, so the next question covers something else.
+// What this section's umbrella has been asked lately, so the next question covers something else.
+// Bounded, because the list goes into a prompt whole.
 export function questionsAsked(tutor, node, sections) {
   const id = umbrellaOf(sections, node);
-  return tutor.recall.filter(r => umbrellaOf(sections, r.node) === id).map(r => r.q);
+  return tutor.recall.filter(r => umbrellaOf(sections, r.node) === id).slice(-ASKED_KEPT).map(r => r.q.slice(0, ASKED_CHARS));
 }
 
 export function addRecall(tutor, node, q, a) {
