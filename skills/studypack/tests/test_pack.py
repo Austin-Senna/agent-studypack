@@ -15,7 +15,7 @@ sys.path.insert(0, SCRIPTS)
 from bundle import assemble, calls  # noqa: E402
 from nav import rail  # noqa: E402
 from packdata import page_block, write_shared  # noqa: E402
-from registry import bundle_name, bundled, check_names, moved_links, pages, resolve  # noqa: E402
+from registry import bundle_name, bundled, check_names, explainers, moved_links, pages, resolve, topic_groups  # noqa: E402
 
 
 def registry(**extra) -> dict:
@@ -31,6 +31,17 @@ def registry(**extra) -> dict:
         ],
         **extra,
     }
+
+
+def topic_registry() -> dict:
+    """The same pack in topic mode, with its topics listed out of order and notes paired to one."""
+    reg = registry(mode="topic")
+    del reg["tiers"]
+    for item, order in zip(reg["items"], (10, 9)):
+        del item["tier"]
+        item["order"] = order
+    reg["items"].append({"id": "code", "kind": "notes", "pairs": "joins", "title": "Join code", "html": "notes/code.html"})
+    return reg
 
 
 def read(path: str) -> str:
@@ -229,6 +240,33 @@ class PackTest(unittest.TestCase):
         self.assertIn('data-topic-levels="joins"', hub)
         self.assertIn("data-pack-levels", hub)
 
+    def test_mode_defaults_to_exam_and_groups_by_tier(self) -> None:
+        reg = registry(tiers={"1": ["First", ""], "2": ["Second", ""]})
+        reg["items"][0]["tier"] = 2
+        self.assertEqual([(name, [e["id"] for e in es]) for _, name, es in topic_groups(reg)], [("First", ["later"]), ("Second", ["joins"])])
+        self.assertEqual(topic_groups(reg), topic_groups(reg | {"mode": "exam"}))
+        self.assertEqual([e["id"] for e in explainers(reg)], ["later", "joins"])
+
+    def test_topic_mode_follows_order_on_the_hub_the_rail_and_for_the_tutor(self) -> None:
+        reg = topic_registry()
+        self.write(reg)
+        for name in ("joins", "later"):
+            self.write_topic(name)
+        page(os.path.join(self.study, "notes/code.html"))
+        for script in ("hub.py", "nav.py", "bundle.py"):
+            subprocess.run([sys.executable, os.path.join(SCRIPTS, script), self.study], check=True, capture_output=True)
+        hub = read(os.path.join(self.study, "explainers", "hub", "index.html"))
+        order = lambda html, mark: [html.index(mark % name) for name in ("later", "joins")]
+        levels = order(hub, 'data-topic-levels="%s"')
+        self.assertEqual(levels, sorted(levels))
+        self.assertIn("<h2>Topics</h2>", hub)
+        self.assertGreater(hub.rindex("Join code"), levels[1], "paired notes sit in their topic's row")
+        links = rail(resolve(reg, self.study), "hub", set())
+        self.assertIn("<summary>Topics</summary>", links)
+        self.assertEqual(order(links, 'href="%s.html"'), sorted(order(links, 'href="%s.html"')))
+        pack = json.loads(read(os.path.join(self.study, "bundle", "pack.json")))
+        self.assertEqual([t["id"] for t in pack["topics"]], ["later", "joins"])
+
     def test_the_hub_shows_a_tier_by_name_without_narrating_it(self) -> None:
         reg = registry()
         reg["tiers"]["1"] = ["First things", "why these come first"]
@@ -241,6 +279,8 @@ class PackTest(unittest.TestCase):
     def write_topic(self, name: str) -> None:
         """The topic.json a pack build of one topic leaves beside its page."""
         path = os.path.join(self.study, "explainers", name, "site", "topic.json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        page(os.path.join(os.path.dirname(path), "index.html"))
         with open(path, "w", encoding="utf-8") as f:
             json.dump({"outline": {"id": name, "title": name, "sections": [{"ref": f"{name}#a", "topic": name, "title": "A", "priority": 0}], "known": []},
                        "topic": {"id": name, "meta": {"title": name}, "nodes": []}}, f)

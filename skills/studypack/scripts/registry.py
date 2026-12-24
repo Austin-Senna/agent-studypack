@@ -82,6 +82,21 @@ def resolve(reg: dict, study: str) -> dict:
     return reg
 
 
+def explainers(reg: dict) -> list:
+    """The topic pages in study order: by `order` in a topic pack, by tier in an exam pack."""
+    found = [i for i in reg["items"] if i["kind"] == "explainer"]
+    if reg.get("mode") == "topic":
+        return sorted(found, key=lambda i: i["order"])
+    return sorted(found, key=lambda i: str(i["tier"]))
+
+
+def topic_groups(reg: dict) -> list:
+    """[(key, heading, explainers)] for the hub and the rail: one list of topics, or one per tier."""
+    if reg.get("mode") == "topic":
+        return [("topics", "Topics", explainers(reg))]
+    return [(f"tier{t}", name, [e for e in explainers(reg) if str(e["tier"]) == t]) for t, (name, _) in sorted(reg["tiers"].items())]
+
+
 def pages(reg: dict) -> list:
     """(registry id, local html path) for every page the rail goes on."""
     out = [("hub", "explainers/hub/index.html")] + ([("sources", "sources/index.html")] if reg.get("sources") else [])

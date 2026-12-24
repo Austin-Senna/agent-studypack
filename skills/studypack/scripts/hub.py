@@ -2,7 +2,8 @@
 
 registry.json:
 {
-  "course": "Distributed systems",
+  "course": "Distributed systems",   # the pack's name, in either mode
+  "mode": "exam",                 # default. "topic": explainers have "order" (1, 2, ...) in place of "tier", and no "tiers"
   "tiers": {"1": ["Priority 1", "why these first (not shown)"], "2": ["Priority 2", "..."]},
   "items": [
     {"id": "consensus", "kind": "explainer", "tier": 1, "title": "...", "covers": "L05, L06",
@@ -31,7 +32,7 @@ import sys
 
 from look import CHECK, FONTS_LINK as FONTS, THEME
 from packdata import topics
-from registry import bundled, course_key, resolve
+from registry import bundled, course_key, resolve, topic_groups
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 
@@ -53,7 +54,7 @@ def link(url: str, text: str) -> str:
 
 
 def tick(id: str, label: str) -> str:
-    """A tick the reader sets when they understand a page; kept in this browser only."""
+    """A tick the reader sets when they understand a page."""
     return (f'<button class="tick" data-done="{esc(id)}" aria-pressed="false" '
             f'aria-label="Understood: {esc(label)}" title="Understood">{CHECK}</button>')
 
@@ -73,13 +74,12 @@ def row(e: dict,
 
 
 def sections(reg: dict, levelled: set) -> list:
-    """The hub's sections in reading order: tiers, unpaired notes, mocks, reference."""
+    """The hub's sections in reading order: topics or tiers, unpaired notes, mocks, reference."""
     items = reg["items"]
     kind = lambda k: [i for i in items if i["kind"] == k]
     notes, out = kind("notes"), []
-    for t, (name, _) in sorted(reg["tiers"].items()):
-        rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]], levelled)
-                       for e in kind("explainer") if str(e["tier"]) == t)
+    for _, name, found in topic_groups(reg):
+        rows = "".join(row(e, [n for n in notes if n.get("pairs") == e["id"]], levelled) for e in found)
         out.append(f'<section><h2>{esc(name)}</h2><ul>{rows}</ul></section>')
     loose = [n for n in notes if not n.get("pairs")]
     if loose:

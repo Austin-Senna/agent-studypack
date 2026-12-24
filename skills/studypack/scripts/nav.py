@@ -1,7 +1,7 @@
 """Add a course rail to every page in <study>/registry.json, so each page links back to the hub.
 
 A thin strip on the far left (like a course site's nav); open it for the hub plus folders
-(priority tiers, code notes, mock exams, reference) that expand and collapse. The current page is
+(topics or priority tiers, code notes, mock exams, reference) that expand and collapse. The current page is
 marked and its folder starts open. On phones it is a button in the bottom-left corner. In a bundle
 the levels and the chat ride along (packdata.page_block), so every page has both.
 
@@ -16,7 +16,7 @@ import sys
 
 from look import CHECK
 from packdata import page_block, topics
-from registry import bundled, course_key, pages, resolve
+from registry import bundled, course_key, pages, resolve, topic_groups
 
 STUDY = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else os.getcwd()
 NAV_START, NAV_END = "<!-- course-rail -->", "<!-- /course-rail -->"
@@ -118,9 +118,8 @@ def rail(reg: dict,
     parts = [f'<a class="cr-home{hub_here}" href="{esc(reg.get("hub", {}).get("url"))}">Course hub</a>']
     if reg.get("sources", {}).get("url"):
         parts.append(a(reg["sources"]["url"], "Course sources (slides, exams)", here == "sources"))
-    for t, (name, _) in sorted(reg["tiers"].items()):
-        es = [e for e in kind("explainer") if str(e["tier"]) == t]
-        parts.append(folder(f"tier{t}", name, "".join(a(e.get("url"), e["title"], e["id"] == here, "" if e["id"] in levelled else e["id"]) for e in es),
+    for key, name, es in topic_groups(reg):
+        parts.append(folder(key, name, "".join(a(e.get("url"), e["title"], e["id"] == here, "" if e["id"] in levelled else e["id"]) for e in es),
                             any(e["id"] == here for e in es)))
     notes = kind("notes")
     if notes:

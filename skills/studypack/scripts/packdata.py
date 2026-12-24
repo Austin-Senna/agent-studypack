@@ -9,7 +9,7 @@ import os
 import subprocess
 import sys
 
-from registry import course_key
+from registry import course_key, explainers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "topic-explainer", "assets")
@@ -24,8 +24,8 @@ def item_dir(study: str, item: dict) -> str:
 
 
 def topics(study: str, reg: dict) -> list:
-    """Every built topic's topic.json, in registry order."""
-    paths = [os.path.join(item_dir(study, i), "site", "topic.json") for i in reg["items"] if i["kind"] == "explainer"]
+    """Every built topic's topic.json, in study order: the tutor asks in this order too."""
+    paths = [os.path.join(item_dir(study, i), "site", "topic.json") for i in explainers(reg)]
     return [json.load(open(p, encoding="utf-8")) for p in paths if os.path.exists(p)]
 
 
@@ -76,7 +76,7 @@ def code_notes(study: str, reg: dict) -> list:
 def source_texts(study: str, reg: dict) -> list:
     """Every topic's sources, each text once: topics of one pack usually share papers."""
     seen = {}
-    for item in (i for i in reg["items"] if i["kind"] == "explainer"):
+    for item in explainers(reg):
         path = os.path.join(item_dir(study, item), "sources.json")
         if os.path.exists(path):
             for s in json.load(open(path, encoding="utf-8")):
