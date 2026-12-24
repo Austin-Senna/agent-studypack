@@ -27,6 +27,7 @@ body {
 .tree-item:hover { background: var(--accent-soft); }
 .tree-item.is-current { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .tree-item .label { min-width: 0; }
+.tree-p { font-size: .7rem; font-weight: 400; color: var(--ink-soft); }
 .tree-item .lvl { margin-top: .22rem; }
 .tree-role { margin-left: .4rem; font-size: .75rem; color: var(--ink-soft); font-weight: 400; }
 .tree-role::before { content: "· "; }

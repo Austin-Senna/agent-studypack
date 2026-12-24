@@ -225,6 +225,12 @@ test('the sidebar shows levels only when the tutor is in use, and only on tracke
   assert.equal(html.match(/data-level=/g).length, 2);
 });
 
+test('the sidebar says which tracked sections are P0 and which P1, and marks no others', () => {
+  const nodes = doc().nodes.map(n => n.id === B ? { ...n, priority: 1 } : n);
+  const marked = [...renderSidebar(nodes, { currentId: A }).matchAll(/href="#([^"]+)"[^>]*><span class="label"><span class="tree-p"[^>]*>(P\d)/g)].map(m => [m[1], m[2]]);
+  assert.deepEqual(marked, [[A, 'P0'], [B, 'P1']]);
+});
+
 test('a level reads as n/5 with five pips, and half-earned progress fills half a pip', () => {
   const html = renderLevel({ level: 3, half: true });
   assert.match(html, /<b>3<\/b>\/5/);

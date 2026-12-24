@@ -15,9 +15,10 @@ export function renderSidebar(nodes, { currentId, rows = null, ticked = new Set(
     const on = ticked.has(node.id);
     const classes = `tree-item${node.id === currentId ? ' is-current' : ''}`;
     const role = roleOf(node) === 'idea' ? '' : `<span class="tree-role">${escapeHtml(roleOf(node))}</span>`;
+    const priority = isTracked(node) ? `<span class="tree-p" title="${PRIORITY_NAMES[node.priority]}">P${node.priority}</span> ` : '';
     const kids = children.length ? `<ul class="tree-children">${children.map(item).join('')}</ul>` : '';
     return `<li data-row="${id}"><div class="tree-row"><button type="button" class="mark" data-mark="${id}" aria-pressed="${on}" aria-label="Read: ${escapeHtml(node.title)}" title="${on ? 'Read (click to untick)' : 'Tick when you have read this and think you get it'}"></button>`
-      + `<a href="#${id}" class="${classes}"${node.id === currentId ? ' aria-current="true"' : ''}><span class="label">${escapeHtml(node.title)}${role}</span>${rows?.has(node.id) ? renderLevel(rows.get(node.id)) : ''}</a></div>${kids}</li>`;
+      + `<a href="#${id}" class="${classes}"${node.id === currentId ? ' aria-current="true"' : ''}><span class="label">${priority}${escapeHtml(node.title)}${role}</span>${rows?.has(node.id) ? renderLevel(rows.get(node.id)) : ''}</a></div>${kids}</li>`;
   };
   const roots = buildTree(nodes);
   const groups = Object.entries(GROUP_NAMES).map(([kind, name]) => {
