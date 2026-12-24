@@ -20,20 +20,21 @@ function pack(edit = () => {}) {
 }
 const tool = (p, name) => packTools(p, { levels: (ref) => ref === A ? 3 : 0, ticks: new Set([A]) }).find(t => t.name === name);
 
-test('the outline lists the tracked sections and the ones the diagnostic already placed', () => {
+test('the outline lists the umbrellas with their parts, and the ones the diagnostic already placed', () => {
   const d = doc();
   d.concepts.attention = { introducedBy: 'scaled-dot-product' };
   d.diagnostic = { results: [{ concept: 'attention', known: true }] };
   const o = outline('attention', d);
-  assert.deepEqual(o.sections.map(s => s.ref), [A, 'attention#multi-head']);
+  assert.deepEqual(o.sections.map(s => [s.ref, s.parts]), [[A, [{ ref: 'attention#multi-head', title: 'Multi-head attention' }]]]);
   assert.deepEqual(o.known, [A]);
 });
 
-test('list_pack names every section and function, with levels only on tracked ones', () => {
+test('list_pack names every section and function, with levels only on umbrellas', () => {
   const list = tool(pack(), 'list_pack').execute();
   assert.match(list, /TOPIC attention: Attention Is All You Need/);
   assert.match(list, /attention#scaled-dot-product \| P0 \| idea \| .* \| 3\/5 \| ticked/);
   assert.match(list, /attention#prereq-dot-product \| background \| idea \| [^|]*$/m);
+  assert.match(list, /attention#multi-head \| P0 \| idea \| [^|]*$/m);
   assert.match(list, /TOPIC other: Other topic/);
   assert.match(list, /CODE notes: My code\nsoftmax/);
 });
@@ -51,6 +52,25 @@ test('a section reads with its model answer and the examples and problems under 
   const text = sectionText(p, A);
   assert.match(text, /The author's model answer to "/);
   assert.match(text, /PROBLEM: [\s\S]*Split into eight\./);
+});
+
+test('an umbrella reads with its parts and their model answers, P2 ones only when asked about', () => {
+  const p = pack((t) => t.nodes.push({ ...t.nodes[3], id: 'aside', title: 'An aside', parent: 'scaled-dot-product', order: 9 }));
+  const text = sectionText(p, A);
+  assert.match(text, /IDEA: [\s\S]*SECTION: Multi-head[\s\S]*The author's model answer to "/);
+  assert.doesNotMatch(text, /An aside/);
+  assert.match(sectionText(p, 'attention#aside'), /SECTION: An aside/);
+});
+
+test('long material is cut in the parts, never in the umbrella\'s own text', () => {
+  const p = pack((t) => {
+    t.nodes[1].spiral.intuition = 'own '.repeat(3000);
+    for (const i of [1, 2]) t.nodes.push({ ...t.nodes[2], id: `long${i}`, title: `Long ${i}`, order: 10 + i, spiral: { intuition: 'part '.repeat(9000) } });
+  });
+  const text = sectionText(p, A);
+  assert.equal(text.match(/own /g).length, 3000);
+  assert.match(text, /SECTION: Long 1[\s\S]*SECTION: Long 2/);
+  assert.ok(text.length < 26000, `${text.length}`);
 });
 
 test('a missed section points at the background it assumes, in this topic or another', () => {

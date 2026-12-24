@@ -6,19 +6,22 @@ import { createPack, outline } from '../assets/lib/pack.js';
 import { createTutor, levelOf, skillOf } from '../assets/lib/tutor.js';
 import { fakeClaude } from './fake-claude.mjs';
 
+// Two umbrellas, the first with a part under it.
 const doc = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
+doc.nodes.find(n => n.id === 'multi-head').parent = null;
+Object.assign(doc.nodes.find(n => n.id === 'positional-encoding'), { parent: 'scaled-dot-product', priority: 1 });
 const pack = createPack({ topics: [{ ...doc, id: 't' }] });
 const { sections } = outline('t', doc);
 const A = 't#scaled-dot-product';
 const B = 't#multi-head';
-const asking = (node, skill = {}) => createTutor({ skills: { [node]: skill }, pending: { node, kind: 'check' } });
+const asking = (node, skill = {}) => createTutor({ skills: { [node]: { covered: true, ...skill } }, pending: { node, kind: 'check' } });
 const QUESTION = 'Right.\n\nWhy divide by the square root?';
 
 // One turn with a scripted grader; also returns what was sampled along the way.
 async function step(tutor, turn, { verdicts = [], said = 'My answer' } = {}) {
   const claude = fakeClaude({ verdicts });
   const plan = await planStep({
-    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], finals: [A], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
+    sample: await claude.use('sample'), pack, tutor, turn, said, sections, order: [A, B], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
     history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
   });
   return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
@@ -79,4 +82,16 @@ test('what changed elsewhere during the reply is kept, unless this turn changed 
   const at = (a, b) => createTutor({ skills: { [A]: { level: a }, [B]: { level: b } } });
   const kept = keepLive(at(2, 1), at(1, 1), at(3, 3));
   assert.deepEqual([levelOf(kept, A), levelOf(kept, B)], [2, 3]);
+});
+
+test('both calls get the umbrella with its parts, and the next question is told what was asked', async () => {
+  const PART = 't#positional-encoding';
+  const tutor = { ...asking(A), recall: [{ node: PART, q: 'Why add positions?', a: 'a' }, { node: B, q: 'Why many heads?', a: 'a' }] };
+  const { calls, turns, direction } = await step(tutor, { action: 'answer' }, { verdicts: [{ result: 'correct', answer: 'M' }] });
+  assert.match(calls[0].input, /SECTION: Scaled dot-product attention[\s\S]*IDEA: [\s\S]*SECTION: Positional/);
+  assert.match(direction, /did not cover:\n- Why many heads\?\n/, 'only what was asked on the umbrella it goes to');
+  assert.doesNotMatch(direction, /Why add positions|author's prompt/);
+  const back = await step({ ...asking(B), recall: tutor.recall }, { action: 'redirect', ref: A });
+  assert.match(back.turns[0].content, /--- THE SECTION ---[\s\S]*SECTION: Scaled dot-product attention[\s\S]*SECTION: Positional/);
+  assert.match(back.direction, /did not cover:\n- Why add positions\?/);
 });

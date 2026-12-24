@@ -1,7 +1,7 @@
 // Spec §8 verification. Blocking errors fail the build; warnings are reported only.
 // Deliberately deterministic code, never an LLM judge — see the design doc's cost notes.
 
-import { KINDS, ROLES, roleOf, isTracked, isLegacy, upgrade } from './lib/schema.js';
+import { KINDS, ROLES, roleOf, isUmbrella, umbrellas, isMainIdea, isLegacy, upgrade } from './lib/schema.js';
 import { claimSentences } from './lib/pack.js';
 
 const NODE_REQUIRED = ['id', 'title', 'kind', 'order', 'hook', 'spiral', 'sources'];
@@ -25,11 +25,11 @@ export function checkStructure(doc, errors) {
     if (![0, 1, 2].includes(n.priority)) err(errors, 'BAD_PRIORITY', id, `priority ${n.priority} is not 0, 1 or 2`);
     if (!ROLES.includes(roleOf(n))) err(errors, 'BAD_ROLE', id, `role "${n.role}" is not one of ${ROLES.join('/')}`);
     if ((roleOf(n) === 'problem') !== Boolean(n.solution)) err(errors, 'BAD_SOLUTION', id, 'a problem needs a solution, and only a problem has one');
-    // Rule 6.1: tracked sections carry all three layers; elsewhere the formal one is optional. A
+    // Rule 6.1: the main ideas carry all three layers; elsewhere the formal one is optional. A
     // problem's statement is its intuition.
     if (n.spiral) {
       for (const layer of SPIRAL_LAYERS) {
-        if (layer === 'formal' && !isTracked(n)) continue;
+        if (layer === 'formal' && !isMainIdea(n)) continue;
         if (layer === 'concrete' && roleOf(n) === 'problem') continue;
         if (!n.spiral[layer]) err(errors, 'MISSING_FIELD', id, `spiral.${layer} is absent`);
       }
@@ -63,7 +63,7 @@ function ngrams(words, n) {
   return out;
 }
 
-// `required` collects what the tutor needs on tracked sections. Documents mapped from the old schema
+// `required` collects what the tutor needs on umbrellas. Documents mapped from the old schema
 // never had some of it, so there it is a warning and they still build.
 export function checkQuizzes(doc, sourceText, errors, required = errors) {
   const sourceGrams = ngrams(normalizeWords(sourceText), NGRAM);
@@ -82,11 +82,11 @@ export function checkQuizzes(doc, sourceText, errors, required = errors) {
       if (f in q) err(errors, 'QUIZ_FIELD_UNSUPPORTED', n.id, `quiz.${f} is no longer supported; write quiz.check, ask and askAnswer`);
     }
     // The tutor starts from `ask` and grades against `askAnswer`.
-    if (isTracked(n)) for (const f of ['ask', 'askAnswer']) {
-      if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a P${n.priority} section needs quiz.${f}`);
+    if (isUmbrella(n)) for (const f of ['ask', 'askAnswer']) {
+      if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a top-level P${n.priority} section needs quiz.${f}`);
     }
-    if (isTracked(n) && n.priority === 0) {
-      if (!q.check?.length) err(required, 'NO_CHECK', n.id, 'a P0 section needs a quiz.check question');
+    if (isMainIdea(n) && n.priority === 0 && !q.check?.length) err(required, 'NO_CHECK', n.id, 'a P0 section needs a quiz.check question');
+    if (isUmbrella(n) && n.priority === 0) {
       // P0 means a claim rests on it: name the claimSummary sentence(s).
       const count = claimSentences(doc).length;
       const ok = Array.isArray(n.supports) && n.supports.length
@@ -173,7 +173,7 @@ export function checkGraph(doc, errors) {
       if (!String(f.credit ?? '').trim()) err(errors, 'FIGURE_NO_CREDIT', n.id, `figures[${i}] has no credit`);
     }
 
-    if (isTracked(n) && !n.wrongTurn) {
+    if (isMainIdea(n) && !n.wrongTurn) {
       err(errors, 'NO_WRONG_TURN', n.id, 'P0 and P1 sections must declare one common wrong turn');
     }
   }
@@ -200,6 +200,7 @@ export const DETAILS_BUDGET = 250;
 export function visibleWords(text) {
   return normalizeWords(String(text ?? '').replace(/\[([^\]]+)\]\(([a-z]+:\/\/[^\s)]+|[A-Za-z0-9_-]+\.html(?:#[A-Za-z0-9-]+)?)\)/g, '$1')).length;
 }
+const MAX_SKILLS = 8;
 const STEP_CUES = 5;
 const CAVEAT_PHRASE = /\b(?:could not be (?:checked|opened|verified|confirmed|read|found)|not found in anything|search snippet|was not seen|do not rely on (?:it|this))\b/i;
 const NARRATION = /\bI(?:'m| am| will|'ll| asked| want you)\b|\b(?:the key insight|the one idea to hold onto|the thing to walk away with|here is where it gets interesting|this is the tricky part|worth (?:slowing down|pausing) on|at its core|TL;DR)\b|\bwill feel (?:slower|harder|worse)\b/i;
@@ -214,12 +215,14 @@ export function checkWarnings(doc, warnings) {
     if (n.quiz?.check?.length > 1) warn(warnings, 'TOO_MANY_CHECKS', n.id, `${n.quiz.check.length} quick-check questions; the page asks one`);
   }
   // P0 means the claims rest on it: a few sections, not most of the topic.
-  const tracked = nodes.filter(isTracked);
-  const top = tracked.filter(n => n.priority === 0).length;
-  if (!top) warn(warnings, 'NO_P0', null, 'no section is P0; the quick check and the final assessment have nothing to ask');
-  else if (top > Math.max(2, Math.ceil(tracked.length / 2))) {
-    warn(warnings, 'TOO_MANY_P0', null, `${top} P0 sections of ${tracked.length} tracked; keep it to the ones the claims rest on`);
+  const ideas = nodes.filter(isMainIdea);
+  const top = ideas.filter(n => n.priority === 0).length;
+  if (!top) warn(warnings, 'NO_P0', null, 'no section is P0; the quick check has nothing to ask');
+  else if (top > Math.max(2, Math.ceil(ideas.length / 2))) {
+    warn(warnings, 'TOO_MANY_P0', null, `${top} P0 sections of ${ideas.length} main ideas; keep it to the ones the claims rest on`);
   }
+  const skills = umbrellas(nodes).length;
+  if (skills > MAX_SKILLS) warn(warnings, 'TOO_MANY_SKILLS', null, `${skills} top-level sections, too many skills to level; group them`);
 
   // Rule 6.8: depth is more sections, not longer ones. Visible words are the intuition, the concrete layer and
   // the wrong turn; the formal layer sits collapsed under Details and has its own cap.

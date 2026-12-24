@@ -120,11 +120,20 @@ test('a P1 section needs its open question but neither a claim nor a check', () 
   const d = doc();
   const n = d.nodes[2];
   n.priority = 1;
+  n.parent = null;
   delete n.supports;
   delete n.quiz.check;
   assert.deepEqual(verify(d, src()).errors, []);
   delete n.quiz.ask;
   assert.ok(verify(d, src()).errors.some(e => e.code === 'NO_ASK' && e.nodeId === n.id));
+});
+
+test('a section under an umbrella needs neither an open question nor a claim', () => {
+  const d = doc();
+  const n = d.nodes.find(x => x.parent);
+  for (const f of ['ask', 'askAnswer']) delete n.quiz[f];
+  delete n.supports;
+  assert.deepEqual(verify(d, src()).errors, []);
 });
 
 test('a passage must be in the source word for word', () => {

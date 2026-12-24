@@ -1,8 +1,9 @@
 // The quick check: one low-stakes question per P0 section that has one. No DOM, no storage.
-import { trackedNodes } from './schema.js';
+import { linearOrder } from './tree.js';
+import { isMainIdea } from './schema.js';
 
 export function quickCheck(nodes) {
-  return trackedNodes(nodes).filter(n => n.priority === 0 && n.quiz?.check?.length)
+  return linearOrder(nodes).filter(n => isMainIdea(n) && n.priority === 0 && n.quiz?.check?.length)
     .map(node => ({ node, check: node.quiz.check[0] }));
 }
 

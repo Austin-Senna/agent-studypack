@@ -3,7 +3,7 @@
 import { buildTree, ancestorsOf } from './lib/tree.js';
 import { quickCheck, isRight } from './lib/quiz.js';
 import { buildRefs } from './lib/refs.js';
-import { applyPageSignal } from './lib/tutor.js';
+import { applyPageSignal, umbrellaOf } from './lib/tutor.js';
 import { toggleTick, checksOf, saveCheck } from './lib/state.js';
 import { renderLevelStrip } from './lib/levels.js';
 import { renderSidebar, renderSection, renderMasthead, renderQuickCheck, renderRefs, stepIndex } from './lib/render.js';
@@ -104,7 +104,8 @@ export function startPage(app) {
 
   function answer(id, chosen) {
     if (saveCheck(docs, topicId, id, chosen)) {
-      const { tutor, changes } = applyPageSignal(app.tutor(), refOf(id), isRight(byId.get(id).quiz.check[0], chosen));
+      const { sections } = app.topics.find(t => t.id === topicId);
+      const { tutor, changes } = applyPageSignal(app.tutor(), umbrellaOf(sections, refOf(id)), isRight(byId.get(id).quiz.check[0], chosen));
       app.saveTutor(tutor, changes);
     }
     content.innerHTML = renderQuickCheck(nodes, checksOf(docs, topicId));
@@ -181,7 +182,7 @@ export function startPage(app) {
     document.title = `${byId.get(currentId)?.title ?? 'Quick check'} · ${doc.meta?.title ?? ''}`;
     if (root) {
       const shown = [...idsUnder(root)].flatMap(id => refs.byNode.get(id));
-      content.innerHTML = renderSection(root, { refs, rows: rowMap(), quiz: Boolean(app.quizMe) }) + renderRefs([...new Set(shown)]);
+      content.innerHTML = renderSection(root, { refs, rows: rowMap(), quizRef: app.quizMe && refOf }) + renderRefs([...new Set(shown)]);
     } else {
       content.innerHTML = renderQuickCheck(nodes, checksOf(docs, topicId));
     }

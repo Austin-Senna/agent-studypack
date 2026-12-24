@@ -3,7 +3,7 @@
 import { promptBudget, copyForError, isFatal, tierLabel, toolStatus, nextTier, appendTurns } from './lib/ask.js';
 import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
-import { askingOrder, nextSection, parseCommand, levelOf, TARGET_LEVEL } from './lib/tutor.js';
+import { askingOrder, startSection, parseCommand, levelOf } from './lib/tutor.js';
 import { planStep, keepLive } from './lib/step.js';
 import { packTools, whyAsked, findSection } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
@@ -21,7 +21,7 @@ export async function startChat(app) {
   if (!sample) return;
   const { docs, topics } = app;
   const sections = topics.flatMap(t => t.sections);
-  const titleOf = (ref) => sections.find(s => s.ref === ref)?.title ?? ref;
+  const titleOf = (ref) => sections.flatMap(s => [s, ...s.parts]).find(s => s.ref === ref)?.title ?? ref;
   const limits = await sample.limits?.().catch(() => null);
   const maxBytes = promptBudget(limits?.maxPromptBytes);
   let toolsOk = Boolean(limits?.tools);
@@ -57,7 +57,7 @@ export async function startChat(app) {
   const notes = () => docs.get('chat').notes ?? topics.map(t => t.diagnostic).filter(Boolean).join('\n');
   // The notes as Claude gets them: the reader's text, plus what is still going wrong.
   const notesForModel = () => [notes(), ...app.tutor().misconceptions.filter(m => !m.fixed).map(m => `- ${titleOf(m.node)}: ${m.text}`)].filter(Boolean).join('\n');
-  const ctx = () => ({ order: askingOrder(sections, { topic: app.topicId, ticks: app.ticks() }), finals: sections.filter(s => s.priority === 0).map(s => s.ref) });
+  const ctx = () => ({ order: askingOrder(sections, { topic: app.topicId, ticks: app.ticks() }), sections });
 
   wireOpening();
   wireResize();
@@ -91,7 +91,7 @@ export async function startChat(app) {
   // Everything that follows from whether the tutor has a question open.
   function paintOpen() {
     const { pending } = app.tutor();
-    const first = app.tutorMode && startRef();
+    const first = app.tutorMode && startSection(app.tutor(), app.here().ref, ctx());
     $('[data-empty]').hidden = thread.childElementCount > 0;
     input.placeholder = pending ? 'Answer or ask…' : 'Ask…';
     input.setAttribute('aria-label', input.placeholder);
@@ -399,7 +399,7 @@ export async function startChat(app) {
       }));
       if (tools.length) options.tools = tools;
       const step = await planStep({
-        sample, pack, tutor: before, turn, said, history, sections, ...ctx(), here: app.here(), notes: notesForModel(), options, maxBytes, status,
+        sample, pack, tutor: before, turn, said, history, ...ctx(), here: app.here(), notes: notesForModel(), options, maxBytes, status,
       });
       if (!step.node) used.clear(); // an answer names what it drew on, not what telling it from an attempt took
       for (const label of step.sources) used.add(label);
@@ -487,14 +487,6 @@ export async function startChat(app) {
       const { pending } = app.tutor();
       if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending.node) }); return; }
     }
-    return say({ action, ref: startRef() }, said);
-  }
-
-  // Where the tutor starts when no question is open: the section in view while it is below target,
-  // else the first in asking order.
-  function startRef() {
-    const { order } = ctx();
-    const { ref } = app.here();
-    return order.includes(ref) && levelOf(app.tutor(), ref) < TARGET_LEVEL ? ref : nextSection(app.tutor(), order) ?? order[0];
+    return say({ action, ref: app.here().ref }, said);
   }
 }

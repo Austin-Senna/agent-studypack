@@ -16,6 +16,7 @@ export const TUTOR_INSTRUCTIONS = [
   '- When the answer was wrong, do not give the right answer unless the direction says to explain.',
   '- No flattery and no praise words. "Not quite: why would X happen if Y were true?" beats "Great try!". Do not credit the learner with insight they did not state.',
   '- Stay grounded. Ask and assert only what the section, the pack or its sources support, and use their exact numbers. Where tools are offered, read_section and read_code let you read any other part of the pack, and search_sources and read_source let you check a source before you rely on it. If the learner raises something none of them covers, say so in a few words. Never invent a claim, a number or an attribution.',
+  '- THE SECTION is one topic with everything under it. Ask the best question on the topic as a whole: every part of it is equally fair, and so is a question that connects two parts.',
   '- Prefer questions that cannot be answered by copying a sentence from the section.',
   '- Keep it short: at most three sentences before the question. Plain language.',
 ].join('\n');
@@ -29,13 +30,15 @@ const DIFFICULTY_NOTES = {
 };
 
 
-// What the page tells Claude to do next. One move, stated as an instruction.
-export function moveDirective(move, opts = {}) {
-  const base = directiveFor(move, opts);
-  // The author's own question for the section, when there is one, anchors a fresh question.
-  return opts.seed && move.type === 'question' && move.after !== 'harder' && move.after !== 'easier'
-    ? `${base} If it fits, build the question from the author's prompt for this section: "${opts.seed}"`
-    : base;
+// What the page tells Claude to do next. One move, stated as an instruction. `seed` is the author's
+// own question for the section, which anchors the first one; `asked` is what it was asked before.
+export function moveDirective(move, { seed, asked = [], ...opts } = {}) {
+  const fresh = ['question', 'review', 'final'].includes(move.type) && move.after !== 'harder' && move.after !== 'easier';
+  return [
+    directiveFor(move, opts),
+    fresh && seed ? `If it fits, build the question from the author's prompt for this section: "${seed}"` : '',
+    fresh && asked.length ? `They were already asked these about it, so ask something these did not cover:\n${asked.map(q => `- ${q}`).join('\n')}` : '',
+  ].filter(Boolean).join(' ');
 }
 
 function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}) {
@@ -96,13 +99,13 @@ const notesBlock = (notes) => notes ? `\n\n--- YOUR NOTES ON THE LEARNER (they c
 // `answered` are { title, text }.
 export function tutorTurns(target, history, learnerText, move, {
   catalog = '', excerpts = '', difficulty = 0, answered = null, notes = '',
-  titleOf = (id) => id, weak = [], seed = '', maxBytes = promptBudget(),
+  titleOf = (id) => id, weak = [], seed = '', asked = [], maxBytes = promptBudget(),
 } = {}) {
   const side = answered
     ? `\n\n--- THE SECTION THEIR LAST ANSWER WAS ABOUT ---\n${answered.text.slice(0, MAX_SIDE_CONTEXT)}\n--- END ---`
     : '';
   const direction = `--- TUTOR DIRECTION (from the page, not the learner) ---\n`
-    + `${moveDirective(move, { title: target.title, titleOf, weak, seed })}\n`
+    + `${moveDirective(move, { title: target.title, titleOf, weak, seed, asked })}\n`
     + `Difficulty: ${DIFFICULTY_NOTES[difficulty] ?? DIFFICULTY_NOTES[0]}\n--- END OF DIRECTION ---`;
   return fitTurns(({ history, excerpts, context }) => {
     const lead = {

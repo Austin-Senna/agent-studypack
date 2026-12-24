@@ -1,18 +1,25 @@
 // The pack as the chat reads it: every topic's sections, the code notes' functions and the sources.
 // Claude reaches it through page tools, so a pack can be any size without filling the prompt.
-import { linearOrder } from './tree.js';
-import { roleOf, isTracked, trackedNodes } from './schema.js';
+import { linearOrder, descendantsOf } from './tree.js';
+import { roleOf, isUmbrella, umbrellas } from './schema.js';
 import { placement, diagnosticLine } from './tutor.js';
 import { nodeContext } from './ask.js';
 import { chunkSources, sourceTools, terms } from './sources.js';
 
-// What every page of the pack needs to show levels, without loading the pack itself.
+const MAX_MATERIAL_CHARS = 24000; // one section with everything under it
+
+// What every page of the pack needs to show levels, without loading the pack itself: the umbrellas,
+// each with the sections (`parts`) that credit it.
 export function outline(id, doc) {
-  const tracked = trackedNodes(doc.nodes);
+  const skills = umbrellas(doc.nodes);
+  const ref = (n) => `${id}#${n.id}`;
   return {
     id, title: doc.meta?.title ?? id, diagnostic: diagnosticLine(doc),
-    sections: tracked.map(n => ({ ref: `${id}#${n.id}`, topic: id, title: n.title, priority: n.priority })),
-    known: placement(doc, tracked).map(n => `${id}#${n}`),
+    sections: skills.map(n => ({
+      ref: ref(n), topic: id, title: n.title, priority: n.priority,
+      parts: descendantsOf(doc.nodes, n.id).map(p => ({ ref: ref(p), title: p.title })),
+    })),
+    known: placement(doc, skills).map(n => `${id}#${n}`),
   };
 }
 
@@ -22,13 +29,16 @@ export function createPack({ topics, code = [], sources = [] }) {
   return { topics, code, sources, sections, chunks: chunkSources(sources), byRef: new Map(sections.map(s => [s.ref, s])) };
 }
 
-// A section as Claude reads it: its own text, the examples and problems under it, the model answer.
+// A section as Claude reads it: its text and model answer, then the same for each section under it.
+// P2 ones are left out unless this section is itself P2. Past the cap the texts under it are cut,
+// each to an equal share.
 export function sectionText(pack, ref) {
   const { topic, node } = pack.byRef.get(ref);
-  const material = topic.nodes.filter(n => n.parent === node.id && roleOf(n) !== 'idea')
-    .map(n => `\n\n${roleOf(n).toUpperCase()}: ${nodeContext(topic.meta, n)}`).join('');
-  const answer = node.quiz?.askAnswer ? `\n\nThe author's model answer to "${node.quiz.ask}": ${node.quiz.askAnswer}` : '';
-  return nodeContext(topic.meta, node) + answer + material;
+  const answer = ({ quiz }) => quiz?.askAnswer ? `\n\nThe author's model answer to "${quiz.ask}": ${quiz.askAnswer}` : '';
+  const own = nodeContext(topic.meta, node) + answer(node);
+  const under = descendantsOf(topic.nodes, node.id).filter(n => n.priority <= Math.max(1, node.priority));
+  const share = Math.max(0, MAX_MATERIAL_CHARS - own.length) / under.length;
+  return own + under.map(n => `\n\n${roleOf(n).toUpperCase()}: ${nodeContext(topic.meta, n).slice(0, share)}${answer(n)}`).join('');
 }
 
 // Where to reread after a miss: the background sections that introduce what this one assumes.
@@ -73,13 +83,13 @@ export function packTools(pack, { levels, ticks }) {
       execute: () => [
         ...pack.topics.map(t => `TOPIC ${t.id}: ${t.meta.title}\n${pack.sections.filter(s => s.topic === t).map(({ ref, title, node }) =>
           `${ref} | ${node.kind === 'main' ? `P${node.priority}` : 'background'} | ${roleOf(node)} | ${title}`
-          + (isTracked(node) ? ` | ${levels(ref)}/5` : '') + (ticks.has(ref) ? ' | ticked' : '')).join('\n')}`),
+          + (isUmbrella(node) ? ` | ${levels(ref)}/5` : '') + (ticks.has(ref) ? ' | ticked' : '')).join('\n')}`),
         ...pack.code.map(c => `CODE ${c.page}: ${c.title}\n${Object.keys(c.functions).join(', ')}`),
       ].join('\n\n'),
     },
     {
       name: 'read_section',
-      description: 'The full text of one section, with its examples and problems.',
+      description: 'The full text of one section with the P0 and P1 sections under it. Read a P2 section by its own ref.',
       inputSchema: { type: 'object', properties: { ref: textArg('A section ref from list_pack, such as paxos#acceptor') }, required: ['ref'] },
       execute: ({ ref }) => {
         if (!pack.byRef.has(ref)) throw new Error(`no section ${ref}; list_pack gives the refs`);

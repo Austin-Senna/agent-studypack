@@ -30,3 +30,7 @@ export function ancestorsOf(nodes, id) {
   }
   return chain;
 }
+
+export function descendantsOf(nodes, id) {
+  return linearOrder(nodes).filter(n => ancestorsOf(nodes, n.id).some(a => a.id === id));
+}

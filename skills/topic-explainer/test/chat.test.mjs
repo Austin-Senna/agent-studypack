@@ -19,6 +19,7 @@ function element() {
     addEventListener: (type, f) => { (handlers[type] ??= []).push(f); },
     fire: (type, event = {}) => Promise.all((handlers[type] ?? []).map(f => f({ preventDefault() {}, ...event }))),
     append(...els) { for (const e of els) { e.parent = el; el.children.push(e); } },
+    before(e) { e.parent = el.parent; el.parent.children.splice(el.parent.children.indexOf(el), 0, e); },
     replaceChildren(...els) { el.children = els; },
     remove() { el.parent.children = el.parent.children.filter(e => e !== el); },
     get childElementCount() { return el.children.length; },
@@ -29,11 +30,11 @@ function element() {
 const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
 const image = () => new File(['x'], 'working.png', { type: 'image/png' });
 
-async function open(fake, { here = { ref: null, title: 'A page', text: '' } } = {}) {
+async function open(fake, { here = { ref: null, title: 'A page', text: '' }, nodes = doc() } = {}) {
   const claude = fakeClaude(fake);
   const stored = new Map();
   Object.assign(globalThis, {
-    window: { NODES: doc(), claude }, innerWidth: 1400, addEventListener() {},
+    window: { NODES: nodes, claude }, innerWidth: 1400, addEventListener() {},
     matchMedia: () => ({ matches: true }), CustomEvent: class {}, cancelAnimationFrame() {},
     document: Object.assign(element(), { documentElement: element(), body: element(), createElement: element, dispatchEvent() {} }),
   });
@@ -73,12 +74,15 @@ test('what was typed while a send was failing is kept after the text that comes 
 test('before a question is open, the header names the section the tutor then asks about', async () => {
   const about = (panel) => panel.querySelector('[data-chat-about]').innerHTML;
   const id = doc().meta.slug;
+  const nodes = doc();
+  Object.assign(nodes.nodes.find(n => n.id === 'positional-encoding'), { priority: 1 }); // a second umbrella
   for (const [where, here, expected] of [
     ['a page that is not a topic', { ref: null, title: 'Study hub' }, 'scaled-dot-product'],
-    ['a tracked section', { ref: `${id}#multi-head`, title: 'Multi-head' }, 'multi-head'],
+    ['an umbrella', { ref: `${id}#positional-encoding`, title: 'Positions' }, 'positional-encoding'],
+    ['a part of an umbrella', { ref: `${id}#multi-head`, title: 'Multi-head' }, 'scaled-dot-product'],
     ['a background section', { ref: `${id}#prereq-dot-product`, title: 'Dot product' }, 'scaled-dot-product'],
   ]) {
-    const { app, panel, send } = await open({}, { here });
+    const { app, panel, send } = await open({}, { here, nodes });
     assert.match(about(panel), new RegExp(`^Starts with: <a href="#${expected}">`), where);
     await send('Quiz me');
     assert.equal(app.tutor().pending.node, `${id}#${expected}`, where);
@@ -98,7 +102,7 @@ test('a theme picked on one page reaches the others through the reader\'s own st
 
 test('typed "save state" prints a block that restores when pasted back, and progress opens on request', async () => {
   const { app, panel, send, thread } = await open({});
-  const ref = `${doc().meta.slug}#multi-head`;
+  const ref = `${doc().meta.slug}#scaled-dot-product`;
   app.saveTutor(createTutor({ skills: { [ref]: { level: 3, covered: true } } }));
   await send('save state');
   const block = thread.children.at(-1).querySelector('[data-body]').innerHTML;
@@ -129,6 +133,16 @@ test('one conversation: a question mid-drill is answered, and the next answer is
   const graded = claude.calls.filter(c => c.json).at(-1).input;
   assert.match(graded, /TUTOR'S MESSAGE[^\n]*\nThink about size\.\n\nWhy divide by the square root\?\n/);
   assert.equal(app.tutor().recall[0].q, 'Why divide by the square root?');
+});
+
+test('a part named by the reader is asked about by name, and its umbrella gets the level', async () => {
+  const { app, panel, send } = await open({ replies: ['Why many heads?', 'Next?'], verdicts: [{ result: 'correct', answer: 'M' }] });
+  const id = doc().meta.slug;
+  await send('Ask me about multi-head attention');
+  assert.match(panel.querySelector('[data-chat-about]').innerHTML, /^Asking about: <a href="#multi-head">Multi-head attention</);
+  await send('Each head looks for something else.');
+  assert.deepEqual(app.rows(id).map(r => [r.ref, r.level]), [[`${id}#scaled-dot-product`, 2]]);
+  assert.equal(app.tutor().recall[0].node, `${id}#multi-head`);
 });
 
 test('with no question open a message is a question, and is not graded', async () => {

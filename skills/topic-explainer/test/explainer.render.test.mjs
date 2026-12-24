@@ -218,14 +218,14 @@ test('every sidebar section has a tick the reader sets, and progress counts tick
   assert.match(html, /1 of 2 confirmed[\s\S]*<b>50%<\/b>/);
 });
 
-test('the sidebar shows levels only when the tutor is in use, and only on tracked sections', () => {
+test('the sidebar shows levels only when the tutor is in use, and only on the rows it is given', () => {
   assert.doesNotMatch(renderSidebar(doc().nodes, { currentId: A }), /class="lvl/);
   const html = renderSidebar(doc().nodes, { currentId: A, rows: new Map([[A, row(3)], [B, row(0)]]) });
   assert.match(html, /data-level="3"[^>]*aria-label="Level 3 of 5: can do with help"/);
   assert.equal(html.match(/data-level=/g).length, 2);
 });
 
-test('the sidebar says which tracked sections are P0 and which P1, and marks no others', () => {
+test('the sidebar says which main ideas are P0 and which P1, and marks no others', () => {
   const nodes = doc().nodes.map(n => n.id === B ? { ...n, priority: 1 } : n);
   const marked = [...renderSidebar(nodes, { currentId: A }).matchAll(/href="#([^"]+)"[^>]*><span class="label"><span class="tree-p"[^>]*>(P\d)/g)].map(m => [m[1], m[2]]);
   assert.deepEqual(marked, [[A, 'P0'], [B, 'P1']]);
@@ -276,11 +276,21 @@ test('a level change is a card: up says what was reached, down says it comes bac
   assert.doesNotMatch(down, /is-up/);
 });
 
-test('a tracked section shows its level and what raises it; others show none', () => {
+test('an umbrella shows its level and what raises it; others show none', () => {
   assert.match(renderNode(nodeById(A), { row: row(2) }), /lvl-strip[\s\S]*Level up needs/);
   assert.doesNotMatch(renderNode(nodeById('prereq-dot-product')), /lvl-strip/);
   assert.match(renderLevelStrip(row(2), { quiz: true }), /data-quiz-me="t#scaled-dot-product"/);
   assert.doesNotMatch(renderLevelStrip(row(2)), /data-quiz-me/, 'no button when the chat cannot ask');
+});
+
+test('a part offers "Quiz me on this" without a level, once the chat can ask', () => {
+  const { nodes } = doc();
+  const [tree] = buildTree(nodes).filter(t => t.node.id === A);
+  const render = (quizRef) => renderSection(tree, { refs: buildRefs(nodes), rows: new Map([[A, row(1)]]), quizRef });
+  const html = render((id) => `t#${id}`);
+  assert.deepEqual([...html.matchAll(/data-quiz-me="([^"]+)"/g)].map(m => m[1]), [`t#${A}`, `t#${B}`]);
+  assert.equal(html.match(/class="lvl-strip/g).length, 1);
+  assert.doesNotMatch(render(null), /data-quiz-me/);
 });
 
 test('a section is labeled with its priority and role, and a problem hides its solution', () => {
@@ -326,7 +336,7 @@ test('the chat panel is one conversation with a steering menu and a model picker
 
 test('what the panel shows from the reader or the model is escaped', () => {
   const tutor = createTutor({ skills: { 't#a': { level: 4 } }, misconceptions: [{ node: 't#a', text: '<b>' }] });
-  const topics = [{ id: 't', title: 'T <i>', sections: [{ ref: 't#a', title: 'A <i>' }] }];
+  const topics = [{ id: 't', title: 'T <i>', sections: [{ ref: 't#a', title: 'A <i>', parts: [] }] }];
   const map = renderProgress(topics, tutor, (ref) => `#${ref}`);
   assert.match(map, /T &lt;i&gt;[\s\S]*A &lt;i&gt;[\s\S]*&lt;b&gt;/);
 });

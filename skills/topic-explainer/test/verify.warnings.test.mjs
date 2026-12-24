@@ -229,3 +229,10 @@ test('P0 is a few sections; none at all warns', () => {
   const many = Array.from({ length: 6 }, (_, i) => ({ ...structuredClone(doc().nodes[1]), id: `s${i}`, order: i + 1, priority: i < 4 ? 0 : 1 }));
   assert.ok(verify({ ...doc(), nodes: many }, src()).warnings.some(w => w.code === 'TOO_MANY_P0'));
 });
+
+test('more than eight umbrellas warns; sections under them do not count', () => {
+  const at = (parentOf) => verify({ ...doc(), nodes: Array.from({ length: 9 }, (_, i) => ({ ...structuredClone(doc().nodes[1]), id: `s${i}`, order: i + 1, priority: i ? 1 : 0, parent: parentOf(i) })) }, src())
+    .warnings.some(w => w.code === 'TOO_MANY_SKILLS');
+  assert.equal(at(() => null), true);
+  assert.equal(at((i) => i === 8 ? 's0' : null), false);
+});

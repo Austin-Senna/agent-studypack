@@ -25,7 +25,7 @@ test('bundling preserves the function bodies', () => {
 
 test('dependencies are concatenated before their consumers', () => {
   const out = bundle();
-  assert.ok(out.indexOf('function linearOrder') < out.indexOf('function trackedNodes'));
+  assert.ok(out.indexOf('function linearOrder') < out.indexOf('function umbrellas'));
   assert.ok(out.indexOf('function buildTree') < out.indexOf('function renderSidebar'));
 });
 
@@ -110,7 +110,7 @@ test('a page built for a pack leaves script and sources to the bundle, and write
   const html = readFileSync(join(dir, 'index.html'), 'utf8');
   assert.ok(!html.includes('function buildTree') && !html.includes('window.SOURCES'));
   const { outline, topic } = JSON.parse(readFileSync(join(dir, 'topic.json'), 'utf8'));
-  assert.deepEqual(outline.sections.map(s => [s.ref, s.priority]), [['attention#scaled-dot-product', 0], ['attention#multi-head', 0]]);
+  assert.deepEqual(outline.sections.map(s => [s.ref, s.priority, s.parts.map(p => p.ref)]), [['attention#scaled-dot-product', 0, ['attention#multi-head']]]);
   assert.equal(topic.id, 'attention');
   assert.ok(!JSON.stringify(topic).includes('<svg'), 'the chat reads the alt text, not the drawing');
   execFileSync(process.execPath, ['assets/build.mjs', '--shared', dir]);

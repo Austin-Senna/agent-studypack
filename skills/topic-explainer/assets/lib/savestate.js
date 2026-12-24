@@ -27,6 +27,7 @@ export function saveState(title, topics, tutor, notes = '') {
 // Sections the block does not name keep the level they have.
 export function readSaveState(text, tutor, sections) {
   const known = new Set(sections.map(s => s.ref));
+  const parts = new Set(sections.flatMap(s => s.parts.map(p => p.ref)));
   const [body, notes = ''] = String(text).split(`${NOTES_HEAD}\n`);
   const lines = body.split('\n').map(l => l.trim());
   const levels = lines.map(l => l.match(/\s([0-5])\/5\b.*\[([^\]\s]+)\]$/)).filter(m => m && known.has(m[2]));
@@ -35,7 +36,7 @@ export function readSaveState(text, tutor, sections) {
   const titleOf = new Map(sections.map(s => [s.ref, s.title]));
   const skills = { ...tutor.skills };
   for (const [, level, ref] of levels) skills[ref] = normalizeSkill({ level, covered: !undrilled.has(titleOf.get(ref)), lastTurn: tutor.turn });
-  const misconceptions = lines.map(l => l.match(/^- (fixed: )?(.+) \[([^\]\s]+)\]$/)).filter(m => m && known.has(m[3]))
+  const misconceptions = lines.map(l => l.match(/^- (fixed: )?(.+) \[([^\]\s]+)\]$/)).filter(m => m && (known.has(m[3]) || parts.has(m[3])))
     .map(([, fixed, what, node]) => ({ node, text: what, ...(fixed && { fixed: true }) }));
   const difficulty = body.match(/^Difficulty: (-?\d)/m)?.[1];
   return { tutor: createTutor({ ...tutor, skills, misconceptions, difficulty, pending: null, final: null }), notes: notes.trim() };

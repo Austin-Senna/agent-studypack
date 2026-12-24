@@ -10,7 +10,7 @@ function memory() {
   const map = new Map();
   return { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, v), removeItem: (k) => map.delete(k) };
 }
-const section = (ref, priority = 0) => ({ ref, topic: ref.split('#')[0], title: `Title ${ref}`, priority });
+const section = (ref, priority = 0) => ({ ref, topic: ref.split('#')[0], title: `Title ${ref}`, priority, parts: [] });
 const TOPICS = [
   { id: 'a', title: 'Topic A', sections: [section('a#1'), section('a#2', 1)], known: ['a#2'] },
   { id: 'b', title: 'Topic B', sections: [section('b#1')], known: [] },
@@ -64,6 +64,18 @@ test('each topic\'s levels live in its own document, and placement is a start, n
   assert.deepEqual(Object.keys(docs.get('topic-a').skills), ['a#2']);
   assert.equal(docs.get('topic-b').misconceptions.length, 1);
   assert.equal(levelOf(readTutor(docs, TOPICS), 'a#2'), 1);
+});
+
+test('a level saved on a section now inside an umbrella is dropped, one on the umbrella is kept', () => {
+  const topics = [{ ...TOPICS[0], sections: [{ ...section('a#1'), parts: [{ ref: 'a#1x', title: 'Part' }] }], known: [] }];
+  const docs = open();
+  docs.set('topic-a', { skills: { 'a#1': { level: 3 }, 'a#1x': { level: 4 } }, misconceptions: [{ node: 'a#1x', text: 'm' }] });
+  const tutor = readTutor(docs, topics);
+  assert.deepEqual(Object.keys(tutor.skills), ['a#1']);
+  assert.equal(levelOf(tutor, 'a#1'), 3);
+  const back = readSaveState(saveState('P', topics, tutor), createTutor(), topics[0].sections);
+  assert.deepEqual(back.tutor.misconceptions, [{ node: 'a#1x', text: 'm' }], 'a note on a part survives a save');
+  assert.equal(readSaveState('1 Part   4/5 [a#1x]', createTutor(), topics[0].sections), null, 'its old level does not come back that way');
 });
 
 test('state from before the rename is taken over once, under pack-wide ids', () => {

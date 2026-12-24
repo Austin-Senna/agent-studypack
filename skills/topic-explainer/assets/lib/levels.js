@@ -23,9 +23,10 @@ export function renderLevelStrip(row, { quiz = false } = {}) {
     <div class="lvl-strip${confirmed ? ' is-confirmed' : ''}" data-strip="${escapeHtml(row.ref)}">
       ${renderLevel(row)}
       <p><b>${confirmed ? 'Confirmed: ' : ''}${escapeHtml(row.name)}</b><span>${escapeHtml(row.text)}</span></p>
-      ${quiz ? `<button type="button" class="btn" data-quiz-me="${escapeHtml(row.ref)}">Quiz me on this</button>` : ''}
+      ${quiz ? renderQuizMe(row.ref) : ''}
     </div>`;
 }
+export function renderQuizMe(ref) { return `<button type="button" class="btn" data-quiz-me="${escapeHtml(ref)}">Quiz me on this</button>`; }
 
 // Many sections in one bar, full when all are confirmed: green for the confirmed ones, blue for how
 // far the others have come.
@@ -36,7 +37,7 @@ export function renderMeter(rows) {
     + `<i class="is-confirmed" style="width:${confirmed}%"></i><i style="width:${progress - confirmed}%"></i></span><b>${Math.round(progress)}%</b></span>`;
 }
 
-// A topic on the hub: each tracked section's level in reading order, then the topic's bar.
+// A topic on the hub: each umbrella's level in reading order, then the topic's bar.
 export function renderTopicLevels(rows, href) {
   const cells = rows.map(r => `<a class="cell" data-level="${r.level}" data-cell="${escapeHtml(r.ref)}" href="${escapeHtml(href(r.ref))}" `
     + `title="${escapeHtml(r.title)}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b>/${MAX_LEVEL}</a>`).join('');

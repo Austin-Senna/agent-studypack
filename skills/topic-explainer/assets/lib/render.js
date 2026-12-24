@@ -1,13 +1,13 @@
 // The topic page as HTML strings. No DOM access, no storage, no side effects.
 import { buildTree, linearOrder } from './tree.js';
-import { roleOf, isTracked, PRIORITY_NAMES } from './schema.js';
+import { roleOf, isMainIdea, PRIORITY_NAMES } from './schema.js';
 import { quickCheck, checkCounts, isRight } from './quiz.js';
 import { escapeHtml, inline, linkable, refMark, renderProse } from './prose.js';
-import { renderLevel, renderLevelStrip, renderMeter } from './levels.js';
+import { renderLevel, renderLevelStrip, renderMeter, renderQuizMe } from './levels.js';
 
 const GROUP_NAMES = { background: 'Background', main: 'Main' };
 
-// `rows` maps a tracked section's id to its level row, or is null when the tutor is off. `ticked`
+// `rows` maps an umbrella's id to its level row, or is null when the tutor is off. `ticked`
 // holds the sections the reader ticked: their own "read it, think I get it", never evidence.
 export function renderSidebar(nodes, { currentId, rows = null, ticked = new Set(), answers = {} } = {}) {
   const item = ({ node, children }) => {
@@ -15,7 +15,7 @@ export function renderSidebar(nodes, { currentId, rows = null, ticked = new Set(
     const on = ticked.has(node.id);
     const classes = `tree-item${node.id === currentId ? ' is-current' : ''}`;
     const role = roleOf(node) === 'idea' ? '' : `<span class="tree-role">${escapeHtml(roleOf(node))}</span>`;
-    const priority = isTracked(node) ? `<span class="tree-p" title="${PRIORITY_NAMES[node.priority]}">P${node.priority}</span> ` : '';
+    const priority = isMainIdea(node) ? `<span class="tree-p" title="${PRIORITY_NAMES[node.priority]}">P${node.priority}</span> ` : '';
     const kids = children.length ? `<ul class="tree-children">${children.map(item).join('')}</ul>` : '';
     return `<li data-row="${id}"><div class="tree-row"><button type="button" class="mark" data-mark="${id}" aria-pressed="${on}" aria-label="Read: ${escapeHtml(node.title)}" title="Read"></button>`
       + `<a href="#${id}" class="${classes}"${node.id === currentId ? ' aria-current="true"' : ''}><span class="label">${priority}${escapeHtml(node.title)}${role}</span>${rows?.has(node.id) ? renderLevel(rows.get(node.id)) : ''}</a></div>${kids}</li>`;
@@ -120,13 +120,14 @@ export function renderRefs(refs) {
 }
 
 // One top-level section with everything under it, so looking an idea up shows its example and
-// problem in place. Supplemental children stay folded.
-export function renderSection({ node, children }, { refs, rows = null, quiz = false }, depth = 0) {
+// problem in place. Supplemental children stay folded. `quizRef` gives a section's pack-wide ref, once
+// the chat can ask about it.
+export function renderSection({ node, children }, { refs, rows = null, quizRef = null }, depth = 0) {
   const kids = children.map(c => c.node.priority === 2 ? `
       <details class="extra" id="${escapeHtml(c.node.id)}"><summary>${escapeHtml(c.node.title)} <span class="kicker">P2 supplemental</span></summary>
-        ${renderSection(c, { refs, rows, quiz }, depth + 1)}</details>`
-    : `<div class="child" id="${escapeHtml(c.node.id)}">${renderSection(c, { refs, rows, quiz }, depth + 1)}</div>`).join('');
-  return renderNode(node, { refs: refs.byNode.get(node.id), row: rows?.get(node.id), quiz, depth }) + kids;
+        ${renderSection(c, { refs, rows, quizRef }, depth + 1)}</details>`
+    : `<div class="child" id="${escapeHtml(c.node.id)}">${renderSection(c, { refs, rows, quizRef }, depth + 1)}</div>`).join('');
+  return renderNode(node, { refs: refs.byNode.get(node.id), row: rows?.get(node.id), quiz: quizRef?.(node.id), depth }) + kids;
 }
 
 function kicker(node) {
@@ -135,7 +136,7 @@ function kicker(node) {
   return `<p class="kicker">${place}${role}</p>`;
 }
 
-export function renderNode(node, { refs = [], row = null, quiz = false, depth = 0 } = {}) {
+export function renderNode(node, { refs = [], row = null, quiz = null, depth = 0 } = {}) {
   const refOf = (url) => refs.find(r => escapeHtml(r.url) === url)?.n ?? null;
   const prose = (text) => renderProse(text, refOf);
   const line = (text) => inline(escapeHtml(text), refOf);
@@ -162,7 +163,7 @@ export function renderNode(node, { refs = [], row = null, quiz = false, depth = 
         ${kicker(node)}
         <${h}>${escapeHtml(node.title)}</${h}>
         <p class="hook">${escapeHtml(node.hook)} <span class="node-refs">${refs.map(r => refMark(r.n)).join('')}</span></p>
-        ${row && isTracked(node) ? renderLevelStrip(row, { quiz }) : ''}
+        ${row ? renderLevelStrip(row, { quiz }) : depth && quiz && roleOf(node) === 'idea' ? renderQuizMe(quiz) : ''}
       </header>
       <div class="layer">${prose(node.spiral?.intuition)}</div>
       ${renderDiagram(node.diagram)}

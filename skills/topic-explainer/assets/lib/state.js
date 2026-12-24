@@ -1,6 +1,6 @@
 // The reader's state as documents: one per topic (ticks, quick-check answers, levels, recall), one
 // for the conversation. The tutor works on the whole pack at once; this puts it together and apart.
-import { createTutor, normalizeSkill, PLACEMENT_LEVEL } from './tutor.js';
+import { createTutor, normalizeSkill, umbrellaOf, PLACEMENT_LEVEL } from './tutor.js';
 import { sameDoc } from './storage.js';
 
 const topicDoc = (id) => `topic-${id}`;
@@ -8,13 +8,16 @@ const topicOf = (ref) => ref.split('#')[0];
 
 export function docNames(topicIds) { return ['chat', 'pages', ...topicIds.map(topicDoc)]; }
 
-// `topics` is the pack's outline: [{ id, title, sections: [{ref, title, priority}], known: [ref] }].
+// `topics` is the pack's outline: [{ id, title, sections: [{ref, title, priority, parts}], known: [ref] }].
 export function readTutor(docs, topics) {
   const saved = topics.map(t => docs.get(topicDoc(t.id)));
   const placed = Object.fromEntries(topics.flatMap(t => t.known).map(ref => [ref, normalizeSkill({ level: PLACEMENT_LEVEL })]));
+  const sections = topics.flatMap(t => t.sections);
+  // Levels were once kept on every section: one saved against a section inside an umbrella is dropped.
+  const skills = saved.flatMap(d => Object.entries(d.skills ?? {})).filter(([ref]) => umbrellaOf(sections, ref) === ref);
   return createTutor({
     ...docs.get('chat').tutor,
-    skills: Object.assign(placed, ...saved.map(d => d.skills ?? {})),
+    skills: { ...placed, ...Object.fromEntries(skills) },
     misconceptions: saved.flatMap(d => d.misconceptions ?? []),
     recall: saved.flatMap(d => d.recall ?? []),
   });
