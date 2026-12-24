@@ -369,8 +369,12 @@ class PackTest(unittest.TestCase):
         self.assertIn('Inline <svg viewBox="0 0 1 1"><path style="fill:var(--ink)"/></svg> too.', out, "inline, so it follows the theme")
 
     def test_an_svg_that_carries_code_stops_the_build(self) -> None:
-        for bad in (b'<svg><script>alert(1)</script></svg>', b'<svg onload="x()"></svg>',
-                    b'<svg><a href="javascript:x()">a</a></svg>', b'<svg><foreignObject><b>x</b></foreignObject></svg>'):
+        for bad in (b'<svg><script>alert(1)</script></svg>', b'<svg onload="x()"></svg>', b'<svg/onload="x()"></svg>',
+                    b'<svg><a href="javascript:x()">a</a></svg>', b'<svg><foreignObject><b>x</b></foreignObject></svg>',
+                    b'<svg><use href="https://x.org/a.svg#b"/></svg>', b'<svg><use href="data:image/svg+xml,x"/></svg>',
+                    b'<svg><style>@import "https://x.org/a.css";</style></svg>', b'<svg><rect fill="url(https://x.org/a)"/></svg>',
+                    b'<svg><set attributeName="href" to="java&#115;cript:x()"/></svg>', b'<!DOCTYPE svg [<!ENTITY a "b">]><svg/>',
+                    b'<svg><rect</svg>'):
             built = self.notes_page("![dot](fig/b.svg)", b_svg=bad)
             self.assertNotEqual(built.returncode, 0, bad)
             self.assertIn("b.svg", built.stderr)

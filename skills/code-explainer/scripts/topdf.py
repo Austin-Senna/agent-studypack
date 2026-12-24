@@ -29,6 +29,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ElementTree
 from itertools import groupby
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -445,7 +446,34 @@ blocks.forEach(draw);}
 IMAGES = {".png": "png", ".jpg": "jpeg", ".jpeg": "jpeg", ".gif": "gif", ".webp": "webp"}
 
 
-SVG_CODE = re.compile(r"<\s*(script|foreignObject|iframe|object|embed)\b|\son\w+\s*=|javascript:", re.I)
+# An inlined SVG runs with the page's access to the reader's state, so only drawing is let in.
+SVG_TAGS = set("svg g defs title desc style path rect circle ellipse line polyline polygon text tspan "
+               "marker linearGradient radialGradient stop clipPath mask pattern use symbol".split())
+
+
+def svg_problem(text):
+    """Why this SVG may not be inlined, or None: a tag outside the drawing set, a handler, or a reference out of the file."""
+    if re.search(r"<!(DOCTYPE|ENTITY)", text, re.I):
+        return "a DOCTYPE or entity"
+    try:
+        root = ElementTree.fromstring(text[text.index("<svg"):])
+    except (ValueError, ElementTree.ParseError):
+        return "markup that does not parse"
+    for el in root.iter():
+        tag = el.tag.split("}")[-1]
+        if tag not in SVG_TAGS:
+            return f"<{tag}>"
+        if tag == "style" and re.search(r"@import|url\(|expression", el.text or "", re.I):
+            return "a style that loads something"
+        for name, value in el.attrib.items():
+            name = name.split("}")[-1].lower()
+            if name.startswith("on"):
+                return f"the handler {name}"
+            if name in ("href", "src") and not value.strip().startswith("#"):
+                return f"a link out of the file ({name})"
+            if re.search(r"url\(\s*['\"]?(?!#)|javascript:", value, re.I):
+                return f"a reference out of the file ({name})"
+    return None
 
 
 def web_image(alt, path):
@@ -455,8 +483,9 @@ def web_image(alt, path):
         raise SystemExit(f"image {path} is missing, or not a local svg, png, jpg, gif or webp file")
     if ext == ".svg":
         text = open(path, encoding="utf-8").read()
-        if SVG_CODE.search(text):  # inlined markup runs with the page's access to the reader's state
-            raise SystemExit(f"image {path} holds a script, an event handler or foreign content; remove it")
+        problem = svg_problem(text)
+        if problem:
+            raise SystemExit(f"image {path} cannot go in the page: it holds {problem}")
         return text[text.index("<svg"):].strip()
     data = base64.b64encode(open(path, "rb").read()).decode()
     return f'<img src="data:image/{IMAGES[ext]};base64,{data}" alt="{html.escape(alt)}">'
