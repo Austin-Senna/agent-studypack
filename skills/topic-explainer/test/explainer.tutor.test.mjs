@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { umbrellas, upgrade } from '../assets/lib/schema.js';
 import {
   placement, diagnosticLine, weakestAreas, createTutor, skillOf, levelOf, validateAssessment, readIntent, modelAnswer,
-  canRaise, nextLevel, askingOrder, nextSection, pickReview, applyAssessment, applyPageSignal, openMove, tellMove,
+  canRaise, nextLevel, askingOrder, nextSection, pickReview, mixedQuestions, applyAssessment, applyPageSignal, openMove, tellMove,
   umbrellaOf, startSection, questionsAsked, difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, targetProgress, LEVEL_NAMES,
 } from '../assets/lib/tutor.js';
 import { TUTOR_INSTRUCTIONS, tutorTurns, gradePrompt, moveDirective } from '../assets/lib/prompts.js';
@@ -367,43 +367,12 @@ test('the diagnostic places a known main section at level 2, never a background 
   assert.match(diagnosticLine(d), /knows attention, dots; did not know x/);
 });
 
-test('with every umbrella at target, a right answer starts the final assessment', () => {
-  const order = [A, B];
-  const t = createTutor({ skills: { [A]: { level: 4, covered: true }, [B]: { level: 4, covered: true } } });
-  const step = run(t, A, [right], { order });
-  assert.equal(step.move.type, 'final');
-  assert.equal(step.move.first, true);
-  assert.deepEqual(step.tutor.pending, { node: A, kind: 'final' });
-  const second = applyAssessment(step.tutor, right, { order });
-  assert.deepEqual(second.move, { type: 'final', node: B, kind: 'final' });
-  const integrate = applyAssessment(second.tutor, right, { order });
-  assert.equal(integrate.move.type, 'integrate');
-  assert.deepEqual(integrate.move.nodes, order);
-  const done = applyAssessment(integrate.tutor, right, { order });
-  assert.equal(done.move.type, 'complete');
-  assert.equal(done.tutor.pending, null);
-  assert.equal(done.tutor.final.done, true);
-  const after = run(done.tutor, A, [right], { order });
-  assert.notEqual(after.move.type, 'final', 'a passed final does not start again');
-});
-
-test('a miss in the final assessment lowers that level and returns to the loop', () => {
-  const order = [A, B];
-  const t = createTutor({ skills: { [A]: { level: 4, covered: true }, [B]: { level: 4, covered: true } } });
-  const started = run(t, A, [right], { order });
-  const missed = applyAssessment(started.tutor, wrong, { order });
-  assert.deepEqual(missed.changes, [{ node: A, from: 4, to: 3 }]);
-  assert.equal(missed.tutor.final, null);
-  assert.equal(missed.move.type, 'narrow');
-});
-
 test('the closing summary names misconceptions first, then the lowest levels', () => {
   const sections = [{ ref: A, title: 'One', parts: [{ ref: 'part', title: 'Part' }] }, { ref: B, title: 'Two', parts: [] }];
   const t = createTutor({ skills: { [A]: { level: 5 }, [B]: { level: 4 } }, misconceptions: [{ node: 'part', text: 'x' }] });
   const weak = weakestAreas(t, sections);
   assert.deepEqual(weak, ['One', 'Two']);
-  assert.match(moveDirective({ type: 'complete' }, { weak }), /weakest areas, which were/);
-  assert.match(moveDirective({ type: 'integrate', nodes: [A, B] }, { titleOf: (id) => `T-${id}` }), /"T-scaled-dot-product", "T-multi-head"/);
+  assert.match(moveDirective({ type: 'complete', after: 'correct' }, { weak }), /weakest areas, which were/);
 });
 
 test('the build turns the tutor on by default, and off on request', () => {
@@ -504,11 +473,6 @@ test('a section outside the umbrellas can be asked about but never leveled', () 
   assert.equal(levelOf(step.tutor, 'b#2'), 0);
 });
 
-test('telling the answer inside the final check ends that check, so it can be taken again', () => {
-  const t = createTutor({ skills: { 'a#2': { level: 4 } }, final: { queue: ['a#2'] }, pending: { node: 'a#2', kind: 'final' } });
-  assert.equal(takeTurn(t, { action: 'tell' }, ctx).tutor.final, null);
-});
-
 test('a graded answer goes to the recall list with its model answer, sixty per topic', () => {
   const { graded } = takeTurn(openMove(createTutor(), 'a#1').tutor, { action: 'answer', raw: { ...right, answer: ' The model answer. ' } }, ctx);
   assert.deepEqual(graded, { node: 'a#1', result: 'correct', answer: 'The model answer.' });
@@ -570,13 +534,8 @@ test('the questions already asked on an umbrella are the ones on it and on its p
 
 test('a fresh question is told what was asked before; a follow-up on the same idea is not', () => {
   const opts = { title: 'T', asked: ['Why scale?', 'What is a head?'] };
-  for (const type of ['question', 'review', 'final']) assert.match(moveDirective({ type }, opts), /did not cover:\n- Why scale\?\n- What is a head\?/, type);
+  for (const type of ['question', 'review']) assert.match(moveDirective({ type }, opts), /did not cover:\n- Why scale\?\n- What is a head\?/, type);
   for (const move of [{ type: 'narrow' }, { type: 'tell' }, { type: 'question', after: 'harder' }]) assert.doesNotMatch(moveDirective(move, opts), /Why scale/);
-});
-
-test('the final assessment covers every umbrella, whatever its priority', () => {
-  const at4 = createTutor({ skills: Object.fromEntries(ctx.order.map(r => [r, { level: 4, covered: true }])) });
-  assert.deepEqual(run(at4, 'a#1', [right], ctx).tutor.final.queue, ctx.order);
 });
 
 // --- Placement: the first graded answer on an umbrella ---
@@ -622,4 +581,135 @@ test('five right answers confirm an umbrella from cold, four when the diagnostic
   };
   assert.equal(answersToConfirm(createTutor()), 5);
   assert.equal(answersToConfirm(createTutor({ skills: { 'a#1': { level: 2 } } })), 4);
+});
+
+// --- The mixed review ---
+
+// Topics of two umbrellas each. `at(levels)` gives a topic's umbrellas their levels; the one about to
+// be raised is at 3 with one right answer banked, so the next right answer finishes its topic.
+const topicsOf = (...names) => names.flatMap(t => [S(`${t}#1`, 0), S(`${t}#2`, 1)]);
+const mixCtx = (sections) => ({ order: askingOrder(sections), sections, known: (ref) => sections.some(s => s.ref === ref) });
+const finishing = (sections, confirmed, last, extra = {}) => createTutor({
+  turn: 40, rights: 0, lastReviewTurn: 40, ...extra,
+  skills: Object.fromEntries(sections.map(({ ref }, i) => [ref, ref === last ? { level: 3, covered: true, lastTurn: 40, evidence: [{ kind: 'recall' }] }
+    : { level: confirmed.includes(ref.split('#')[0]) || ref.split('#')[0] === last.split('#')[0] ? 4 : 1, covered: true, lastTurn: 40 - i }])),
+  pending: { node: last, kind: 'check' },
+});
+const answer = (tutor, verdict, c) => takeTurn(tutor, { action: 'answer', raw: { ...verdict, answer: 'M' } }, c);
+const FOUR = topicsOf('a', 'b', 'c', 'd');
+const started = () => answer(finishing(FOUR, ['a', 'b'], 'c#2'), right, mixCtx(FOUR));
+
+test('a mixed review starts on the third finished topic, not before, and not again for the same three', () => {
+  assert.equal(answer(finishing(FOUR, ['a'], 'b#2'), right, mixCtx(FOUR)).move.type, 'question', 'two finished');
+  const { move, tutor } = started();
+  assert.deepEqual([move.type, move.starts], ['review', { questions: 5, topics: 3 }]);
+  assert.deepEqual(tutor.reviewed, ['a', 'b', 'c']);
+  assert.equal(answer(finishing(FOUR, ['a', 'b'], 'c#2', { reviewed: ['a', 'b', 'c'] }), right, mixCtx(FOUR)).move.type, 'question');
+});
+
+test('the last topic starts one for whatever is not reviewed yet, on its own when it is the only one', () => {
+  const { move, tutor } = answer(finishing(FOUR, ['a', 'b', 'c'], 'd#2', { reviewed: ['a', 'b', 'c'] }), right, mixCtx(FOUR));
+  assert.deepEqual(move.starts, { questions: 2, topics: 1 });
+  assert.deepEqual([tutor.pending.node, tutor.pending.partner], ['d#1', undefined]);
+  assert.deepEqual(tutor.mixed, [{ node: 'd#2' }]);
+});
+
+test('a two-topic pack gets one mixed review, at its end, and then the pack is complete', () => {
+  const two = topicsOf('a', 'b');
+  let step = answer(finishing(two, ['a'], 'b#2'), right, mixCtx(two));
+  assert.deepEqual(step.move.starts, { questions: 4, topics: 2 });
+  for (let i = 0; i < 3; i++) {
+    step = answer(step.tutor, right, mixCtx(two));
+    assert.deepEqual([step.move.type, step.move.starts], ['review', null]);
+  }
+  step = answer(step.tutor, right, mixCtx(two));
+  assert.deepEqual([step.move.type, step.tutor.pending, step.tutor.mixed], ['complete', null, null]);
+  const again = answer(openMove(step.tutor, 'a#1').tutor, right, mixCtx(two));
+  assert.equal(again.move.starts ?? null, null, 'a reviewed pack is not reviewed again');
+});
+
+test('targets take turns across the topics, longest ago first, each with a partner from another topic', () => {
+  const sections = [...topicsOf('a', 'b', 'c'), S('a#3', 0), S('a#4', 0)];
+  const last = { 'a#1': 9, 'a#2': 2, 'a#3': 1, 'a#4': 8, 'b#1': 4, 'b#2': 3, 'c#1': 6, 'c#2': 5 };
+  const questions = mixedQuestions(createTutor({ skills: Object.fromEntries(Object.entries(last).map(([ref, lastTurn]) => [ref, { level: 4, lastTurn }])) }), sections);
+  assert.deepEqual(questions.map(q => q.node), ['a#3', 'b#2', 'c#2', 'a#2', 'b#1']);
+  for (const { node, partner } of questions) assert.notEqual(partner[0], node[0]);
+});
+
+test('a miss in a mixed review lowers only its target and goes on to the next question', () => {
+  const { tutor } = started();
+  const { node, partner } = tutor.pending;
+  for (const verdict of [wrong, { ...right, result: 'partial' }]) {
+    const step = answer(tutor, verdict, mixCtx(FOUR));
+    assert.deepEqual(step.changes, [{ node, from: 4, to: 3 }]);
+    assert.equal(levelOf(step.tutor, partner), 4);
+    assert.deepEqual([step.move.type, step.move.after, step.tutor.mixed.length], ['review', 'missed', 3]);
+    assert.equal(skillOf(step.tutor, node).told, true, 'the reply states the answer');
+  }
+});
+
+test('a miss on the last question ends the review, and the lowered skill is asked again in order', () => {
+  const two = topicsOf('a', 'b');
+  let step = answer(finishing(two, ['a'], 'b#2'), right, mixCtx(two));
+  while (step.tutor.mixed.length) step = answer(step.tutor, right, mixCtx(two));
+  const { node } = step.tutor.pending;
+  step = answer(step.tutor, wrong, mixCtx(two));
+  assert.deepEqual([step.move.type, step.move.node, step.tutor.mixed], ['question', node, null]);
+});
+
+test('a right answer in a mixed review keeps the level, and completes level 5 only by the usual rule', () => {
+  const { tutor } = started();
+  const { node } = tutor.pending;
+  const teachable = { ...right, teachable: true };
+  const kept = answer(tutor, teachable, mixCtx(FOUR));
+  assert.deepEqual([kept.changes, skillOf(kept.tutor, node).evidence], [[], [{ kind: 'review', teachable: true }]]);
+  tutor.skills[node].evidence = [{ kind: 'recall', defended: true }];
+  assert.deepEqual(answer(tutor, teachable, mixCtx(FOUR)).changes, [{ node, from: 4, to: 5 }]);
+});
+
+test('steering never strands a mixed review', () => {
+  const c = mixCtx(FOUR);
+  const { tutor } = started();
+  const [nextUp] = tutor.mixed;
+  const resumes = (step, message) => assert.deepEqual([step.move.type, step.tutor.pending, step.tutor.mixed.length], ['review', { ...nextUp, kind: 'review' }, 3], message);
+
+  const skipped = takeTurn(tutor, { action: 'skip' }, c);
+  resumes(skipped, 'skip');
+  assert.deepEqual(skipped.changes, []);
+  for (const action of ['tell', 'example']) {
+    const told = takeTurn(tutor, { action }, c);
+    assert.deepEqual([told.tutor.pending, told.tutor.mixed.length], [{ ...tutor.pending, kind: 'retest' }, 4]);
+    resumes(answer(told.tutor, right, c), `${action}, then right`);
+    resumes(answer(told.tutor, wrong, c), `${action}, then wrong`);
+  }
+  const redirected = takeTurn(tutor, { action: 'redirect', ref: 'd#1' }, c);
+  assert.deepEqual(redirected.tutor.pending, { node: 'd#1', kind: 'check' });
+  resumes(answer(redirected.tutor, right, c), 'redirect, then right');
+  assert.equal(answer(redirected.tutor, wrong, c).move.type, 'narrow', 'a question they asked for is not a review question');
+  assert.equal(takeTurn(tutor, { action: 'answer', raw: { intent: 'question' } }, c).tutor, tutor);
+  assert.deepEqual(takeTurn(tutor, { action: 'harder' }, c).tutor.pending, tutor.pending, 'harder keeps the partner');
+  assert.deepEqual(answer(tutor, { result: 'offtopic' }, c).tutor.pending, tutor.pending);
+});
+
+test('skipping the whole mixed review ends it', () => {
+  const two = topicsOf('a', 'b');
+  let step = answer(finishing(two, ['a'], 'b#2'), right, mixCtx(two));
+  while (step.move.type === 'review') step = takeTurn(step.tutor, { action: 'skip' }, mixCtx(two));
+  assert.deepEqual([step.move.type, step.tutor.pending, step.tutor.mixed], ['complete', null, null]);
+  assert.match(moveDirective(step.move, {}), /skipped your last question[\s\S]*Do not ask a question/);
+});
+
+test('state saved with a final assessment in it loads, and the final is ignored', () => {
+  for (const final of [{ done: true, queue: [] }, { done: false, queue: ['a#2'] }]) {
+    const t = createTutor({ skills: { 'a#2': { level: 4 } }, final, pending: { node: 'a#2', kind: 'final' } });
+    assert.ok(!('final' in t));
+    assert.deepEqual([t.pending, t.mixed, t.reviewed, levelOf(t, 'a#2')], [{ node: 'a#2', kind: 'check' }, null, [], 4]);
+    assert.equal(answer(t, right, ctx).move.type, 'question');
+  }
+});
+
+test('a paired question names both sections, and a missed one states the model answer', () => {
+  const direction = moveDirective({ type: 'review', after: 'missed', partner: 'b#1' }, { title: 'T', titleOf: (ref) => `Title ${ref}`, answer: 'Because of X.' });
+  assert.match(direction, /Grade: WRONG[\s\S]*It is: Because of X\.[\s\S]*"T"[\s\S]*"Title b#1"[\s\S]*need both ideas/);
+  assert.match(moveDirective({ type: 'review', after: 'correct' }, { title: 'T' }), /new angle/);
 });

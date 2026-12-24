@@ -18,7 +18,7 @@ export function saveState(title, topics, tutor, notes = '') {
       .map((r, i) => `${i + 1} ${r.title}   ${r.level}/5${r.note ? ` (${r.note})` : ''} [${r.ref}]`)]),
     '', 'Misconceptions to re-ask:', ...(mistakes.length ? mistakes : ['- none recorded']),
     '', `Not drilled: ${undrilled.map(s => s.title).join('; ') || 'nothing left'}`,
-    `Next: ${next ? nameOf.get(next) : 'the final assessment'}`,
+    `Next: ${next ? nameOf.get(next) : 'nothing below the target'}`,
     ...(notes ? ['', NOTES_HEAD, notes] : []),
   ].join('\n');
 }
@@ -39,5 +39,5 @@ export function readSaveState(text, tutor, sections) {
   const misconceptions = lines.map(l => l.match(/^- (fixed: )?(.+) \[([^\]\s]+)\]$/)).filter(m => m && (known.has(m[3]) || parts.has(m[3])))
     .map(([, fixed, what, node]) => ({ node, text: what, ...(fixed && { fixed: true }) }));
   const difficulty = body.match(/^Difficulty: (-?\d)/m)?.[1];
-  return { tutor: createTutor({ ...tutor, skills, misconceptions, difficulty, pending: null, final: null }), notes: notes.trim() };
+  return { tutor: createTutor({ ...tutor, skills, misconceptions, difficulty, pending: null, mixed: null }), notes: notes.trim() };
 }

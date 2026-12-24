@@ -4,7 +4,7 @@
 import { takeTurn, addRecall, questionsAsked, weakestAreas } from './tutor.js';
 import { tutorTurns, gradePrompt } from './prompts.js';
 import { buildTurns } from './ask.js';
-import { sectionText, backgroundFor } from './pack.js';
+import { sectionText, material, backgroundFor } from './pack.js';
 import { searchChunks, formatExcerpts, catalog } from './sources.js';
 import { sameDoc } from './storage.js';
 
@@ -15,15 +15,15 @@ import { sameDoc } from './storage.js';
 export async function planStep({ sample, pack, tutor, turn, said, history, sections, order, here, notes, options, maxBytes, status }) {
   const known = (ref) => pack.byRef.has(ref);
   const titleOf = (ref) => pack.byRef.get(ref).title;
-  const section = (ref) => ({ title: titleOf(ref), text: sectionText(pack, ref) });
-  const pending = tutor.pending && known(tutor.pending.node) ? tutor.pending : null; // its section may since be gone
+  const exists = ({ node, partner = node }) => known(node) && known(partner); // a section may since be gone
+  const pending = tutor.pending && exists(tutor.pending) ? tutor.pending : null;
+  const mixed = tutor.mixed && tutor.mixed.filter(exists);
   const question = history.findLast(t => t.node)?.content ?? '';
   let raw = null;
   if (turn.action === 'answer' && pending) {
     status('Checking your answer');
-    const prompt = gradePrompt(section(pending.node), question, said, {
-      kind: pending.kind, notes,
-      overview: pack.topics.map(t => t.meta.claimSummary).join('\n'),
+    const prompt = gradePrompt(material(pack, pending), question, said, {
+      kind: pending.kind, paired: Boolean(pending.partner), notes,
       sections: pack.sections.map(s => `${s.ref} ${s.title}`).join('\n'),
     });
     try {
@@ -34,7 +34,7 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
     status('Thinking');
   }
 
-  const { tutor: next, move, changes, graded } = takeTurn({ ...tutor, pending }, { ...turn, raw }, { order, sections, known });
+  const { tutor: next, move, changes, graded } = takeTurn({ ...tutor, pending, mixed }, { ...turn, raw }, { order, sections, known });
   if (move.type === 'answer') {
     // A content-free question ("explain this more simply") finds nothing: fall back to the title.
     const byText = searchChunks(pack.chunks, said, 4);
@@ -49,19 +49,27 @@ export async function planStep({ sample, pack, tutor, turn, said, history, secti
   }
   const { node } = move;
   const kept = graded?.answer && question ? addRecall(next, graded.node, question.trim().split(/\n\s*\n/).at(-1), graded.answer) : next;
-  const asked = questionsAsked(kept, node, sections);
+  const asked = [node, move.partner].filter(Boolean).flatMap(ref => questionsAsked(kept, ref, sections));
   const hits = searchChunks(pack.chunks, `${titleOf(node)} ${turn.action === 'answer' ? said : ''}`, 3);
   const reread = graded && graded.result !== 'correct' ? backgroundFor(pack, graded.node).map(({ ref, title }) => ({ ref, title })) : [];
   return {
     node, changes, sources: [], below: [],
-    turns: tutorTurns(section(node), history, said, move, {
+    turns: tutorTurns(material(pack, move), history, said, move, {
       catalog: catalog(pack.sources), excerpts: formatExcerpts(hits), notes,
-      difficulty: next.difficulty, answered: pending && pending.node !== node ? section(pending.node) : null,
-      titleOf, weak: weakestAreas(next, sections), seed: asked.length ? '' : pack.byRef.get(node).node.quiz?.ask, asked, maxBytes,
+      difficulty: next.difficulty, answered: pending && pending.node !== node ? material(pack, pending) : null,
+      titleOf, weak: weakestAreas(next, sections), answer: graded?.answer, seed: asked.length ? '' : pack.byRef.get(node).node.quiz?.ask, asked, maxBytes,
     }),
     tutor: kept,
-    above: [...changes.map(c => ({ role: 'level', ...c })), ...(reread.length ? [{ role: 'note', reread }] : [])],
+    above: [
+      ...changes.map(c => ({ role: 'level', ...c })),
+      ...(reread.length ? [{ role: 'note', reread }] : []),
+      ...(move.starts ? [{ role: 'note', content: mixedLine(move.starts) }] : []),
+    ],
   };
+}
+
+function mixedLine({ questions, topics }) {
+  return `Mixed review: ${questions} question${questions === 1 ? '' : 's'} ${topics === 1 ? 'on the last topic' : `across the last ${topics} topics`}`;
 }
 
 // A quick check answered, or another device heard from, while the reply was streaming: keep the

@@ -6,7 +6,7 @@ import { placement, diagnosticLine } from './tutor.js';
 import { nodeContext } from './ask.js';
 import { chunkSources, sourceTools, terms } from './sources.js';
 
-const MAX_MATERIAL_CHARS = 24000; // one section with everything under it
+const MAX_MATERIAL_CHARS = 24000; // what one question is on, with everything under it
 
 // What every page of the pack needs to show levels, without loading the pack itself: the umbrellas,
 // each with the sections (`parts`) that credit it.
@@ -32,13 +32,20 @@ export function createPack({ topics, code = [], sources = [] }) {
 // A section as Claude reads it: its text and model answer, then the same for each section under it.
 // P2 ones are left out unless this section is itself P2. Past the cap the texts under it are cut,
 // each to an equal share.
-export function sectionText(pack, ref) {
+export function sectionText(pack, ref, max = MAX_MATERIAL_CHARS) {
   const { topic, node } = pack.byRef.get(ref);
   const answer = ({ quiz }) => quiz?.askAnswer ? `\n\nThe author's model answer to "${quiz.ask}": ${quiz.askAnswer}` : '';
   const own = nodeContext(topic.meta, node) + answer(node);
   const under = descendantsOf(topic.nodes, node.id).filter(n => n.priority <= Math.max(1, node.priority));
-  const share = Math.max(0, MAX_MATERIAL_CHARS - own.length) / under.length;
+  const share = Math.max(0, max - own.length) / under.length;
   return own + under.map(n => `\n\n${roleOf(n).toUpperCase()}: ${nodeContext(topic.meta, n).slice(0, share)}${answer(n)}`).join('');
+}
+
+// What a question is on, as Claude reads it: its section, then the partner when it needs two, each
+// within its part of the cap.
+export function material(pack, { node, partner }) {
+  const refs = [node, partner].filter(Boolean);
+  return { title: pack.byRef.get(node).title, text: refs.map(ref => sectionText(pack, ref, MAX_MATERIAL_CHARS / refs.length)).join('\n\n') };
 }
 
 // Where to reread after a miss: the background sections that introduce what this one assumes.

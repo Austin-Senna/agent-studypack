@@ -95,3 +95,39 @@ test('both calls get the umbrella with its parts, and the next question is told 
   assert.match(back.turns[0].content, /--- THE SECTION ---[\s\S]*SECTION: Scaled dot-product attention[\s\S]*SECTION: Positional/);
   assert.match(back.direction, /did not cover:\n- Why add positions\?/);
 });
+
+// Two topics from the same document, `u` the last to finish.
+const two = createPack({ topics: [{ ...doc, id: 't' }, { ...doc, id: 'u' }] });
+const twoSections = ['t', 'u'].flatMap(id => outline(id, doc).sections);
+const finished = (last, extra) => createTutor({
+  turn: 9,
+  skills: Object.fromEntries(twoSections.map(({ ref }, i) => [ref, { level: ref === last ? 3 : 4, covered: true, lastTurn: i, evidence: [{ kind: 'recall' }] }])),
+  pending: { node: last, kind: 'check' }, ...extra,
+});
+async function stepOfTwo(tutor, verdicts) {
+  const claude = fakeClaude({ verdicts });
+  const plan = await planStep({
+    sample: await claude.use('sample'), pack: two, tutor, turn: { action: 'answer' }, said: 'My answer', sections: twoSections, order: twoSections.map(s => s.ref),
+    here: { ref: 'u#multi-head', title: 'Multi-head' }, notes: '', options: {}, status() {}, history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
+  });
+  return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
+}
+
+test('a mixed review opens with one line, and its question and grade get both sections', async () => {
+  const recall = [{ node: 't#scaled-dot-product', q: 'Why scale?', a: 'a' }, { node: 'u#scaled-dot-product', q: 'Why sum?', a: 'a' }];
+  const opened = await stepOfTwo(finished('u#multi-head', { recall }), [{ result: 'correct' }]);
+  assert.deepEqual(opened.above.map(n => n.content ?? n.role), ['level', 'Mixed review: 4 questions across the last 2 topics']);
+  assert.deepEqual(opened.tutor.pending, { node: 't#scaled-dot-product', partner: 'u#scaled-dot-product', kind: 'review' });
+  assert.match(opened.turns[0].content, /--- THE SECTION ---[\s\S]*SECTION: Scaled dot-product[\s\S]*SECTION: Scaled dot-product[\s\S]*--- END OF SECTION ---/);
+  assert.match(opened.direction, /did not cover:\n- Why scale\?\n- Why sum\?/);
+  const missed = await stepOfTwo(opened.tutor, [{ result: 'wrong', answer: 'It keeps the variance at one.' }]);
+  assert.match(missed.calls[0].input, /SECTION: Scaled dot-product[\s\S]*SECTION: Scaled dot-product[\s\S]*connects the two sections above/);
+  assert.match(missed.direction, /Grade: WRONG[\s\S]*It is: It keeps the variance at one\./);
+  assert.equal(missed.above.some(n => /Mixed review/.test(n.content)), false, 'only the first question is introduced');
+});
+
+test('a mixed review passes over a question on a section the pack no longer has', async () => {
+  const mixed = [{ node: 't#gone' }, { node: 't#multi-head', partner: 'u#gone' }, { node: 'u#multi-head' }];
+  const { tutor } = await stepOfTwo(finished('u#multi-head', { mixed, reviewed: ['t', 'u'], pending: { node: A, kind: 'review' } }), [{ result: 'correct' }]);
+  assert.deepEqual([tutor.pending.node, tutor.mixed], ['u#multi-head', []]);
+});

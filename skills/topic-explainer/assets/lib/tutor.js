@@ -24,6 +24,8 @@ const PAGE_SIGNAL_CEILING = 3; // quiz signals stop counting once a raise would 
 const DEVIL_EVERY = 3;        // every third unprompted right answer gets pushed back on
 const REVIEW_GAP = 3;         // graded answers between two spaced reviews, at least
 const REVIEW_BASE = 3;        // a level-1 section comes due after this many graded answers; doubles per level
+const MIXED_TOPICS = 3;       // finished topics that set off a mixed review
+const MIXED_QUESTIONS = 5;
 const MAX_MISCONCEPTIONS = 12;
 const MAX_RECALL = 60;        // questions kept per topic
 const MAX_NOTE_CHARS = 160;
@@ -53,7 +55,7 @@ export function normalizeSkill(s) {
   };
 }
 
-const PENDING_KINDS = ['check', 'retest', 'review', 'defense', 'final', 'integrate'];
+const PENDING_KINDS = ['check', 'retest', 'review', 'defense'];
 
 // Whatever storage hands back (nothing, an older shape, garbage) becomes a usable state.
 export function createTutor(saved) {
@@ -68,19 +70,15 @@ export function createTutor(saved) {
     turn: Math.max(0, Number(s.turn) || 0),     // graded answers so far; the clock reviews run on
     rights: Math.max(0, Number(s.rights) || 0), // unprompted right answers, for the devil's advocate cadence
     lastReviewTurn: Math.max(0, Number(s.lastReviewTurn) || 0),
-    // The question now open: which section, and what kind of check.
+    // The question now open: which section, what kind of check, and the partner section when it needs two.
     pending: typeof s.pending?.node === 'string'
-      ? { node: s.pending.node, kind: PENDING_KINDS.includes(s.pending.kind) ? s.pending.kind : 'check' } : null,
-    final: normalizeFinal(s.final),             // the closing mixed assessment, when it is running or done
+      ? { ...refsOf(s.pending), kind: PENDING_KINDS.includes(s.pending.kind) ? s.pending.kind : 'check' } : null,
+    // What the running mixed review has yet to ask, [{node, partner?}]; null when none is running.
+    mixed: Array.isArray(s.mixed) ? s.mixed.filter(q => typeof q?.node === 'string').map(refsOf) : null,
+    reviewed: Array.isArray(s.reviewed) ? s.reviewed : [], // topics that have had their mixed review
   };
 }
-
-function normalizeFinal(f) {
-  if (!f || typeof f !== 'object') return null;
-  if (f.done) return { done: true, queue: [] };
-  const queue = Array.isArray(f.queue) ? f.queue.filter(id => typeof id === 'string') : [];
-  return { done: false, queue };
-}
+function refsOf({ node, partner }) { return typeof partner === 'string' ? { node, partner } : { node }; }
 
 // socratic-tutor places the learner before teaching. The explainer's Phase 3 diagnostic already
 // did that in the terminal, so it is read instead of asked again: an umbrella that introduces
@@ -221,6 +219,27 @@ export function pickReview(tutor, order, focus) {
   return best?.id ?? null;
 }
 
+// The topics a mixed review is due on: finished (every umbrella at target) and not reviewed yet, once
+// there are three of them or the whole pack is finished.
+function topicsDue(tutor, sections) {
+  const topics = [...new Set(sections.map(s => s.topic))];
+  const finished = topics.filter(t => sections.every(s => s.topic !== t || levelOf(tutor, s.ref) >= TARGET_LEVEL));
+  const due = finished.filter(t => !tutor.reviewed.includes(t));
+  return due.length >= MIXED_TOPICS || finished.length === topics.length ? due : [];
+}
+
+// A mixed review's questions. The topics take turns, each giving the umbrella it was asked about
+// longest ago. The partner is from another topic, and one not asked about itself while they last.
+export function mixedQuestions(tutor, sections) {
+  const oldest = [...sections].sort((a, b) => skillOf(tutor, a.ref).lastTurn - skillOf(tutor, b.ref).lastTurn);
+  const turnOf = (s) => oldest.filter(o => o.topic === s.topic).indexOf(s);
+  const ranked = [...oldest].sort((a, b) => turnOf(a) - turnOf(b));
+  return ranked.slice(0, MIXED_QUESTIONS).map((s, i) => {
+    const others = [...ranked.slice(MIXED_QUESTIONS + i), ...ranked.slice(i + 1), ...ranked];
+    return refsOf({ node: s.ref, partner: others.find(o => o.topic !== s.topic)?.ref });
+  });
+}
+
 // Where "Quiz me" starts: the umbrella in view while it is below target, else the next one.
 export function startSection(tutor, inView, { order, sections = [] }) {
   const umbrella = umbrellaOf(sections, inView);
@@ -228,30 +247,42 @@ export function startSection(tutor, inView, { order, sections = [] }) {
 }
 
 function settle(tutor, move, changes = []) {
-  tutor.pending = move.type === 'complete' ? null : { node: move.node, kind: move.kind }; // 'complete' ends on a statement
+  tutor.pending = move.type === 'complete' ? null : { ...refsOf(move), kind: move.kind }; // 'complete' ends on a statement
   return { tutor, move, changes };
 }
 
 // The tutor leaves a section after one right answer, or after it had to give the answer. Either way
 // the section comes back: through review, or from nextSection once everything else has been asked.
-function moveOn(next, from, { order }, changes, after) {
+// A running mixed review goes on first, however the last question ended.
+function moveOn(next, from, { order, sections }, changes, after) {
   next.skills[from].left = true;
-  // socratic-tutor: the course ends with a mixed assessment once every umbrella is at target.
-  if (after === 'correct' && !next.final && order.length && order.every(id => levelOf(next, id) >= TARGET_LEVEL)) {
-    next.final = { done: false, queue: [...order] };
-    return settle(next, { type: 'final', node: order[0], kind: 'final', first: true }, changes);
+  let review = next.mixed?.shift();
+  let starts = null;
+  const ended = next.mixed && !review;
+  if (ended) next.mixed = null;
+  if (after === 'correct' && !review) {
+    const due = topicsDue(next, sections);
+    if (due.length) {
+      next.mixed = mixedQuestions(next, sections.filter(s => due.includes(s.topic)));
+      next.reviewed.push(...due);
+      starts = { questions: next.mixed.length, topics: Math.min(due.length, next.mixed.length) };
+      review = next.mixed.shift();
+    } else if (!ended) {
+      const node = pickReview(next, order, from);
+      review = node && { node };
+    }
   }
-  const review = after === 'correct' ? pickReview(next, order, from) : null;
   if (review) {
     next.lastReviewTurn = next.turn;
-    return settle(next, { type: 'review', node: review, kind: 'review' }, changes);
+    return settle(next, { type: 'review', ...review, kind: 'review', after, starts }, changes);
   }
+  if (ended && !nextSection(next, order)) return settle(next, { type: 'complete', node: from, after }, changes);
   return settle(next, { type: 'question', node: nextSection(next, order, from) ?? from, kind: 'check', after }, changes);
 }
 
 // THE transition. Given the state and a validated verdict on the open question, return the new
 // state, the tutor's next move and any level changes. Pure.
-//   move.type: question | narrow | probe | explain | devil | review | reask | final | integrate | complete
+//   move.type: question | narrow | probe | explain | devil | review | reask | complete
 // `order` is the umbrellas in asking order, `sections` the same with their parts. A section under no
 // umbrella (background or P2, asked about on request) is graded but never leveled.
 export function applyAssessment(tutor, assessment, { order = [], sections = [] } = {}) {
@@ -259,7 +290,7 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
   const id = umbrellaOf(sections, pending.node);
   // Nothing gradable: no evidence, no level change.
   if (!assessment || assessment.result === 'offtopic') {
-    return settle(fork(tutor), { type: 'reask', node: pending.node, kind: pending.kind });
+    return settle(fork(tutor), { type: 'reask', ...pending });
   }
 
   const next = fork(tutor, id);
@@ -267,35 +298,13 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
   const changes = [];
   const leveled = order.includes(id);
   const placing = leveled && placesNext(skill);
-  const lower = () => setLevel(skill, id, Math.max(0, skill.level - 1), changes);
   next.turn += 1;
   skill.lastTurn = next.turn;
   skill.covered = true;
 
-  // The final assessment: one question per umbrella, then one that connects them. Any miss
-  // ends it, counts as a failed review, and sends the learner back to the loop.
-  if (pending.kind === 'final' || pending.kind === 'integrate') {
-    skill.strikes = 0;
-    skill.told = false;
-    if (assessment.result !== 'correct') {
-      if (pending.kind === 'final') lower();
-      next.final = null;
-      skill.strikes = 1;
-      return settle(next, { type: 'narrow', node: pending.node, kind: 'check', after: 'review' }, changes);
-    }
-    if (pending.kind === 'integrate') {
-      next.final = { done: true, queue: [] };
-      return settle(next, { type: 'complete', node: pending.node, kind: 'check' }, changes);
-    }
-    const queue = (next.final?.queue ?? []).filter(id => id !== pending.node);
-    next.final = { done: false, queue };
-    if (queue.length) return settle(next, { type: 'final', node: queue[0], kind: 'final' }, changes);
-    return settle(next, { type: 'integrate', node: pending.node, kind: 'integrate', nodes: [...order] }, changes);
-  }
-
   if (placing && assessment.result === 'correct') {
     setLevel(skill, id, PLACEMENT_LEVEL, changes);
-    return moveOn(next, id, { order }, changes, 'correct');
+    return moveOn(next, id, { order, sections }, changes, 'correct');
   }
   if (assessment.result === 'correct') {
     const prompted = skill.told || skill.strikes > 0;
@@ -324,7 +333,7 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
       }
     }
     if (leveled) raiseIfEarned(skill, id, changes);
-    return moveOn(next, id, { order }, changes, 'correct');
+    return moveOn(next, id, { order, sections }, changes, 'correct');
   }
 
   // Wrong, or partial. A vague or half-right answer is not a right answer.
@@ -335,8 +344,14 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
   skill.told = false;
   if (placing && assessment.result === 'partial' && skill.level === 0) setLevel(skill, id, 1, changes);
   if (pending.kind === 'review') {
-    // socratic-tutor: a failed review lowers the level, and the section is revisited.
-    lower();
+    // socratic-tutor: a failed review lowers the level, and the section is revisited. A mixed review
+    // states the answer and goes on, so there the section comes back in the normal order.
+    setLevel(skill, id, Math.max(0, skill.level - 1), changes);
+    if (next.mixed) {
+      skill.strikes = 0;
+      skill.told = true;
+      return moveOn(next, id, { order, sections }, changes, 'missed');
+    }
     skill.strikes = 1;
     return settle(next, { type: 'narrow', node: pending.node, kind: 'check', after: 'review' }, changes);
   }
@@ -350,7 +365,7 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
   if (pending.kind === 'retest') {
     // The answer was already given once. Drilling it now would test short-term memory.
     skill.strikes = 0;
-    return moveOn(next, id, { order }, changes, 'missed');
+    return moveOn(next, id, { order, sections }, changes, 'missed');
   }
   skill.strikes += 1;
   if (skill.strikes >= explainAfter(next.difficulty)) {
@@ -367,7 +382,6 @@ export function openMove(tutor, node, after = 'open', { sections = [] } = {}) {
   const id = umbrellaOf(sections, node);
   const next = fork(tutor, id);
   next.skills[id].strikes = 0;
-  next.final = next.final?.done ? next.final : null;
   return settle(next, { type: 'question', node, kind: 'check', after });
 }
 
@@ -376,20 +390,17 @@ export function skipMove(tutor, ctx) {
   const id = umbrellaOf(ctx.sections, tutor.pending.node);
   const next = fork(tutor, id);
   next.skills[id].strikes = 0;
-  next.final = next.final?.done ? next.final : null;
   return moveOn(next, id, ctx, [], 'skip');
 }
 
 // "just tell me" and "show me an example": the open question is answered, or shown worked, for this
 // question only. Being told is recorded, so the re-test cannot count as unprompted recall.
 export function tellMove(tutor, type = 'tell', { sections = [] } = {}) {
-  const { node } = tutor.pending;
-  const id = umbrellaOf(sections, node);
+  const id = umbrellaOf(sections, tutor.pending.node);
   const next = fork(tutor, id);
   next.skills[id].told = true;
   next.skills[id].strikes = 0;
-  next.final = next.final?.done ? next.final : null;
-  return settle(next, { type, node, kind: 'retest' });
+  return settle(next, { type, ...tutor.pending, kind: 'retest' });
 }
 
 // "harder" / "easier": the open question is asked again at the new difficulty. No grading.

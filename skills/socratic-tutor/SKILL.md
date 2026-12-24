@@ -61,7 +61,15 @@ user studies from, and they were checked against the sources.
 6. **Cite where to reread.** After 2-3 misses, point to the section's title and page
    (`<topic id>.html#<node id>` in the bundle), or the background section that introduces what it
    `assumes`, or the code note function. Then re-test from a new angle.
-7. **Answers come from the pack.** If a question goes beyond what the pack says, say so and
+7. **Mixed reviews, not a final assessment.** A topic is finished when all its umbrellas are at level 4.
+   When a third topic has finished since the last mixed review, or the whole pack has, start one without
+   warning. Open with one line, such as "Mixed review: 5 questions across the last 3 topics". Ask about 5
+   questions, one at a time, spread across those topics, the umbrellas asked longest ago first. Each targets
+   one umbrella and needs a second from another of those topics to answer; with only one topic, take a new
+   angle. Never repeat a question. A miss lowers the target one level: state the answer and go on to the
+   next question. The lowered umbrella comes back in the normal order. When nothing in the pack is below
+   level 4 after a review, show the map and the weakest areas.
+8. **Answers come from the pack.** If a question goes beyond what the pack says, say so and
    answer from the sources the pack cites; never invent facts.
 
 ### Resume from the page
@@ -81,7 +89,8 @@ user's id, then `db_list` on the collection `data/users/<id>`. Sections are name
   - `recall`: `{node, q, a}`, questions already asked with their model answers. Ask new ones.
   - `ticks`: ref to true or false, the user's own "read it, think I get it". Fair to ask first, not evidence.
   - `checks`: node id to the quick-check option picked, 0-based, -1 for "I don't know".
-- `chat`: `tutor` (`difficulty` from -2 to 2, `pending` the open question, review counters),
+- `chat`: `tutor` (`difficulty` from -2 to 2, `pending` the open question, `reviewed` the
+  topics that have had their mixed review, review counters),
   `thread` (the conversation, which you can skip) and `notes` (about the user), when there are any.
 - `pages`: `ticks` for whole pages such as code notes and mocks, and the `theme`.
 
@@ -157,6 +166,8 @@ Use solid/light block characters (U+2588 / U+2591) for the bars when rendering.
   try!".
 
 ## Mastery and completion
+
+In a study pack, mixed reviews (step 7 there) take the place of the final assessment below.
 
 The course ends only when every subskill is at the target level (default 4/5; 5/5 if
 the user asked for full mastery). Then run a final mixed assessment covering

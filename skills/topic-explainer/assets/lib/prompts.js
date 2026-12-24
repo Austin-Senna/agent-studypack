@@ -33,7 +33,7 @@ const DIFFICULTY_NOTES = {
 // What the page tells Claude to do next. One move, stated as an instruction. `seed` is the author's
 // own question for the section, which anchors the first one; `asked` is what it was asked before.
 export function moveDirective(move, { seed, asked = [], ...opts } = {}) {
-  const fresh = ['question', 'review', 'final'].includes(move.type) && move.after !== 'harder' && move.after !== 'easier';
+  const fresh = ['question', 'review'].includes(move.type) && move.after !== 'harder' && move.after !== 'easier';
   return [
     directiveFor(move, opts),
     fresh && seed ? `If it fits, build the question from the author's prompt for this section: "${seed}"` : '',
@@ -41,28 +41,25 @@ export function moveDirective(move, { seed, asked = [], ...opts } = {}) {
   ].filter(Boolean).join(' ');
 }
 
-function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}) {
+// How a message opens when the tutor leaves a question, by how that question ended.
+const LEAVING = {
+  correct: 'Grade: CORRECT. Confirm in at most one plain sentence, no praise.',
+  missed: 'Grade: WRONG. In one or two sentences state the right answer plainly.',
+  skip: 'The learner skipped your last question. Do not answer it, grade it or comment on it.',
+};
+
+function directiveFor(move, { title = '', titleOf = (id) => id, weak = [], answer = '' } = {}) {
   const about = `"${title}"`;
+  const leaving = [LEAVING[move.after], move.after === 'missed' && answer && `It is: ${answer}`].filter(Boolean).join(' ');
   switch (move.type) {
-    case 'final':
-      if (move.first) {
-        return `Grade: CORRECT. Every section is now at the target level. In one sentence, say a short final check follows: one question per section, then one that ties them together. Then ask the first, on ${about}, testing the section's central idea in a way that cannot be answered by recalling a sentence.`;
-      }
-      return `Grade: CORRECT. Confirm in at most one plain sentence. Then ask the next final-check question, on ${about}, testing its central idea.`;
-    case 'integrate':
-      return `Grade: CORRECT. Now ask one integrative question that can only be answered by connecting ideas from at least two of these sections: ${(move.nodes ?? []).map(id => `"${titleOf(id)}"`).join(', ')}.`;
     case 'complete':
-      return `Grade: CORRECT. The learner has passed the final check. In two or three plain sentences: say so, then name their weakest areas${weak.length ? `, which were: ${weak.join('; ')}` : ' (none were recorded)'}. Do not ask a question.`;
+      return `${leaving} Every section is now at the target level. In two or three plain sentences: say so, then name their weakest areas${weak.length ? `, which were: ${weak.join('; ')}` : ' (none were recorded)'}. Do not ask a question.`;
     case 'question':
       if (move.after === 'redirect') return `The learner asked to be questioned on ${about}. Do not grade anything. Ask one question on it.`;
-      if (move.after === 'skip') return `The learner skipped your last question. Do not answer it, grade it or comment on it. Ask one question on ${about}.`;
-      if (move.after === 'missed') return `Grade: WRONG, after you had already explained it. In one or two sentences state the right answer plainly. Then move on: ask one question on ${about}.`;
       if (move.after === 'harder' || move.after === 'easier') {
         return `The learner asked for ${move.after} questions. Do not grade anything. Ask about the same idea as your last question again, at the new difficulty.`;
       }
-      if (move.after === 'correct') {
-        return `Grade: CORRECT. Confirm in at most one plain sentence, no praise, then ask one new question on ${about}, given above as THE SECTION.`;
-      }
+      if (leaving) return `${leaving} Then ask one new question on ${about}, given above as THE SECTION.`;
       return `The learner is ready to start on ${about}. Ask your first question on it.`;
     case 'narrow':
       if (move.after === 'review') {
@@ -79,7 +76,8 @@ function directiveFor(move, { title = '', titleOf = (id) => id, weak = [] } = {}
     case 'devil':
       return `Grade: CORRECT. Do not confirm it. Play devil's advocate: raise one plausible-sounding objection to their answer and ask them to defend it. The objection must be one the section's reasoning can defeat.`;
     case 'review':
-      return `Grade: CORRECT. Confirm in at most one plain sentence. Then, without announcing a change of topic or a review, ask one question on ${about}, an earlier section, given above as THE SECTION.`;
+      return `${leaving} Then, without announcing a change of topic or a review, ask one question on ${about}, an earlier section, given above as THE SECTION`
+        + (move.partner ? ` with "${titleOf(move.partner)}" after it. The question must need both ideas to answer.` : ', from a new angle.');
     case 'reask':
       return `The learner's message was not an attempt at your question. If they asked something, answer it in a sentence or two from the section or sources without giving away the answer to your question. Then ask your open question on ${about} again, reworded.`;
     case 'tell':
@@ -99,13 +97,13 @@ const notesBlock = (notes) => notes ? `\n\n--- YOUR NOTES ON THE LEARNER (they c
 // `answered` are { title, text }.
 export function tutorTurns(target, history, learnerText, move, {
   catalog = '', excerpts = '', difficulty = 0, answered = null, notes = '',
-  titleOf = (id) => id, weak = [], seed = '', asked = [], maxBytes = promptBudget(),
+  titleOf = (id) => id, weak = [], answer = '', seed = '', asked = [], maxBytes = promptBudget(),
 } = {}) {
   const side = answered
     ? `\n\n--- THE SECTION THEIR LAST ANSWER WAS ABOUT ---\n${answered.text.slice(0, MAX_SIDE_CONTEXT)}\n--- END ---`
     : '';
   const direction = `--- TUTOR DIRECTION (from the page, not the learner) ---\n`
-    + `${moveDirective(move, { title: target.title, titleOf, weak, seed, asked })}\n`
+    + `${moveDirective(move, { title: target.title, titleOf, weak, answer, seed, asked })}\n`
     + `Difficulty: ${DIFFICULTY_NOTES[difficulty] ?? DIFFICULTY_NOTES[0]}\n--- END OF DIRECTION ---`;
   return fitTurns(({ history, excerpts, context }) => {
     const lead = {
@@ -122,7 +120,7 @@ export function tutorTurns(target, history, learnerText, move, {
 
 // The grading call. Its only output is a small JSON object, read by validateAssessment, readIntent
 // and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere.
-export function gradePrompt(section, question, answer, { kind = 'check', overview = '', sections = '', notes = '' } = {}) {
+export function gradePrompt(section, question, answer, { kind = 'check', paired = false, sections = '', notes = '' } = {}) {
   return [
     'You are grading one answer in a tutoring session on the section below. Be strict: levels are earned.',
     'Reply with only a JSON object: {"intent": "answer" | "question" | "skip" | "redirect:<section ref>", "result": "correct" | "partial" | "wrong" | "offtopic", "teachable": boolean, "misconception": string | null, "answer": string}.',
@@ -140,7 +138,7 @@ export function gradePrompt(section, question, answer, { kind = 'check', overvie
     'Judge against the section, its model answer and, where the question is about code, the real code read with read_code. Do not use outside knowledge to mark an answer wrong.',
     notesBlock(notes).trim(),
     `--- SECTION ---\n${section.text}\n--- END OF SECTION ---`,
-    kind === 'integrate' ? `The question connects several sections of the pack. Judge it against this overview as well as the section:\n${overview}` : '',
+    paired ? 'The question connects the two sections above. Judge it against both.' : '',
     sections ? `--- SECTIONS (ref, title) ---\n${sections}\n--- END OF SECTIONS ---` : '',
     `TUTOR'S MESSAGE (ends with the question):\n${String(question ?? '').slice(-3000)}`,
     `LEARNER'S ANSWER: ${String(answer ?? '').slice(0, MAX_ANSWER_CHARS)}`,

@@ -393,11 +393,17 @@ this section and the design above disagree, this section wins.
   under it is its material and has no level. A question is about the umbrella as a whole: the model picks
   what to ask, sees the P0 and P1 sections under it, and is told what it asked before. Naming a child
   section gets one question on that part and credits the umbrella. Umbrellas are asked in page order, not
-  P0 first, and the final assessment covers all of them. Why: with a level on every P0 and P1 idea a
+  P0 first. Why: with a level on every P0 and P1 idea a
   ten-topic pack had 60 to 100, and one question per small section made narrow questions.
 - **The first answer on an umbrella places it.** Right without help is level 2, partly right is 1, wrong
   leaves it at 0. An umbrella the diagnostic put at 2 is not placed again. So confirming one takes five
   right answers from cold (one to place, two each for 3 and 4) and four after the diagnostic, not eight.
+- **Mixed reviews replace the final assessment.** When a third topic has finished (all its umbrellas at 4)
+  since the last mixed review, or the whole pack has, about 5 questions follow unannounced. They are spread
+  across those topics, and each needs its target umbrella and one from another topic. A miss lowers the
+  target one level and the review goes on. Why: a final that asks about each skill again repeats what the
+  leveling questions did, 40 to 80 in a row for ten topics; what is worth testing later is whether the
+  skills hold up mixed together and not expected.
 - **Bars move on every level-up** (fill is `sum(min(level, 4)) / 4n`), and the fourth pip is ringed.
 - **One theme for the pack**, kept in the synced state, with the button on every page.
 - **State sync** stamps each section's level separately and merges, so two devices never overwrite

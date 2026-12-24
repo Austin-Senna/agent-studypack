@@ -279,9 +279,14 @@ are answered from the pack, never graded, and the tutor's question stays open.
 Every top-level P0 or P1 main section has a level from 0 to 5, shown on the section, in the sidebar and
 on the hub. The sections under it have none: an answer about one counts for the section above. The first
 answer places it: right without help is level 2, partly right is 1. After that it rises after two right
-answers, one of them without help; a failed review lowers it; 4 is confirmed. The final check asks about
-every one of them. The quick check counts for at most one of the two. Typing "save state" copies a block that
-restores in the page or after `/agent-studypack:socratic-tutor resume from:` in Claude Code.
+answers, one of them without help; a failed review lowers it; 4 is confirmed. The quick check counts for at most one of the two. Typing
+"save state" copies a block that restores in the page or after `/agent-studypack:socratic-tutor resume from:`
+in Claude Code.
+
+A topic is finished when all its sections with a level are at 4. After every third finished topic, and at
+the end of the pack, a mixed review starts unannounced: about 5 questions across the topics finished since
+the last one, each on one section and, where it can, needing a second from another topic. A miss lowers
+that one section and the review goes on.
 
 A pack's pages share one conversation, one tutor and one state. `scripts/pack.py` builds each topic with
 `--pack <id>` and writes `pack.json`, `study.js` and `study.css` once for the bundle.
