@@ -382,6 +382,12 @@ class PackTest(unittest.TestCase):
         self.assertIn('data-topic-levels="joins"', hub)
         self.assertIn("data-pack-levels", hub)
 
+    def test_the_hub_has_one_bar_and_it_is_the_levels(self) -> None:
+        self.write_topic("joins")
+        self.assertEqual(self.hub(registry()).count("data-pack-levels"), 1)
+        self.assertNotIn("understood</div>", self.hub(registry()))
+        self.assertNotIn('class="bar"', self.hub(registry()))
+
     def test_mode_defaults_to_exam_and_groups_by_tier(self) -> None:
         reg = registry(tiers={"1": ["First", ""], "2": ["Second", ""]})
         reg["items"][0]["tier"] = 2
@@ -417,6 +423,12 @@ class PackTest(unittest.TestCase):
         hub = read(os.path.join(self.study, "explainers", "hub", "index.html"))
         self.assertIn("First things", hub)
         self.assertNotIn("why these come first", hub)
+
+    def hub(self, reg: dict) -> str:
+        """The hub page built from this registry."""
+        self.write(reg)
+        subprocess.run([sys.executable, os.path.join(SCRIPTS, "hub.py"), self.study], check=True, capture_output=True)
+        return read(os.path.join(self.study, "explainers", "hub", "index.html"))
 
     def write_topic(self, name: str) -> None:
         """The topic.json a pack build of one topic leaves beside its page."""

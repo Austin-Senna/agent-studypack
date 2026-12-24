@@ -117,8 +117,6 @@ def main() -> None:
     done, total = counts(reg["items"])
     levelled = {t["outline"]["id"] for t in topics(STUDY, reg)} if bundled(reg) else set()
     body = "".join(sections(reg, levelled))
-    ticks = body.count('class="tick"')
-    progress = f'<div class="bar"><i></i></div><div class="count"><span id="ticked">0</span> of {ticks} understood</div>' if ticks else ""
     course = esc(reg.get("course", "Course"))
     theme = open(THEME, encoding="utf-8").read()
     page = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -132,8 +130,6 @@ body{{margin:0;background:var(--bg);color:var(--ink);font-family:var(--serif)}}
 main{{max-width:var(--measure);margin:0 auto;padding:4rem 1.5rem 6rem}}
 h1{{font-family:var(--sans);font-size:2.8rem;line-height:1.08;letter-spacing:-.025em;margin:0 0 1rem;font-weight:800}}
 .lede{{font-size:1.25rem;line-height:1.6;color:var(--ink-soft);margin:0}}
-.bar{{height:6px;background:var(--border);border-radius:3px;overflow:hidden;margin:2rem 0 .5rem}}.bar i{{display:block;height:100%;background:var(--ok);width:0;transition:width .2s}}
-.count{{font-family:var(--sans);font-size:.9rem;color:var(--ink-soft)}}
 .pack-levels{{margin-top:2rem}}.pack-levels .meter{{font-size:1.4rem}}
 li.topic{{display:block}}
 section{{margin-top:3.5rem}}
@@ -156,13 +152,11 @@ a{{color:var(--ink);text-decoration:none}}a:hover{{color:var(--accent)}}
 <h1>{course} study hub</h1>
 {f'<p class="lede"><a href="{esc(reg["sources"]["url"])}" style="color:var(--accent)">Course sources</a></p>' if reg.get("sources", {}).get("url") else ""}
 {'<div class="pack-levels" data-pack-levels></div>' if levelled else ""}
-{progress}
 {body}
 </main><script>
 {{const C={json.dumps(course_key(reg))},K=id=>'sp-done:'+C+':'+id,ts=[...document.querySelectorAll('.tick')];
 const get=id=>{{try{{return localStorage.getItem(K(id))==='1'}}catch(e){{return false}}}};
-const paint=()=>{{if(!ts.length)return;let n=0;for(const t of ts){{const on=get(t.dataset.done);n+=on;t.setAttribute('aria-pressed',on)}}
- document.getElementById('ticked').textContent=n;document.querySelector('.bar i').style.width=(100*n/Math.max(1,ts.length))+'%'}};
+const paint=()=>{{for(const t of ts)t.setAttribute('aria-pressed',get(t.dataset.done))}};
 for(const t of ts)t.addEventListener('click',()=>{{try{{localStorage.setItem(K(t.dataset.done),get(t.dataset.done)?'0':'1')}}catch(e){{}}paint();dispatchEvent(new Event('sp-ticks'))}});
 paint();addEventListener('storage',paint);addEventListener('sp-ticks',paint);}}
 </script></body></html>"""

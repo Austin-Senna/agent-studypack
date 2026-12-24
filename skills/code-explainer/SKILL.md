@@ -121,7 +121,7 @@ and solutions links, and reference sheets. `python3 <sp>/scripts/hub.py <study>`
   current page marked. Run it after hub.py and after any rebuild (topdf.py and build.mjs overwrite
   pages), then republish.
   The rail also carries a tick: the reader marks a page understood, and the hub has a tick beside
-  every link plus an "N of M understood" bar. In a bundle, topic pages show the tutor's levels instead,
+  every link. In a bundle, topic pages show the tutor's levels instead,
   and ticks sync between the reader's devices with them.
 - Every page shares one look: `topic-explainer/assets/theme.css` (Medium-like: white or #191919
   page, one ~800px serif column at 21px, sans headings, the accent only on **bold** key terms and
