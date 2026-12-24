@@ -12,9 +12,8 @@ const doc = () => JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.js
 const image = () => new File(['x'], 'working.png', { type: 'image/png' });
 
 // A topic page, or with `bundle` a page of a pack whose open view is `view`.
-async function open(fake, { here = { ref: null, title: 'A page', text: '' }, nodes = doc(), bundle = null, view = null } = {}) {
+async function open(fake, { stored = new Map(),  here = { ref: null, title: 'A page', text: '' }, nodes = doc(), bundle = null, view = null } = {}) {
   const claude = fakeClaude(fake);
-  const stored = new Map();
   Object.assign(globalThis, {
     window: bundle ? { PACK: bundle, claude } : { NODES: nodes, claude }, innerWidth: 1400, addEventListener() {},
     matchMedia: () => ({ matches: true }), CustomEvent: class {}, cancelAnimationFrame() {},
@@ -29,7 +28,7 @@ async function open(fake, { here = { ref: null, title: 'A page', text: '' }, nod
   const [panel] = document.body.children;
   const input = panel.querySelector('[data-input]');
   const send = (text) => { input.value = text; return panel.querySelector('[data-form]').fire('submit'); };
-  return { app, claude, panel, input, send, thread: panel.querySelector('[data-thread]'), attached: panel.querySelector('[data-attached]') };
+  return { app, claude, stored, panel, input, send, thread: panel.querySelector('[data-thread]'), attached: panel.querySelector('[data-attached]') };
 }
 
 test('a send that fails gives the text and the images back, and the retry carries both', async () => {
@@ -186,7 +185,10 @@ test('while a finished reply is still being typed out, Clear drops it and Stop k
     globalThis.requestAnimationFrame = () => 1; // the reveal has started and shows no more by itself
     const sending = send('Quiz me');
     await new Promise(r => setTimeout(r, 0));
-    if (button === 'clear') await panel.querySelector('[data-chat-clear]').fire('click');
+    if (button === 'clear') {
+      await panel.querySelector('[data-chat-clear]').fire('click');
+      await panel.querySelector('[data-clear-yes]').fire('click');
+    }
     else await panel.querySelector('[data-form]').fire('submit');
     await sending;
     assert.equal(app.docs.get('chat').thread.length, kept, button);
@@ -211,4 +213,63 @@ test('a pack with nothing to level has the chat but no tutor', async () => {
   assert.equal(claude.calls.length, 1);
   assert.match(thread.children.at(-1).querySelector('[data-body]').innerHTML, /An answer\./);
   assert.equal(app.tutor().pending, null);
+});
+
+test('Clear says what it deletes and deletes it only once confirmed; levels and ticks stay', async () => {
+  const { app, panel, send, thread } = await open({});
+  const ref = `${doc().meta.slug}#scaled-dot-product`;
+  app.saveTutor(createTutor({ skills: { [ref]: { level: 3 } } }));
+  const [clear, confirm, yes, no] = ['[data-chat-clear]', '[data-clear-confirm]', '[data-clear-yes]', '[data-clear-no]'].map(s => panel.querySelector(s));
+  const says = () => panel.querySelector('[data-clear-what]').textContent;
+  await clear.fire('click');
+  assert.equal(says(), 'Delete this conversation?');
+  await no.fire('click');
+  await send('Quiz me');
+  await clear.fire('click');
+  assert.deepEqual([clear.hidden, confirm.hidden, says()], [true, false, 'Delete this conversation and the open question?']);
+  assert.equal(thread.childElementCount, 2);
+  await no.fire('click');
+  assert.deepEqual([clear.hidden, confirm.hidden, thread.childElementCount, Boolean(app.tutor().pending)], [false, true, 2, true]);
+  await clear.fire('click');
+  await yes.fire('click');
+  assert.deepEqual([clear.hidden, confirm.hidden, thread.innerHTML, app.tutor().pending], [false, true, '', null]);
+  assert.equal(app.docs.get('chat').thread.length, 0);
+  assert.equal(levelOf(app.tutor(), ref), 3);
+});
+
+// A page whose sources cover dropout, which no section does.
+async function openWithDropout(fake, options) {
+  const page = await open({ ...fake, verdicts: [{ section: null, title: 'Dropout', points: ['what is dropped', 'why weights are scaled'] }, ...(fake.verdicts ?? [])] }, options);
+  window.SOURCES = [{ label: 'Paper', text: 'Dropout drops units and scales weights.' }];
+  return page;
+}
+
+test('an offer survives a reload, and yes makes the skill, asks on it and finds it by name after', async () => {
+  const first = await openWithDropout({});
+  await first.send('Ask me about dropout');
+  assert.deepEqual([first.app.tutor().own, first.app.tutor().pending], [{}, null]);
+  assert.match(first.thread.children.at(-1).querySelector('[data-body]').innerHTML, /Dropout[\s\S]*what is dropped/);
+  assert.equal(first.panel.querySelector('[data-offer]').hidden, false);
+  const { app, claude, panel, send, thread } = await open({ replies: ['What does `x` drop?', 'And again?'] }, { stored: first.stored });
+  assert.equal(panel.querySelector('[data-offer]').hidden, false);
+  await send('Yes');
+  assert.equal(app.tutor().own['own#dropout'].title, 'Dropout');
+  assert.equal(app.tutor().pending.node, 'own#dropout');
+  assert.equal(panel.querySelector('[data-offer]').hidden, true);
+  assert.equal(panel.querySelector('[data-chat-about]').innerHTML, 'Asking about: Dropout');
+  assert.equal(thread.children.at(-1).querySelector('[data-meta]').innerHTML, 'On Dropout');
+  await send('Ask me about dropout');
+  assert.equal(claude.calls.filter(c => c.json).length, 0, 'its title matches, so nothing is looked up');
+  assert.deepEqual(app.rows('own').map(r => r.title), ['Dropout']);
+  assert.equal(app.rows(doc().meta.slug).length, 1);
+});
+
+test('no to an offer saves no skill, and an offer lapses once the reader goes on to something else', async () => {
+  for (const [reply, calls] of [['No', 1], ['What is a softmax?', 2]]) {
+    const { app, claude, panel, send, thread } = await openWithDropout({ replies: ['An answer.'] });
+    await send('Ask me about dropout');
+    await send(reply);
+    assert.deepEqual([app.tutor().own, panel.querySelector('[data-offer]').hidden, claude.calls.length], [{}, true, calls], reply);
+    if (reply === 'No') assert.equal(thread.children.at(-1).className, 'turn q');
+  }
 });

@@ -90,6 +90,8 @@ user's id, then `db_list` on the collection `data/users/<id>`. Sections are name
   - `recall`: `{node, q, a}`, questions already asked with their model answers. Ask new ones.
   - `ticks`: ref to true or false, the user's own "read it, think I get it". Fair to ask first, not evidence.
   - `checks`: node id to the quick-check option picked, 0-based, -1 for "I don't know".
+- `topic-own`: the same fields for skills of the user's own, and `own`, ref (`own#<slug>`) to
+  `{title, points}`, `points` being what the skill covers. Ask from the pack's sources, and only when the user names one.
 - `chat`: `tutor` (`difficulty` from -2 to 2, `pending` the open question, `reviewed` the
   topics that have had their mixed review, review counters),
   `thread` (the conversation, which you can skip) and `notes` (about the user), when there are any.

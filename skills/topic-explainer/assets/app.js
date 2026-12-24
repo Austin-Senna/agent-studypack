@@ -3,8 +3,8 @@
 import { createDocs, loadOld } from './lib/storage.js';
 import { docNames, readTutor, writeTutor, ticksOf, takeOver } from './lib/state.js';
 import { upgrade } from './lib/schema.js';
-import { skillRows } from './lib/tutor.js';
-import { createPack, outline } from './lib/pack.js';
+import { skillRows, ownTopic, isOwn, OWN } from './lib/tutor.js';
+import { createPack, outline, withOwn } from './lib/pack.js';
 
 export function createApp() {
   const bundle = window.PACK ?? null; // written into every bundle page by studypack's nav.py
@@ -30,7 +30,7 @@ export function createApp() {
   let pack = null;
   async function loadPack() {
     pack ??= createPack(bundle ? await fetchPack() : { topics: [{ ...doc, id: topicId }], sources: window.SOURCES ?? [] });
-    return pack;
+    return withOwn(pack, readTutor(docs, topics));
   }
 
   if (bundle) syncPageTicks(docs, `sp-done:${key}:`);
@@ -50,8 +50,11 @@ export function createApp() {
       writeTutor(docs, topics, tutor);
       for (const detail of changes) document.dispatchEvent(new CustomEvent('level-change', { detail }));
     },
-    rows: (topicId) => skillRows(readTutor(docs, topics), topics.find(t => t.id === topicId).sections),
-    href: (ref) => ref.startsWith(`${page}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
+    rows: (topicId) => {
+      const tutor = readTutor(docs, topics);
+      return skillRows(tutor, (topicId === OWN ? ownTopic(tutor) : topics.find(t => t.id === topicId)).sections);
+    },
+    href: (ref) => isOwn(ref) ? null : ref.startsWith(`${page}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
     // What the reader has open; the topic page replaces this with the section in view. On code notes,
     // `umbrella` is what the section in view is credited to.
     here: () => ({ ref: null, umbrella: umbrellaInView(bundle?.views ?? {}), title: document.title, text: (document.querySelector('.view.on, main') ?? document.body).innerText.slice(0, 8000) }),

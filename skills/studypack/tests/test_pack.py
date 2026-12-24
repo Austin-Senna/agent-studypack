@@ -455,6 +455,14 @@ class PackTest(unittest.TestCase):
         self.assertNotIn("understood</div>", self.hub(registry()))
         self.assertNotIn('class="bar"', self.hub(registry()))
 
+    def test_the_readers_own_skills_have_a_group_after_the_topics_hidden_until_there_is_one(self) -> None:
+        self.assertNotIn("data-own", self.hub(registry()))
+        self.write_topic("joins")
+        hub = self.hub(registry())
+        self.assertIn('<section data-own hidden><h2>Your own</h2>', hub)
+        self.assertLess(hub.index('data-topic-levels="joins"'), hub.index('data-topic-levels="own"'))
+        self.assertLess(hub.index('data-topic-levels="own"'), hub.index("<h2>Mock exams</h2>"))
+
     def test_mode_defaults_to_exam_and_groups_by_tier(self) -> None:
         reg = registry(tiers={"1": ["First", ""], "2": ["Second", ""]})
         reg["items"][0]["tier"] = 2

@@ -2,9 +2,9 @@
 // Claude reaches it through page tools, so a pack can be any size without filling the prompt.
 import { linearOrder, ancestorsOf, descendantsOf } from './tree.js';
 import { roleOf, isUmbrella, umbrellas } from './schema.js';
-import { placement, diagnosticLine } from './tutor.js';
+import { placement, diagnosticLine, OWN } from './tutor.js';
 import { nodeContext } from './ask.js';
-import { chunkSources, sourceTools, terms } from './sources.js';
+import { chunkSources, sourceTools, searchChunks, formatExcerpts, terms } from './sources.js';
 
 const MAX_MATERIAL_CHARS = 24000; // what one question is on, with everything under it
 
@@ -29,6 +29,21 @@ export function createPack({ topics, code = [], sources = [] }) {
   const codeTexts = code.flatMap(({ page, texts, about }) => Object.entries(texts).map(([name, text]) =>
     ({ page, name, ref: `${page}#${about[name].view}`, umbrella: about[name].umbrella, routines: routinesIn(text) })));
   return { topics, code, codeTexts, sources, sections, chunks: chunkSources(sources), byRef: new Map(sections.map(s => [s.ref, s])) };
+}
+
+// The pack with the reader's own skills as sections, so they are found, asked about and graded like any
+// other. The text of one is what it covers and the passages of the sources on that.
+export function withOwn(pack, { own }) {
+  const topic = { id: OWN, meta: { title: 'Your own' }, nodes: [] };
+  const sections = Object.entries(own).filter(([ref]) => !pack.byRef.has(ref)).map(([ref, { title, points }]) => ({ ref, title, topic, node: {
+    id: ref, title, kind: 'own', hook: 'it was asked for.',
+    spiral: {
+      intuition: `It covers:\n${points.map(p => `- ${p}`).join('\n')}`,
+      concrete: 'The pack has no text on this. Keep to what it covers, and ask and grade from the sources: these passages, and what search_sources and read_source find.',
+      formal: formatExcerpts(searchChunks(pack.chunks, [title, ...points].join(' '))),
+    },
+  } }));
+  return { ...pack, sections: [...pack.sections, ...sections], byRef: new Map([...pack.byRef, ...sections.map(s => [s.ref, s])]) };
 }
 
 // The functions and assembly routines a notes text holds, read from the headers the notes are written

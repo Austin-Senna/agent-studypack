@@ -37,6 +37,8 @@ const MAX_NOTE_CHARS = 160;
 const UNPROMPTED = new Set(['recall', 'review']);
 const TUTOR_CHECKS = new Set(['recall', 'prompted', 'review']);
 const PAGE_SIGNALS = new Set(['mcq']);
+const MAX_POINTS = 4;           // what an offered skill would cover
+const MAX_TITLE_CHARS = 80;
 const RESULTS = new Set(['correct', 'partial', 'wrong', 'offtopic']);
 
 function clampLevel(n) {
@@ -78,6 +80,9 @@ export function createTutor(saved) {
     // What the running mixed review has yet to ask, [{node, partner?}]; null when none is running.
     mixed: Array.isArray(s.mixed) ? s.mixed.filter(q => typeof q?.node === 'string').map(refsOf) : null,
     reviewed: Array.isArray(s.reviewed) ? s.reviewed : [], // topics that have had their mixed review
+    // Skills of the reader's own: ref -> { title, points }, `points` being what the offer said it covers.
+    own: Object.fromEntries(Object.entries(isMap(s.own) ? s.own : {}).filter(([, v]) => v?.title)
+      .map(([ref, { title, points }]) => [ref, { title, points: Array.isArray(points) ? points : [] }])),
   };
 }
 function refsOf({ node, partner }) { return typeof partner === 'string' ? { node, partner } : { node }; }
@@ -92,6 +97,9 @@ export function placement(doc, skills) {
   return [...new Set(known.filter(id => ids.has(id)))];
 }
 
+// Right answers from cold to the target: one places the skill, the rest raise it.
+export const ANSWERS_TO_TARGET = 1 + CHECKS_TO_RAISE * (TARGET_LEVEL - PLACEMENT_LEVEL);
+
 // What the diagnostic found, in one line for the tutor's prompt, so questions are pitched at
 // what the reader does and does not already know.
 export function diagnosticLine(doc) {
@@ -101,6 +109,14 @@ export function diagnosticLine(doc) {
   if (!known.length && !unknown.length) return '';
   return `From the reader's diagnostic: knows ${known.join(', ') || 'none of the probed concepts'}; `
     + `did not know ${unknown.join(', ') || 'none'}.`;
+}
+
+// The reader's own skills, shaped like a topic to show and save them. They are never among the pack's
+// sections, so the tutor asks about one only when the reader names it.
+export const OWN = 'own';
+export function isOwn(ref) { return ref.startsWith(`${OWN}#`); }
+export function ownTopic({ own }) {
+  return { id: OWN, title: 'Your own', sections: Object.entries(own).map(([ref, { title }]) => ({ ref, topic: OWN, title, parts: [] })) };
 }
 
 // The umbrella a question on this section credits. A section under none (background, P2) is its own.
@@ -136,6 +152,14 @@ export function readIntent(raw, known) {
   if (intent === 'skip' || intent === 'question') return { action: intent };
   const ref = intent.match(/^redirect:\s*(\S+)$/)?.[1];
   return ref && known(ref) ? { action: 'redirect', ref } : null;
+}
+// The skill the model proposes for what no section covers, or null when it is not one that can be offered.
+export function readOffer(raw, about) {
+  const clean = (t, max) => typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, max) : '';
+  const title = clean(raw?.title, MAX_TITLE_CHARS);
+  const points = (Array.isArray(raw?.points) ? raw.points : []).map(p => clean(p, MAX_NOTE_CHARS)).filter(Boolean).slice(0, MAX_POINTS);
+  const slug = title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '');
+  return slug && points.length ? { ref: `${OWN}#${slug}`, title, points, about, question: raw.question === true } : null;
 }
 export function modelAnswer(raw) { return typeof raw?.answer === 'string' ? raw.answer.trim().slice(0, 600) : ''; }
 
@@ -303,7 +327,8 @@ function moveOn(next, from, { order, sections }, changes, after) {
 // state, the tutor's next move and any level changes. Pure.
 //   move.type: question | narrow | probe | explain | devil | review | reask | complete
 // `order` is the umbrellas in asking order, `sections` the same with their parts. A section under no
-// umbrella (background or P2, asked about on request) is graded but never leveled.
+// umbrella (background or P2, asked about on request) is graded but never leveled; a skill of the
+// reader's own is leveled though it is in neither.
 export function applyAssessment(tutor, assessment, { order = [], sections = [] } = {}) {
   const pending = tutor.pending;
   const id = umbrellaOf(sections, pending.node);
@@ -315,7 +340,7 @@ export function applyAssessment(tutor, assessment, { order = [], sections = [] }
   const next = fork(tutor, id);
   const skill = next.skills[id];
   const changes = [];
-  const leveled = order.includes(id);
+  const leveled = order.includes(id) || id in next.own;
   const placing = leveled && placesNext(skill);
   next.turn += 1;
   skill.lastTurn = next.turn;
@@ -459,8 +484,11 @@ const COMMANDS = {
 };
 
 // Commands are matched whole, never found inside an answer: "it gets harder to train" is an answer.
-export function parseCommand(text) {
+// Yes and no are commands only while a skill is `offered`.
+export function parseCommand(text, { offered = false } = {}) {
   const t = String(text ?? '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (offered && /^(yes|yeah|yep|sure|ok|okay)( please)?$/.test(t)) return { action: 'accept' };
+  if (offered && /^(no|nope|nah)( thanks| thank you)?$/.test(t)) return { action: 'decline' };
   const about = t.match(/^(?:ask|quiz) me (?:about|on) (.+)$/)?.[1];
   return about ? { action: 'redirect', about } : COMMANDS[t] ? { action: COMMANDS[t] } : null;
 }

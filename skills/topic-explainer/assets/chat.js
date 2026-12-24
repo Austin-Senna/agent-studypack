@@ -5,14 +5,14 @@ import { nextReveal } from './lib/typing.js';
 import { clampChat, chatMax, chatWidthForKey, CHAT_MIN } from './lib/layout.js';
 import { askingOrder, startSection, parseCommand, levelOf } from './lib/tutor.js';
 import { planStep, keepLive } from './lib/step.js';
-import { packTools, whyAsked, findSection, codeNamed } from './lib/pack.js';
+import { packTools, whyAsked, findSection, codeNamed, withOwn } from './lib/pack.js';
 import { saveState, readSaveState } from './lib/savestate.js';
-import { renderProse, inline, escapeHtml } from './lib/prose.js';
+import { renderProse, inline, escapeHtml, titleLink } from './lib/prose.js';
 import { renderLevelChange } from './lib/levels.js';
 import { renderPanel, renderProgress } from './lib/panel.js';
 
 const WIDE = 1100; // px: from here the panel starts open, since the tutor is the main way to study
-const SAID = { start: 'Quiz me.', skip: 'Skip.', tell: 'Just tell me.', example: 'Show me an example.', harder: 'Harder.', easier: 'Easier.', why: 'Why this question?' };
+const SAID = { start: 'Quiz me.', skip: 'Skip.', tell: 'Just tell me.', example: 'Show me an example.', harder: 'Harder.', easier: 'Easier.', why: 'Why this question?', accept: 'Yes.', decline: 'No.' };
 
 // The panel ships absent and every page is complete without it: a page opened where Claude cannot
 // answer must never show a control that cannot work. Nothing is sampled until the reader asks.
@@ -21,7 +21,7 @@ export async function startChat(app) {
   if (!sample) return;
   const { docs, topics } = app;
   const sections = topics.flatMap(t => t.sections);
-  const titleOf = (ref) => sections.flatMap(s => [s, ...s.parts]).find(s => s.ref === ref)?.title ?? ref;
+  const titleOf = (ref) => sections.flatMap(s => [s, ...s.parts]).find(s => s.ref === ref)?.title ?? app.tutor().own[ref]?.title ?? ref;
   const limits = await sample.limits?.().catch(() => null);
   const maxBytes = promptBudget(limits?.maxPromptBytes);
   let toolsOk = Boolean(limits?.tools);
@@ -55,6 +55,7 @@ export async function startChat(app) {
   const grow = autoGrow(input);
 
   const savedThread = () => docs.get('chat').thread ?? [];
+  const offered = () => savedThread().at(-1)?.offer; // the skill just offered; it lapses with the next message
   const notes = () => docs.get('chat').notes ?? topics.map(t => t.diagnostic).filter(Boolean).join('\n');
   // The notes as Claude gets them: the reader's text, plus what is still going wrong.
   const notesForModel = () => [notes(), ...app.tutor().misconceptions.filter(m => !m.fixed).map(m => `- ${titleOf(m.node)}: ${m.text}`)].filter(Boolean).join('\n');
@@ -95,6 +96,7 @@ export async function startChat(app) {
     const { pending } = app.tutor();
     const first = app.tutorMode && startSection(app.tutor(), inView(), ctx());
     $('[data-empty]').hidden = thread.childElementCount > 0;
+    if (app.tutorMode) $('[data-offer]').hidden = !offered() || Boolean(controller);
     input.placeholder = pending ? 'Answer or ask…' : 'Ask…';
     input.setAttribute('aria-label', input.placeholder);
     // Steering acts on the open question; without one there is only starting.
@@ -105,7 +107,7 @@ export async function startChat(app) {
   }
   function sectionLink(ref) { return linkTo({ ref, title: titleOf(ref) }); }
   function sectionLinks({ node, partner }) { return [node, partner].filter(Boolean).map(sectionLink).join(' and '); }
-  function linkTo({ ref, title }) { return `<a href="${escapeHtml(app.href(ref))}">${escapeHtml(title)}</a>`; }
+  function linkTo({ ref, title }) { return titleLink(app.href(ref), title); }
 
   // The panel's width: dragged on its left edge or set with the arrow keys there, kept within what
   // leaves the reading column usable, and remembered in this browser.
@@ -174,12 +176,26 @@ export async function startChat(app) {
     });
     for (const b of panel.querySelectorAll('[data-act]')) b.addEventListener('click', () => act(b.dataset.act));
     if (app.tutorMode) wireMenu();
+    const confirmClear = (asking) => { $('[data-chat-clear]').hidden = asking; $('[data-clear-confirm]').hidden = !asking; $(asking ? '[data-clear-no]' : '[data-chat-clear]').focus(); };
     $('[data-chat-clear]').addEventListener('click', () => {
+      $('[data-clear-what]').textContent = `Delete this conversation${app.tutor().pending ? ' and the open question' : ''}?`;
+      confirmClear(true);
+    });
+    $('[data-clear-no]').addEventListener('click', () => confirmClear(false));
+    $('[data-clear-yes]').addEventListener('click', () => {
+      confirmClear(false);
       stopExchange();
       cleared = true;
       docs.set('chat', { thread: [] });
       app.saveTutor({ ...app.tutor(), pending: null });
       restoreThread();
+    });
+
+    sheet.addEventListener('click', (e) => {
+      const own = e.target.closest('[data-quiz-me]');
+      if (!own || controller) return;
+      toggleProgress();
+      app.quizMe(own.dataset.quizMe);
     });
 
     // Images: attached, pasted or dropped, sent with this message and not kept after it.
@@ -380,10 +396,10 @@ export async function startChat(app) {
     const body = answerEl.querySelector('[data-body]');
     const status = (text) => setStatus(answerEl, text);
     status('Thinking');
-    paintOpen();
 
     const tier = model.value;
     controller = new AbortController();
+    paintOpen();
     cleared = false;
     send.textContent = 'Stop';
     send.classList.add('is-stop');
@@ -409,6 +425,12 @@ export async function startChat(app) {
       const step = await planStep({
         sample, pack, tutor: before, turn, said, history, ...ctx(), here: app.here(), notes: notesForModel(), options, maxBytes, status,
       });
+      if (step.lines) {
+        answerEl.remove();
+        for (const line of step.lines) addTurn(line);
+        save(asked, ...step.lines);
+        return;
+      }
       if (!step.node) used.clear(); // an answer names what it drew on, not what telling it from an attempt took
       for (const label of step.sources) used.add(label);
       const { text, truncated, modelTierApplied } = await sample(step.turns, {
@@ -421,14 +443,14 @@ export async function startChat(app) {
       const notes = [];
       if (modelTierApplied && modelTierApplied !== tier) notes.push(`Answered by ${tierLabel(modelTierApplied)}; ${tierLabel(tier)} is not available on this plan`);
       if (truncated) notes.push('Cut short: ask for less at a time');
-      const code = step.node ? codeNamed(pack, [step.node, step.partner].filter(Boolean), text) : [];
+      const code = step.node ? codeNamed(withOwn(pack, step.tutor), [step.node, step.partner].filter(Boolean), text) : [];
       const reply = { role: 'assistant', content: text, node: step.node, partner: step.partner, code, sources: [...used], tier: modelTierApplied ?? tier, note: notes.join('. ') || undefined };
+      app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes); // first, so a new skill has its title below
       for (const n of step.above) addTurn(n, { before: answerEl });
       setMeta(answerEl, reply);
       for (const n of step.below) addTurn(n);
       follow(thread, true);
       save(asked, ...step.above, reply, ...step.below);
-      app.saveTutor(keepLive(step.tutor, before, app.tutor()), step.changes);
       paintProgress();
     } catch (e) {
       attached = [...images, ...attached];
@@ -471,7 +493,7 @@ export async function startChat(app) {
   // What the reader typed: a pasted saved state, a command, or a message.
   function typed(text) {
     if (/SAVE STATE:/.test(text) && restore(text)) return;
-    const command = attached.length || !app.tutorMode ? null : parseCommand(text);
+    const command = attached.length || !app.tutorMode ? null : parseCommand(text, { offered: Boolean(offered()) });
     if (command) return act(command.action, { said: text, about: command.about });
     return say({ action: 'answer' }, text);
   }
@@ -490,13 +512,11 @@ export async function startChat(app) {
       if (!pack) { addTurn({ role: 'error', content: copyForError('pack_unavailable') }); return false; }
       if (action === 'redirect') {
         const found = findSection(pack, about);
-        if (found) return say({ action, ref: found.ref }, said);
-        keep({ role: 'user', content: said }, { role: 'note', content: 'No section matches that. Progress lists them all.' });
-        return;
+        return say({ action, ref: found?.ref, about }, said);
       }
       const { pending } = app.tutor();
       if (pending) { keep({ role: 'user', content: said }, { role: 'assistant', content: whyAsked(pack, pending) }); return; }
     }
-    return say({ action, ref: inView() }, said);
+    return say({ action, ref: inView(), offer: offered() }, said);
   }
 }

@@ -229,3 +229,45 @@ test('a partial paste leaves the sections it does not name alone', () => {
   const { tutor } = readSaveState('SAVE STATE: x\n1 Foo   2/5 [a#1]', createTutor({ skills: { 'b#1': { level: 4 } } }), SECTIONS);
   assert.deepEqual([levelOf(tutor, 'a#1'), levelOf(tutor, 'b#1')], [2, 4]);
 });
+
+// --- Skills of the reader's own ---
+
+const own = (...names) => Object.fromEntries(names.map(n => [`own#${n}`, { title: `Own ${n}`, points: [`about ${n}`, 'more [of] it'] }]));
+
+test('two devices that each add a skill of the reader\'s own keep both, with their levels', () => {
+  const add = (name, level) => {
+    const docs = open();
+    writeTutor(docs, TOPICS, createTutor({ own: own(name), skills: { [`own#${name}`]: { level } } }));
+    return docs.get('topic-own');
+  };
+  const [phone, laptop] = [add('x', 2), add('y', 1)];
+  for (const merged of [mergeDocs(phone, laptop), mergeDocs(laptop, phone)]) {
+    const docs = open();
+    docs.set('topic-own', merged);
+    const tutor = readTutor(docs, TOPICS);
+    assert.deepEqual(tutor.own, own('x', 'y'));
+    assert.deepEqual([levelOf(tutor, 'own#x'), levelOf(tutor, 'own#y')], [2, 1]);
+  }
+});
+
+test('state saved before there were skills of the reader\'s own loads, and nothing is written for them', () => {
+  const docs = open();
+  docs.set('topic-a', { skills: { 'a#1': { level: 3 } } });
+  const tutor = readTutor(docs, TOPICS);
+  assert.deepEqual(tutor.own, {});
+  writeTutor(docs, TOPICS, tutor);
+  assert.deepEqual(docs.get('topic-own'), {});
+});
+
+test('a saved state carries the reader\'s own skills, what they cover and their levels, and is not told to go to them next', () => {
+  const tutor = createTutor({
+    own: own('x', 'y'), skills: { 'own#x': { level: 3, covered: true }, 'a#1': { level: 4 }, 'a#2': { level: 4 }, 'b#1': { level: 4 } },
+    misconceptions: [{ node: 'own#x', text: 'm' }],
+  });
+  const text = saveState('P', TOPICS, tutor);
+  assert.match(text, /Next: nothing below the target/);
+  const back = readSaveState(text, createTutor(), SECTIONS).tutor;
+  assert.deepEqual(back.own, tutor.own);
+  assert.deepEqual([levelOf(back, 'own#x'), levelOf(back, 'own#y'), skillOf(back, 'own#y').covered], [3, 0, false]);
+  assert.deepEqual(back.misconceptions, tutor.misconceptions);
+});

@@ -1,16 +1,16 @@
 // The reader's state as documents: one per topic (ticks, quick-check answers, levels, recall), one
 // for the conversation. The tutor works on the whole pack at once; this puts it together and apart.
-import { createTutor, normalizeSkill, umbrellaOf, PLACEMENT_LEVEL } from './tutor.js';
+import { createTutor, normalizeSkill, umbrellaOf, PLACEMENT_LEVEL, OWN } from './tutor.js';
 import { sameDoc } from './storage.js';
 
 const topicDoc = (id) => `topic-${id}`;
 const topicOf = (ref) => ref.split('#')[0];
 
-export function docNames(topicIds) { return ['chat', 'pages', ...topicIds.map(topicDoc)]; }
+export function docNames(topicIds) { return ['chat', 'pages', ...[...topicIds, OWN].map(topicDoc)]; }
 
 // `topics` is the pack's outline: [{ id, title, sections: [{ref, title, priority, parts}], known: [ref] }].
 export function readTutor(docs, topics) {
-  const saved = topics.map(t => docs.get(topicDoc(t.id)));
+  const saved = [...topics.map(t => t.id), OWN].map(id => docs.get(topicDoc(id)));
   const placed = Object.fromEntries(topics.flatMap(t => t.known).map(ref => [ref, normalizeSkill({ level: PLACEMENT_LEVEL })]));
   const sections = topics.flatMap(t => t.sections);
   // Levels were once kept on every section: one saved against a section inside an umbrella is dropped.
@@ -20,11 +20,12 @@ export function readTutor(docs, topics) {
     skills: { ...placed, ...Object.fromEntries(skills) },
     misconceptions: saved.flatMap(d => d.misconceptions ?? []),
     recall: saved.flatMap(d => d.recall ?? []),
+    own: docs.get(topicDoc(OWN)).own,
   });
 }
 
-export function writeTutor(docs, topics, { skills, misconceptions, recall, ...rest }) {
-  for (const { id } of topics) {
+export function writeTutor(docs, topics, { skills, misconceptions, recall, own, ...rest }) {
+  for (const id of [...topics.map(t => t.id), OWN]) {
     const mine = (list) => list.filter(x => topicOf(x.node) === id);
     const next = {
       skills: Object.fromEntries(Object.entries(skills).filter(([ref]) => topicOf(ref) === id)),
@@ -33,6 +34,7 @@ export function writeTutor(docs, topics, { skills, misconceptions, recall, ...re
     const { skills: s = {}, misconceptions: m = [], recall: r = [] } = docs.get(topicDoc(id));
     if (!sameDoc(next, { skills: s, misconceptions: m, recall: r })) docs.set(topicDoc(id), next);
   }
+  if (Object.keys(own).length) docs.set(topicDoc(OWN), { own });
   docs.set('chat', { tutor: rest });
 }
 

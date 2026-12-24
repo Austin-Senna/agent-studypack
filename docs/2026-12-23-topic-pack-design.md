@@ -413,6 +413,11 @@ this section and the design above disagree, this section wins.
   skills hold up mixed together and not expected.
 - **A complete pack goes on as spaced review.** "Quiz me", and every question after it, is a review of the
   umbrella asked about longest ago, so a miss lowers its level.
+- **"Ask me about X" is never a dead end.** When no title matches, the model names the section that covers
+  it. When none does but the sources do, the tutor offers a skill of the reader's own: a title, what it
+  would cover, and about how many questions it takes. Only a yes creates it. It levels like an umbrella and
+  is asked from the sources, only when the reader names it. The hub and Progress list it under "Your own".
+  "Quiz me", reviews, topic completion and the pack's bar leave it out.
 - **Bars move on every level-up** (fill is `sum(min(level, 4)) / 4n`), and the fourth pip is ringed.
 - **One theme for the pack**, kept in the synced state, with the button on every page.
 - **State sync** stamps each section's level separately and merges, so two devices never overwrite

@@ -342,3 +342,15 @@ test('what the panel shows from the reader or the model is escaped', () => {
   const map = renderProgress(topics, tutor, (ref) => `#${ref}`);
   assert.match(map, /T &lt;i&gt;[\s\S]*A &lt;i&gt;[\s\S]*&lt;b&gt;/);
 });
+
+test('a skill of the reader\'s own has its level but no page to link to: a button in Progress, plain on the hub', () => {
+  const tutor = createTutor({ own: { 'own#x': { title: 'X <i>', points: [] } }, skills: { 'own#x': { level: 2 } } });
+  const href = (ref) => ref.startsWith('own#') ? null : `#${ref}`;
+  assert.match(renderProgress([], tutor, href), /<h4>Your own<\/h4>[\s\S]*<button[^>]* data-quiz-me="own#x">X &lt;i&gt;<\/button>[\s\S]*data-level="2"/);
+  assert.doesNotMatch(renderProgress([], createTutor(), href), /Your own/);
+  const rows = [row(2, { ref: 'own#x', title: 'X <i>' })];
+  for (const html of [renderTopicLevels(rows, href), renderTopicRows(rows, href)]) {
+    assert.match(html, /X &lt;i&gt;/);
+    assert.doesNotMatch(html, /<a|href/);
+  }
+});

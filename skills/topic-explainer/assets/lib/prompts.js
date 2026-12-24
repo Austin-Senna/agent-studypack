@@ -123,6 +123,23 @@ export function tutorTurns(target, history, learnerText, move, {
   }, { history: trimHistory(history, TUTOR_HISTORY_TURNS), excerpts, code: target.code, context: target.text }, maxBytes);
 }
 
+// Where an "ask me about" that matched no title should go. Its only output is a small JSON object: the
+// ref of a section, or what readOffer needs. `sections` is the pack's "ref title" list.
+export function findPrompt(about, { sections = '', excerpts = '', maxBytes = promptBudget() } = {}) {
+  return fitTurns(({ excerpts, code }) => [{ role: 'user', content: [
+    'A learner studying from a pack of pages asked to be questioned on something, and no section title matched their words. Find where it is covered.',
+    'Reply with only a JSON object: {"section": string | null, "title": string | null, "points": [string], "question": boolean}.',
+    '- "section": the ref of the section that covers it, copied exactly from the list, else null. Covering it means teaching it, not mentioning it. A line of code notes starts with the ref of the section that code belongs to.',
+    '- When no section covers it, look for it in the sources: the passages below, then search_sources, with other words for it too, and read_source.',
+    '- "title": only when no section covers it and the sources explain it: its name, in two to five words. Else null.',
+    '- "points": with a title, two to four short phrases, each one thing questions on it would cover. Only what the sources say enough about to ask and grade on; never from outside knowledge. Else [].',
+    '- "question": true when their words are a question that wants an answer, false when they only name a subject.',
+    `--- SECTIONS (ref, title) ---\n${code}\n--- END OF SECTIONS ---`,
+    excerpts ? `--- SOURCE EXCERPTS ---\n${excerpts}\n--- END OF EXCERPTS ---` : '',
+    `THEIR WORDS: ${String(about ?? '').slice(0, MAX_ANSWER_CHARS)}`,
+  ].filter(Boolean).join('\n') }], { excerpts, code: sections }, maxBytes)[0].content;
+}
+
 // The grading call. Its only output is a small JSON object, read by validateAssessment, readIntent
 // and modelAnswer. `sections` is the pack's "ref title" list, for a reader who asks to go elsewhere;
 // in a pack too large for one prompt it is cut short, and list_pack has the rest.

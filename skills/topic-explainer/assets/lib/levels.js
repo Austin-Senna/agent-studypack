@@ -2,7 +2,7 @@
 // The next pip fills halfway when half of what the next level needs is banked, so every right
 // answer moves something the reader can see. The fourth pip is ringed: that is the target.
 import { LEVEL_NAMES, MAX_LEVEL, TARGET_LEVEL, confirmedCount, targetProgress } from './tutor.js';
-import { escapeHtml } from './prose.js';
+import { escapeHtml, titleLink } from './prose.js';
 
 function pips(level, half) {
   return `<span class="pips" aria-hidden="true">${Array.from({ length: MAX_LEVEL }, (_, i) =>
@@ -39,14 +39,18 @@ export function renderMeter(rows) {
 
 // A topic on the hub: each umbrella's level in reading order, then the topic's bar.
 export function renderTopicLevels(rows, href) {
-  const cells = rows.map(r => `<a class="cell" data-level="${r.level}" data-cell="${escapeHtml(r.ref)}" href="${escapeHtml(href(r.ref))}" `
-    + `title="${escapeHtml(r.title)}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b>/${MAX_LEVEL}</a>`).join('');
+  const cells = rows.map(r => {
+    const at = href(r.ref);
+    const tag = at ? 'a' : 'span';
+    return `<${tag} class="cell" data-level="${r.level}" data-cell="${escapeHtml(r.ref)}" ${at ? `href="${escapeHtml(at)}" ` : ''}`
+      + `title="${escapeHtml(r.title)}" aria-label="${escapeHtml(r.title)}: level ${r.level} of ${MAX_LEVEL}"><b>${r.level}</b>/${MAX_LEVEL}</${tag}>`;
+  }).join('');
   return `<span class="cells">${cells}</span>${renderMeter(rows)}`;
 }
 
 // The same sections named, one row each, for when the topic is opened; `code` marks one with code notes.
 export function renderTopicRows(rows, href) {
-  return rows.map(r => `<li class="${r.level >= TARGET_LEVEL ? 'is-confirmed' : ''}" data-cell="${escapeHtml(r.ref)}"${r.code ? ' data-code' : ''}><a href="${escapeHtml(href(r.ref))}">${escapeHtml(r.title)}</a>`
+  return rows.map(r => `<li class="${r.level >= TARGET_LEVEL ? 'is-confirmed' : ''}" data-cell="${escapeHtml(r.ref)}"${r.code ? ' data-code' : ''}>${titleLink(href(r.ref), r.title)}`
     + `<span class="level-bar" style="--goal:${100 * TARGET_LEVEL / MAX_LEVEL}%"><i style="width:${100 * r.level / MAX_LEVEL}%"></i></span><span><b>${r.level}</b>/${MAX_LEVEL}</span></li>`).join('');
 }
 

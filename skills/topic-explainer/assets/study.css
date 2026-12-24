@@ -36,7 +36,7 @@
 .cell[data-level="0"] { color: var(--ink-soft); }
 .cell[data-level="1"] { --tint: 18%; } .cell[data-level="2"] { --tint: 34%; } .cell[data-level="3"] { --tint: 52%; }
 .cell:is([data-level="4"], [data-level="5"]) { background: var(--ok); color: var(--bg); }
-.cell:hover, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+a.cell:hover, .cell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* A topic on the hub opens to its sections by name; the mark on each bar is the target. */
 .topic-levels { margin-top: .8rem; }
@@ -99,10 +99,13 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .chat-resize { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; z-index: 5; cursor: col-resize; outline: none; }
   .chat-resize:hover, .chat-resize:focus-visible { background: linear-gradient(to right, transparent 3px, var(--accent) 3px 5px, transparent 5px); }
 
-  .chat-head { display: flex; align-items: center; gap: .3rem; padding: .45rem .6rem; }
+  .chat-head { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .45rem .6rem; }
   .chat-icon { cursor: pointer; background: none; border: 0; border-radius: 5px; padding: .3rem .4rem; font-size: .8rem; color: var(--ink-soft); }
   .chat-icon:hover { color: var(--ink); background: var(--surface); }
   .chat-icon[aria-expanded="true"] { color: var(--accent); font-weight: 600; }
+  .chat-confirm { order: 1; flex-basis: 100%; display: flex; align-items: center; gap: .3rem; padding: .2rem .4rem; font-size: .8rem; }
+  .chat-confirm span { flex: 1; }
+  .chat-confirm [data-clear-yes] { color: var(--no); font-weight: 600; }
   .chat-close { margin-left: auto; font-size: 1.25rem; line-height: 1; }
   .chat-about { padding: .5rem .9rem; border-block: 1px solid var(--border); font-size: .8rem; color: var(--ink-soft); }
   .chat-about b { color: var(--ink); font-weight: 600; }
@@ -113,12 +116,15 @@ html.chat-open .theme-toggle { right: calc(var(--chat) + 1rem); }
   .sheet > h4:first-child { margin-top: 0; }
   .map { margin-top: .8rem; }
   .map li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .8rem; padding: .55rem 0; border-top: 1px solid var(--border); }
-  .map a { color: var(--ink); font-weight: 600; font-size: .85rem; line-height: 1.35; }
+  .map :is(a, button) { color: var(--ink); font-weight: 600; font-size: .85rem; line-height: 1.35; }
+  .map button { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
+  .map button:hover { text-decoration: underline; }
   .map .lvl { grid-row: span 2; align-self: center; }
   .map li > span:last-child { font-size: .76rem; color: var(--ink-soft); line-height: 1.4; }
 
   .thread { flex: 1; min-height: 0; overflow-y: auto; padding: 1rem .9rem; display: flex; flex-direction: column; gap: .85rem; }
   .thread:empty { flex: 0; padding: 0; }
+  .thread:has(~ [data-offer]:not([hidden])) { flex: 0 1 auto; }
   .turn { max-width: 100%; line-height: 1.55; overflow-wrap: anywhere; }
   .turn.q { align-self: flex-end; max-width: 88%; padding: .5rem .8rem; background: var(--accent-soft); border-radius: 12px 12px 3px 12px; }
   .turn-images { font-size: .75rem; color: var(--ink-soft); }

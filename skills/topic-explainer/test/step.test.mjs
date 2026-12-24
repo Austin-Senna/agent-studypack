@@ -2,8 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { planStep, keepLive } from '../assets/lib/step.js';
-import { createPack, outline } from '../assets/lib/pack.js';
-import { createTutor, levelOf, skillOf } from '../assets/lib/tutor.js';
+import { createPack, outline, withOwn } from '../assets/lib/pack.js';
+import { createTutor, levelOf, skillOf, ANSWERS_TO_TARGET } from '../assets/lib/tutor.js';
 import { turnsBytes } from '../assets/lib/ask.js';
 import { fakeClaude } from './fake-claude.mjs';
 
@@ -25,7 +25,7 @@ async function step(tutor, turn, { verdicts = [], said = 'My answer', pack: from
     sample: await claude.use('sample'), pack: from, maxBytes, tutor, turn, said, sections, order: [A, B], here: { ref: B, title: 'Multi-head' }, notes: '', options: {}, status() {},
     history: [{ role: 'user', content: 'Quiz me.' }, { role: 'assistant', content: QUESTION, node: A }],
   });
-  return { ...plan, calls: claude.calls, direction: plan.turns.at(-1).content };
+  return { ...plan, calls: claude.calls, direction: plan.turns?.at(-1).content };
 }
 
 test('a right answer is graded against its section, banked, kept for recall, and followed by the next section', async () => {
@@ -167,4 +167,65 @@ test('a mixed review passes over a question on a section the pack no longer has'
   const mixed = [{ node: 't#gone' }, { node: 't#multi-head', partner: 'u#gone' }, { node: 'u#multi-head' }];
   const { tutor } = await stepOfTwo(finished('u#multi-head', { mixed, reviewed: ['t', 'u'], pending: { node: A, kind: 'review' } }), [{ result: 'correct' }]);
   assert.deepEqual([tutor.pending.node, tutor.mixed], ['u#multi-head', []]);
+});
+
+// --- Something no title matches ---
+
+const SOURCES = [{ label: 'Dropout paper', text: 'Dropout drops units at random during training. At test time the weights are scaled by the keep probability.' }];
+const withSources = createPack({ topics: [{ ...doc, id: 't' }], sources: SOURCES });
+const DROPOUT = { section: null, title: 'Dropout', points: ['which units are dropped', 'how weights are scaled at test time'], question: false };
+const about = (words, verdict, from = withSources, tutor = createTutor()) => step(tutor, { action: 'redirect', about: words }, { verdicts: [verdict], pack: from });
+
+test('what no title matches goes to the section the model names, and a ref the pack does not have is never followed', async () => {
+  const { tutor, node, calls } = await about('several attention layers side by side', { section: B });
+  assert.deepEqual([node, tutor.pending.node], [B, B]);
+  assert.match(calls[0].input, /several attention layers side by side/);
+  assert.match(calls[0].input, new RegExp(`${B} Multi-head`));
+  const { lines, turns } = await about('something', { section: 't#made-up', title: null });
+  assert.deepEqual([turns, lines.length, lines[0].offer], [undefined, 1, undefined]);
+});
+
+test('the model is told which section each code note belongs to', async () => {
+  const from = createPack({ topics: [{ ...doc, id: 't' }], code: [{ page: 'notes', title: 'Code', topic: 't', texts: { softmax: '/* ---- softmax  (a.c:4) */' }, about: { softmax: { view: 's01', umbrella: A } } }] });
+  const { calls } = await about('the c function', { section: A }, from);
+  assert.match(calls[0].input, new RegExp(`${A} code: softmax`));
+});
+
+test('what only the sources cover is offered: what it would cover and how long it takes, with nothing created', async () => {
+  const { lines: [offer], turns, tutor, calls } = await about('dropout', DROPOUT);
+  assert.deepEqual([turns, tutor, calls.length], [undefined, undefined, 1]);
+  assert.match(offer.content, /Dropout[\s\S]*- which units are dropped\n- how weights are scaled at test time/);
+  assert.match(offer.content, new RegExp(`[Aa]bout ${ANSWERS_TO_TARGET} questions`));
+  assert.equal(offer.offer.ref, 'own#dropout');
+});
+
+test('nothing in the sources means no offer, whatever title the model gives', async () => {
+  for (const [verdict, from] of [[{ section: null, title: null }, withSources], [DROPOUT, pack]]) {
+    const { lines } = await about('dropout', verdict, from);
+    assert.deepEqual(lines, [{ role: 'note', content: "The pack's sources have nothing on that." }]);
+  }
+  await assert.rejects(about('dropout', { title: 'Dropout', points: [] }), { code: 'invalid_json' }, 'an offer that says nothing is not made');
+});
+
+test('yes creates the skill and asks from the sources, and its answers are graded against them and level it', async () => {
+  const { lines: [{ offer }] } = await about('dropout', DROPOUT);
+  const first = await step(createTutor(), { action: 'accept', offer }, { pack: withSources });
+  assert.deepEqual(first.tutor.own, { 'own#dropout': { title: 'Dropout', points: DROPOUT.points } });
+  assert.equal(first.tutor.pending.node, 'own#dropout');
+  assert.match(first.turns[0].content, /--- THE SECTION ---[\s\S]*which units are dropped[\s\S]*scaled by the keep probability[\s\S]*--- END OF SECTION/);
+  const answered = await step(first.tutor, { action: 'answer' }, { pack: withOwn(withSources, first.tutor), verdicts: [{ result: 'correct', answer: 'M' }] });
+  assert.match(answered.calls[0].input, /--- SECTION ---[\s\S]*scaled by the keep probability[\s\S]*--- END OF SECTION/);
+  assert.equal(levelOf(answered.tutor, 'own#dropout'), 2);
+  assert.equal(answered.node, A, 'then back to the pack');
+});
+
+test('no creates nothing, answers a question they had, and restates the one still open', async () => {
+  const before = asking(A);
+  const still = [{ role: 'note', content: 'Still open: Why divide by the square root?' }];
+  const offer = { ref: 'own#dropout', title: 'Dropout', points: DROPOUT.points, about: 'why does dropout scale the weights', question: true };
+  const plain = await step(before, { action: 'decline', offer: { ...offer, question: false } }, { pack: withSources });
+  assert.deepEqual([plain.lines, plain.calls], [still, []]);
+  const asked = await step(before, { action: 'decline', offer }, { pack: withSources, said: 'No.' });
+  assert.deepEqual([asked.tutor, asked.below], [before, still]);
+  assert.match(asked.turns.at(-1).content, /why does dropout scale the weights[\s\S]*scaled by the keep probability/);
 });

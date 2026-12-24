@@ -12,6 +12,8 @@ export function escapeHtml(text) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;')
     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+// A section's title, linked to it; a skill of the reader's own has no page to go to.
+export function titleLink(href, title) { return href ? `<a href="${escapeHtml(href)}">${escapeHtml(title)}</a>` : escapeHtml(title); }
 
 
 // A deliberately tiny markdown subset. Anything else is escaped and shown as written.

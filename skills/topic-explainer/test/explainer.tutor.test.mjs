@@ -5,7 +5,7 @@ import { umbrellas, upgrade } from '../assets/lib/schema.js';
 import {
   placement, diagnosticLine, weakestAreas, createTutor, skillOf, levelOf, validateAssessment, readIntent, modelAnswer,
   canRaise, nextLevel, askingOrder, nextSection, pickReview, mixedQuestions, applyAssessment, applyPageSignal, openMove, tellMove,
-  umbrellaOf, startSection, questionsAsked, difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, targetProgress, LEVEL_NAMES,
+  umbrellaOf, startSection, questionsAsked, difficultyMove, explainAfter, takeTurn, parseCommand, addRecall, skillRows, confirmedCount, targetProgress, LEVEL_NAMES, TARGET_LEVEL, ANSWERS_TO_TARGET,
 } from '../assets/lib/tutor.js';
 import { TUTOR_INSTRUCTIONS, tutorTurns, gradePrompt, moveDirective } from '../assets/lib/prompts.js';
 import { nodeContext } from '../assets/lib/ask.js';
@@ -769,4 +769,40 @@ test('the past questions shown to the model are the latest few, each cut short',
   const asked = questionsAsked(createTutor({ recall }), A, []);
   assert.equal(asked.length, 12);
   assert.ok(asked[11].startsWith('39 ') && asked.every(q => q.length <= 300));
+});
+
+// --- Skills of the reader's own ---
+
+const OWN_REF = 'own#x';
+const withOwnSkill = (extra = {}) => createTutor({ own: { [OWN_REF]: { title: 'X', points: ['p'] } }, ...extra });
+
+test('a skill of the reader\'s own takes as many right answers as the offer says, by the same rules', () => {
+  const ctx = { order: ['a#1'], sections: [{ ref: 'a#1', topic: 'a', title: 'A', parts: [] }] };
+  let tutor = withOwnSkill();
+  let answers = 0;
+  while (levelOf(tutor, OWN_REF) < TARGET_LEVEL && answers < 20) {
+    tutor = takeTurn({ ...tutor, rights: 0 }, { action: 'redirect', ref: OWN_REF }, ctx).tutor; // rights: 0 leaves out the devil's advocate
+    tutor = takeTurn(tutor, { action: 'answer', raw: { result: 'correct' } }, ctx).tutor;
+    answers += 1;
+  }
+  assert.equal(answers, ANSWERS_TO_TARGET);
+});
+
+test('the tutor never goes to a skill of the reader\'s own by itself, and a finished pack is finished without it', () => {
+  const sections = [{ ref: 'a#1', topic: 'a', title: 'A', parts: [] }, { ref: 'a#2', topic: 'a', title: 'B', parts: [] }];
+  const ctx = { order: ['a#1', 'a#2'], sections };
+  const done = { level: 4, covered: true, evidence: [{ kind: 'recall' }] };
+  const tutor = withOwnSkill({ turn: 90, skills: { [OWN_REF]: { level: 1, covered: true, left: true }, 'a#1': { ...done, level: 3, lastTurn: 89 }, 'a#2': { ...done, lastTurn: 88 } } });
+  assert.equal(startSection(tutor, null, ctx), 'a#1');
+  const { move, tutor: next } = applyAssessment({ ...tutor, pending: { node: 'a#1', kind: 'check' } }, { result: 'correct' }, ctx);
+  assert.deepEqual([move.type, next.reviewed], ['review', ['a']]);
+  for (const q of [move, ...next.mixed]) assert.notEqual(q.node, OWN_REF);
+});
+
+test('yes and no answer an offer only while there is one', () => {
+  for (const [text, action] of [['Yes', 'accept'], ['yes please!', 'accept'], ['No.', 'decline'], ['no, thanks', 'decline']]) {
+    assert.deepEqual(parseCommand(text, { offered: true }), { action });
+    assert.equal(parseCommand(text), null);
+  }
+  assert.equal(parseCommand('no, it divides by the root', { offered: true }), null);
 });
