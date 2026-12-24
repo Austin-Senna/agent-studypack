@@ -16,8 +16,10 @@ sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
 from nav import rail  # noqa: E402
-from packdata import page_block, write_shared  # noqa: E402
+from packdata import page_block, sliced, write_shared  # noqa: E402
 from registry import bundle_name, bundled, check_names, explainers, moved_links, pages, resolve, topic_groups  # noqa: E402
+
+from codeslice import Slicer  # noqa: E402  (packdata puts its folder on the path)
 
 
 def registry(**extra) -> dict:
@@ -315,6 +317,41 @@ class PackTest(unittest.TestCase):
         self.assertNotIn("](", out)
         self.assertIn("a drawing", out)
         self.assertNotIn("x.html", out)
+
+    def test_a_function_is_sliced_where_it_is_defined_not_where_it_is_named(self) -> None:
+        lookup = "static int lookup(int a,\n\t\t  int b)\n{\n\treturn a; /* found (it) { */\n}\n"
+        lock = "int lock(int a) __must_hold(&x)\n{\n\treturn a;\n}\n"
+        before = {
+            "a call over two lines": "int caller(void)\n{\n\tif (x &&\n\t    lock(1)) {\n\t\tlookup(1,\n\t\t       2);\n\t}\n\treturn lookup(1,\n\t\t      2);\n}\n\n",
+            "a comment": "/*\n * lookup   (from the table), then\ncalls lock   (from the table)\nand int lookup   (as above)\n */\n// int lock (x)\n\n",
+            "a prototype over two lines": "static int lookup(int a,\n\t\t  int b);\nint lock(int\n\t a);\n\n",
+        }
+        path = os.path.join(self.study, "a.c")
+        for what, text in before.items():
+            with self.subTest(what):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text + lookup + "\n" + lock)
+                source = Slicer({"a.c": path}, {})
+                self.assertEqual(source.fn("lookup").split("\n", 1)[1], lookup)
+                self.assertEqual(source.fn("lock").split("\n", 1)[1], lock)
+                self.assertEqual([n for n in source.defined("a.c") if n != "caller"], ["lookup", "lock"])
+                self.assertEqual(sliced(path)["lookup"].split("\n", 1)[1], lookup)
+
+    def test_methods_and_functions_of_other_languages_are_still_found(self) -> None:
+        for name, text, want in (
+            ("A.java", "class A {\n  int f() { return g(1,\n    2); }\n  int g(int a, int b) throws E {\n    return a;\n  }\n}\n", "  int g(int a, int b) throws E {\n    return a;\n  }\n"),
+            ("a.cpp", "A::g(int a) : x(a), y(2) {\n  z();\n}\n", "A::g(int a) : x(a), y(2) {\n  z();\n}\n"),
+            ("a.js", "run(() => {\n  g(1,\n    2);\n});\nclass A {\n  g(a, b) {\n    return a;\n  }\n}\n", "  g(a, b) {\n    return a;\n  }\n"),
+            ("b.js", "const g = (a) => {\n  return a;\n};\n", "const g = (a) => {\n  return a;\n};\n"),
+            ("a.go", "func (s *S) g(a int) (int, error) {\n\treturn a, nil\n}\n", "func (s *S) g(a int) (int, error) {\n\treturn a, nil\n}\n"),
+            ("a.rs", "pub fn g(x: [u8; 2]) -> [u8; 2] {\n    x\n}\n", "pub fn g(x: [u8; 2]) -> [u8; 2] {\n    x\n}\n"),
+            ("a.py", "x = g(1,\n  2)\ndef g(a, b):\n    return a\n", "def g(a, b):\n    return a\n"),
+        ):
+            with self.subTest(name):
+                path = os.path.join(self.study, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+                self.assertEqual(Slicer({name: path}, {}).fn("g").split("\n", 1)[1], want)
 
     def test_every_page_gets_the_outlines_only_once_a_topic_is_built(self) -> None:
         self.assertEqual(page_block(self.study, registry(), "hub"), "")
