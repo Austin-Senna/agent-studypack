@@ -265,8 +265,7 @@ export function startPage(app) {
     const root = document.documentElement;
     document.getElementById('theme-toggle').addEventListener('click', () => {
       const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-      root.dataset.theme = dark ? 'light' : 'dark';
-      docs.set('ui', { theme: root.dataset.theme });
+      docs.set('pages', { theme: dark ? 'light' : 'dark' });
       render({ keepScroll: true }); // Mermaid bakes colours in when it draws, so redraw in the new theme
     });
   }

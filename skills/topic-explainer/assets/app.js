@@ -15,7 +15,10 @@ export function createApp() {
   const key = bundle?.key ?? slug;
   const topicIds = topics.map(t => t.id);
   const docs = createDocs(key, docNames(topicIds));
-  if (docs.get('ui').theme) document.documentElement.dataset.theme = docs.get('ui').theme;
+  // One theme for the pack, kept with the synced state so every page and device gets it.
+  const applyTheme = () => { document.documentElement.dataset.theme = docs.get('pages').theme ?? ''; };
+  docs.onChange(applyTheme);
+  applyTheme();
   if (doc) takeOver(docs, topicId, loadOld(slug));
 
   let pack = null;

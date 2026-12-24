@@ -84,3 +84,13 @@ test('before a question is open, the header names the section the tutor then ask
     assert.match(about(panel), new RegExp(`^Asking about: <a href="#${expected}">`), where);
   }
 });
+
+test('a theme picked on one page reaches the others through the reader\'s own state, even without localStorage', async () => {
+  const { app, claude } = await open({});
+  app.docs.set('pages', { theme: 'dark' });
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+  await new Promise(r => setTimeout(r, 0));
+  await open({ stored: Object.fromEntries(claude.docs) }); // another page: nothing in its localStorage
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(document.documentElement.dataset.theme, 'dark');
+});
