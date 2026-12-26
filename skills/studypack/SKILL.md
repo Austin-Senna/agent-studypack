@@ -24,6 +24,39 @@ Ask one question before anything else, unless the request already answers it: **
 an exam, or learning a topic?** Exam: do steps 1E to 3E. Topic: 1T to 3T. Both then share steps 4 to 6.
 An existing `registry.json` has answered it in `mode` (absent means exam).
 
+## Pack options: asked in every pack
+
+Two choices change what is built and what it costs, so the user makes them before the plan. Ask both in
+one AskUserQuestion call, each option with its cost in the description. Record the answers in
+`registry.json`; a re-run reads them there and asks neither again.
+
+1. **Code notes?** Ask when there is code to read: a code tree scan.py found, a repo the user named, or
+   a reference implementation a source names (say which). Options:
+   - "Yes, with code notes": code-explainer annotates the code beside the topics it implements. Cost:
+     about one standard topic page (~$4.50 to 6) per homework, or per group of files one topic
+     implements. Give the count when the code has been scanned; before that, give the per-page figure
+     and say it grows with the codebase.
+   - "No, concepts only": no code pages. In an exam pack this also drops the cheatsheet and the coding
+     mocks, which are built from the code; say so in the option.
+
+   With no code anywhere, skip the question and say the pack has no code notes. Never clone or pick a
+   repo unasked; after a yes for third-party code, clone it under `<study>/code/` and note the commit.
+   Record the answer as `"code": "<repo path or url>"` or `"code": "none"`.
+2. **Quizzing?** Whether the tutor quizzes on the sections, and how much. Three options, no more:
+
+   | Option | What is quizzed | Build cost | The reader's side |
+   |---|---|---|---|
+   | "No quizzing" (`off`) | nothing; the chat only answers questions | about 10% under the plan's figure | none |
+   | "Light: core sections only" (`light`) | each topic's P0 top-level sections, usually 2 to 4 | about 5% under | about 5 right answers per quizzed section to confirm it |
+   | "Full: every main section" (`full`) | every P0 and P1 top-level section, 4 to 8 a topic | the plan's figure | the same per section, on twice the sections |
+
+   The plan's figure does not exist yet when this is asked, so put dollars in each option from
+   topic-explainer's depth table: on a standard topic (~$4.50 to 6), `off` saves about $0.50 and `light`
+   about $0.25. Say in the question that live quizzing runs on the reader's own Claude usage (two model
+   calls per answer), not on the build. A section that is not quizzed has no level. Put first, marked
+   recommended, `light` for a topic the user wants to know about and `full` for an exam. Record the
+   answer as the top-level `"tutor": "off" | "light" | "full"`; a registry without the key is `full`.
+
 ## Exam
 
 ### 1E. Scan (no questions yet)
@@ -57,6 +90,8 @@ then ask, in one AskUserQuestion call, only what you cannot settle yourself:
 Never invent a missing source. If the user has none, say what that costs (tiers from emphasis, not
 from exam evidence) and continue.
 
+Then ask the pack options above, in a second call: the first already has four questions.
+
 ### 3E. Plan and cost gate
 
 Propose the pack as a short table and stop for a yes:
@@ -64,11 +99,13 @@ Propose the pack as a short table and stop for a yes:
 - **Tiers.** Priority 1 is what past or sample exams visibly test, or what the instructor said is on
   it; priority 2 is the rest. Nothing is dropped. Name the evidence for each tier-1 topic (exam
   question, rubric line, the instructor's words).
-- **Pages.** One explainer per lecture topic group (usually 1-2 decks each), code notes per
-  homework paired with the explainer it implements, cheatsheet, mocks (coding and conceptual, with
-  solutions) and oral prep only if the exam format calls for them.
+- **Pages.** One explainer per lecture topic group (usually 1-2 decks each), and conceptual mocks with
+  solutions if the exam format calls for them. Only when the registry's `code` names a repo: code notes
+  per homework, paired with the explainer it implements, the cheatsheet, coding mocks, and oral prep if
+  the format calls for it. With `"code": "none"` the plan lists none of those and says so in one line.
 - **Cost.** Explainers dominate: each reads its decks and writes ~8-15 sections. Say roughly how many
-  pages, and that independent pages build in parallel subagents.
+  pages, and that independent pages build in parallel subagents. Give the total for the options chosen,
+  and one line each for what code notes and the quiz depth add to it or take off it.
 
 ## Topic
 
@@ -78,8 +115,8 @@ Take papers, URLs, a folder (run scan.py on it and ignore its exam, slide and sp
 topic (topic-explainer's search, the user picks). Then one AskUserQuestion call:
 
 1. **The source set**: print it and let the user add or drop.
-2. **Code to read alongside?** Options: a repo of theirs, the reference implementation a source names
-   (say which), none. Never clone or pick a repo unasked.
+2. **Code notes?** and 3. **Quizzing?**: the pack options above. For code notes, name the candidates:
+   a repo of theirs, the reference implementation a source names, none.
 
 Resolve each source once, as topic-explainer's Phase 1 says, and save its `sources.json` entry
 (`label`, `url`, `text`) under `<study>/texts/`. Builders copy those entries unchanged, so the pack
@@ -100,9 +137,10 @@ Print the plan in plain words and stop for a yes:
   them with their P0, P1 or P2 in the plan the builders get.
 - **Background, written once.** The first topic that needs a concept the user did not show they know
   gets the section. Later topics link to it.
-- **Code notes**: which topics get a paired page, and the files it covers.
+- **Code notes**, when chosen: which topics get a paired page, and the files it covers.
+- **Quiz depth**: the one chosen, and under each topic which sections it quizzes.
 - **Resources** worth adding, as in topic-explainer's Phase 4, for the user to pick from.
-- **Cost**: topic-explainer's depth table, per topic, plus the code notes.
+- **Cost**: topic-explainer's depth table, per topic, adjusted for the quiz depth, plus the code notes.
 
 Give every section its node id in the plan. Builders run in parallel and link to each other's sections.
 
@@ -110,11 +148,35 @@ Give every section its node id in the plan. Builders run in parallel and link to
 
 - Create `<study>/registry.json` (schema in `<base>/scripts/hub.py`) with every planned page before
   building, so every builder writes into one place. Exam: a `tier` per explainer. Topic:
-  `"mode": "topic"` and an `order` per explainer, no tiers.
-- Fan out independent work in parallel subagents in ONE message. Exam: one per explainer, one for
-  code notes + cheatsheet, one for mocks. Topic: one per topic page, one for the code notes if there
-  is code. All explainers follow topic-explainer, verify gate included; in a topic pack the gates
+  `"mode": "topic"` and an `order` per explainer, no tiers. Both: `"tutor"`, the quiz depth chosen.
+- Fan out independent work in parallel subagents in ONE message. Exam: one per explainer, one for the
+  conceptual mocks, and, only when `code` names a repo, one for code notes + cheatsheet and one for the
+  coding mocks. Topic: one per topic page, and one for the code notes when `code` names a repo. All explainers follow topic-explainer, verify gate included; in a topic pack the gates
   above replace its Phases 3 to 5.
+- A builder starts with none of this conversation and has not read the skills, so every brief opens
+  with this block, filled in. `<te>` and `<ce>` are the sibling skill folders, as absolute paths.
+
+  A topic page:
+  ```
+  Read <te>/SKILL.md in full, then <te>/reference/authoring-rules.md, before writing anything.
+  Write: <study>/explainers/<id>/nodes.json in the Node schema of that SKILL.md, with sources.json
+    and source.txt beside it. Every section follows the schema's template: hook, spiral (intuition,
+    concrete, formal), wrongTurn, sources, and a visual as Phase 6b says.
+  The page is generated: build.mjs fills assets/template.html from nodes.json. Write no HTML, CSS or JS,
+    and do not run build.mjs or publish; pack.py does both for the whole pack.
+  Quiz depth: set meta.tutor to "<off | light | full>" and write quiz fields as Phase 6 says for it.
+  Ask the user nothing: the plan and diagnostic below replace Phases 3 to 5.
+  Done when: node <te>/assets/verify.mjs <study>/explainers/<id>/nodes.json
+    --source <study>/explainers/<id>/source.txt exits 0. Report its last line and any warnings you left.
+  ```
+  Code notes, cheatsheet or mocks:
+  ```
+  Read <ce>/SKILL.md in full, then <ce>/references/generators.md (and formats.md for mocks,
+    oral-review.md for oral prep), before writing anything.
+  Write: annotated study files sliced with <ce>/scripts/codeslice.py and listed in <study>/books.json.
+    topdf.py renders the pages from them: write no HTML, and never edit, commit or push the user's code.
+  Done when: every function has its notes (check_coverage passes) and every cited line was checked.
+  ```
 - Give each the verified facts it needs so they agree. Exam: spec parts, file paths, exam format.
   Topic: the full ordered plan with node ids, the diagnostic results, the source texts, the depth and
   image settings, and the resources picked for that topic.
@@ -162,14 +224,17 @@ to delete the old per-page artifacts, and the user confirms.
 ## 6. Hand off
 
 Give the user the hub link (the bundle artifact's url) and one line per tier, or per topic in order.
-Say that "Quiz me" in the chat on any page starts the tutor, and offer `socratic-tutor` for the
-terminal: it reads the same registry and picks up the levels reached on the page. Before the user
+Unless the pack's `tutor` is `off`, say that "Quiz me" in the chat on any page starts the tutor, and
+offer `socratic-tutor` for the terminal: it reads the same registry and picks up the levels reached on
+the page. With it off, say the chat answers questions and that a re-run can add quizzing. Before the user
 shares a pack, check the licences of its source texts (topic-explainer, Sharing) and third-party code.
 
 ## Re-runs
 
 New lecture, paper, homework or sample exam: run scan.py again on a folder, or take the new source. It
 lists only unused sources. Run the gates only about those, reusing the diagnostic results in an
-existing page's `nodes.json`. Plan only the new pages: a new exam may change tiers, a new topic takes
+existing page's `nodes.json` and the registry's `tutor` and code-notes choices. To change the quiz depth
+of a built pack, set `tutor`, have each topic's `meta.tutor` and quiz fields rewritten to match, and
+rebuild: pack.py refuses a pack whose topics disagree with it. Plan only the new pages: a new exam may change tiers, a new topic takes
 its place in `order`. Build, add to the registry, upload new files to the bundle artifact and relink,
 then `pack.py` and republish the bundle. The hub, rails, levels and ticks carry over.

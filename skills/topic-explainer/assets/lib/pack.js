@@ -1,7 +1,7 @@
 // The pack as the chat reads it: every topic's sections, the code notes' functions and prose, and the sources.
 // Claude reaches it through page tools, so a pack can be any size without filling the prompt.
 import { linearOrder, ancestorsOf, descendantsOf } from './tree.js';
-import { roleOf, isUmbrella, umbrellas } from './schema.js';
+import { roleOf, skills } from './schema.js';
 import { placement, diagnosticLine, OWN } from './tutor.js';
 import { nodeContext } from './ask.js';
 import { chunkSources, sourceTools, searchChunks, formatExcerpts, terms } from './sources.js';
@@ -11,15 +11,15 @@ const MAX_MATERIAL_CHARS = 24000; // what one question is on, with everything un
 // What every page of the pack needs to show levels, without loading the pack itself: the umbrellas,
 // each with the sections (`parts`) that credit it.
 export function outline(id, doc) {
-  const skills = umbrellas(doc.nodes);
+  const leveled = skills(doc);
   const ref = (n) => `${id}#${n.id}`;
   return {
     id, title: doc.meta?.title ?? id, diagnostic: diagnosticLine(doc),
-    sections: skills.map(n => ({
+    sections: leveled.map(n => ({
       ref: ref(n), topic: id, title: n.title, priority: n.priority,
       parts: descendantsOf(doc.nodes, n.id).map(p => ({ ref: ref(p), title: p.title })),
     })),
-    known: placement(doc, skills).map(n => `${id}#${n}`),
+    known: placement(doc, leveled).map(n => `${id}#${n}`),
   };
 }
 
@@ -137,9 +137,9 @@ export function packTools(pack, { levels, ticks }) {
       name: 'list_pack',
       description: 'The whole study pack: every topic with its sections (ref, priority, role, title, the learner\'s level and tick) and every code notes page with its functions and prose sections.',
       execute: () => [
-        ...pack.topics.map(t => `TOPIC ${t.id}: ${t.meta.title}\n${pack.sections.filter(s => s.topic === t).map(({ ref, title, node }) =>
+        ...pack.topics.map(t => [t, new Set(skills(t))]).map(([t, leveled]) => `TOPIC ${t.id}: ${t.meta.title}\n${pack.sections.filter(s => s.topic === t).map(({ ref, title, node }) =>
           `${ref} | ${node.kind === 'main' ? `P${node.priority}` : 'background'} | ${roleOf(node)} | ${title}`
-          + (isUmbrella(node) ? ` | ${levels(ref)}/5` : '') + (ticks.has(ref) ? ' | ticked' : '')).join('\n')}`),
+          + (leveled.has(node) ? ` | ${levels(ref)}/5` : '') + (ticks.has(ref) ? ' | ticked' : '')).join('\n')}`),
         ...pack.code.map(c => `NOTES ${c.page}: ${c.title}${c.topic ? ` (topic ${c.topic})` : ''}\n${Object.keys(c.texts).join('\n')}`),
       ].join('\n\n'),
     },

@@ -13,6 +13,16 @@ export function roleOf(node) { return node.role ?? 'idea'; }
 export function isUmbrella(node) { return node.kind === 'main' && !node.parent && node.priority <= 1; }
 export function umbrellas(nodes) { return linearOrder(nodes).filter(isUmbrella); }
 
+// How much of a topic is quizzed, chosen when it is planned and kept in meta.tutor: every umbrella
+// ('full', the default), the P0 umbrellas only ('light'), or nothing ('off': the chat only answers).
+// It decides which sections need quiz fields and which have a level.
+export const TUTOR_DEPTHS = ['off', 'light', 'full'];
+export function tutorDepth(doc) { return doc.meta?.tutor ?? 'full'; }
+export function skills(doc) {
+  const depth = tutorDepth(doc);
+  return umbrellas(doc.nodes ?? []).filter(n => depth === 'full' || (depth === 'light' && n.priority === 0));
+}
+
 // The main ideas at any depth: what must be written in full, whether or not it has a level.
 export function isMainIdea(node) {
   return node.kind === 'main' && node.priority <= 1 && roleOf(node) === 'idea';

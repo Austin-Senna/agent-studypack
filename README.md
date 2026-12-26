@@ -58,6 +58,8 @@ studypack collects the sources, asks whether there is code to read alongside, an
 
 Every page of a pack has the same chat on the right, and it is the main way to study. Press **Quiz me** and it asks one question at a time, grades the answer against the page and its sources, and follows up on what you missed. You can paste an image into it, ask it anything about the sources, or tell it to move on.
 
+How much it quizzes is chosen when the pack is planned, with the cost of each: **full** (every main section, the default), **light** (only the core sections of each topic) or **off** (the chat just answers questions). studypack asks this, and whether to build code notes, before it shows the plan.
+
 - **Skills are the big sections.** Each topic has 4 to 8 top-level sections, and those are what get a level from 0 to 5. The short sections under them are material: a question can draw on any of them, or connect two, so questions are about the idea, not one paragraph.
 - **Placement.** If your first answer on a section is right without help, it starts at level 2. After that a level takes two right answers, one of them without help. 4 is the target.
 - **Surprise reviews.** After every three finished topics, and at the end of the pack, a short mixed review pairs sections from different topics. A miss lowers that section one level. Once the pack is complete, Quiz me turns into spaced review of whatever was asked longest ago.

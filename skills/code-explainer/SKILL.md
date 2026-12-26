@@ -60,6 +60,10 @@ closed book) if unknown: it decides the mock shape.
 8. **Report** briefly: files, page counts, anything in the user's code that looks wrong or
    missing (a quiz-relevant bug is worth flagging; fix their code only if they agree).
 
+Built by studypack as a subagent: read this file and `references/generators.md` in full before writing
+(`formats.md` for mocks, `oral-review.md` for oral prep). The pages are rendered by `topdf.py` from the
+study files in `books.json`; write no HTML by hand.
+
 ## In a topic pack
 
 When studypack builds a pack to learn a topic, this skill makes only the study notes: one notes page

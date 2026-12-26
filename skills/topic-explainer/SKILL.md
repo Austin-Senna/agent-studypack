@@ -24,6 +24,13 @@ skipped before the outline. Jargon in a diagnostic measures the wording, not the
 reader: a real reader answered "not sure" to statements they could have reasoned about, because
 the words were unfamiliar.
 
+**The page is generated, never written.** The only thing you author is `nodes.json`, in the Node
+schema below, with every section in the same template: `hook`, the three `spiral` layers, `wrongTurn`,
+`sources`, a visual. `build.mjs` fills `assets/template.html` from it, and the page's look and behaviour
+live in `assets/`. Write no HTML, CSS or JS for a page, and never edit a built `index.html`: change
+`nodes.json` and rebuild. An agent handed one topic to build reads this file and
+`reference/authoring-rules.md` in full first.
+
 **Depth defaults to `quick`**: no research subagents unless the user picks resources at the gate,
 and no spend beyond reading the source and one search. Research is opted into, never out of.
 
@@ -142,6 +149,8 @@ Two steps, and the second only runs on a yes.
    - **Text only**.
 
    Record the answer as `meta.images`: `full`, `figures` or `none`.
+4. **Quizzing**: the three options of the Quiz depth table below, each with its cost. Record the answer
+   as `meta.tutor`: `off`, `light` or `full`.
 
 On **no**, skip 3b: mark every inventory concept `known: false`, give each prerequisite a full
 node, and go to Phase 4. A "no" is trustworthy because self-report errs upward (r = .29 with a
@@ -208,6 +217,11 @@ confusable pairs apart in a sentence of their own**; and **when B modifies A, de
 rather than listing them side by side**. Every place a real reader got stuck traced back to one
 of those three.
 
+**Quiz fields follow `meta.tutor`** (Quiz depth, below). `full`: `ask` and `askAnswer` on every
+top-level P0 and P1 section, one `check` on every P0 idea. `light`: `ask` and `askAnswer` on the top-level
+P0 sections only, the same checks. `off`: no `quiz` on any section; the verifier fails one that is left,
+since the page would still show its quick check.
+
 Two more come from the same source, a reader who found the pages too long and too dense: **length
 follows need, never past 300 words** (§6.8; depth comes from more sections, not longer ones), and **the idea comes before
 its name** (§6.5). Write each node in plain spoken English, as one engineer explains to another: the
@@ -250,7 +264,8 @@ locations.
 
 **In a study pack** (a `registry.json` exists, made by studypack). When studypack briefs you with the
 plan and the diagnostic results, its gates replace Phases 3 to 5: ask nothing, write those results
-into `diagnostic`, keep the planned node ids, and build only your topic. A concept an earlier topic
+into `diagnostic`, keep the planned node ids, set `meta.tutor` to the quiz depth in the brief (the
+registry's `tutor`; pack.py refuses a topic that differs), and build only your topic. A concept an earlier topic
 introduces is declared as `"introducedBy": "<topic id>.html#<node id>"` and linked, not rewritten.
 Add the page to the registry as an `explainer` item (id, title, dir, covers, why, and `order` in a
 topic pack or `tier` in an exam pack) and do not publish it alone: studypack's
@@ -263,7 +278,9 @@ without linking it (a `[label](file://…)` citation shows as its label). In a s
 files to the bundle artifact and relink with studypack's
 `scripts/sources.py <study> relink` (see that skill), so each citation opens the exact slide.
 
-**The tutor** is on by default; `--tutor off` leaves a chat that only answers questions.
+**The tutor** follows `meta.tutor`. On a page built alone, `--tutor off` also hides it without
+touching the quiz fields, leaving a chat that only answers questions; a rebuild without the flag
+brings it back.
 
 The page is the reference and the chat is how the reader studies. On "Quiz me" Claude asks one
 question at a time, starting with the topic on screen, then the ticked ones, then the rest in page
@@ -320,6 +337,22 @@ Depth 4 is the documented degradation point, so reach it only where the subject 
 branches. Below the umbrellas, breadth is cheap and depth is expensive: a level with 10–20 items is fine
 to read. The cap of 8 is on what gets a level, not on the number of sections.
 
+## Quiz depth
+
+How much of the topic the tutor quizzes. It is chosen once (Phase 3a, or studypack's pack options) and
+kept in `meta.tutor`; it decides which sections carry quiz fields and which have a level.
+
+| | What is quizzed and leveled | Quiz fields written | Build cost | The reader's side |
+|---|---|---|---|---|
+| **off** | nothing; the chat only answers questions | none | about 10% under the depth table | none |
+| **light** | the top-level P0 sections, usually 2 to 4 | `ask`, `askAnswer` on those; a `check` on every P0 idea | about 5% under | about 5 right answers per quizzed section to confirm it |
+| **full** (default) | every top-level P0 and P1 section, 4 to 8 | `ask`, `askAnswer` on those; a `check` on every P0 idea | the depth table's figure | the same per section, on about twice the sections |
+
+Quiz fields are a small part of what a topic costs to write, so depth changes the build little. What it
+changes is the reader's side: live quizzing runs on their own Claude usage, two model calls per answer,
+and never on the build. In `light` a top-level P1 section has no level; the tutor still asks about it
+when the reader names it. The percentages are estimates, not measurements.
+
 ## Node schema
 
 `nodes.json` is the only thing generation produces; `build.mjs` injects it into the template.
@@ -328,6 +361,7 @@ to read. The cap of 8 is on what gets a level, not on the number of sections.
 {
   "meta": {
     "title", "slug", "generatedAt", "depth", "images": "full | figures | none",
+    "tutor": "off | light | full",   // quiz depth; full when absent
     "claimSummary": "5 sentences: what this claims, and whether it held up",
     "sources": [{ "label", "url", "kind": "primary|supplementary" }],
     "oversimplifications": [{ "declaredIn", "correctedIn", "what" }]
@@ -355,7 +389,7 @@ to read. The cap of 8 is on what gets a level, not on the number of sections.
     "figures": [{ "src": "figures/x.png", "alt", "caption", "credit", "url" }],  // inlined by the build
     "supports": [0, 2],        // top-level P0: the claimSummary sentences that rest on this section (§7.7)
     "quiz": {
-      "ask": "one open question for the tutor to build from",        // top-level P0 and P1; optional elsewhere
+      "ask": "one open question for the tutor to build from",        // top-level P0 and P1 (light: P0 only; off: no quiz); optional elsewhere
       "askAnswer": "the author's one-sentence model answer",
       "check": [{ "type": "mcq | tf", "stem", "options": [{ "text", "correct", "why" }] }]   // P0: exactly one; every option has a why
     },

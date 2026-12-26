@@ -6,7 +6,8 @@
 Order matters: topdf.py and build.mjs overwrite pages, so the hub and the course rail come last.
   1. topdf.py      PDFs plus web pages for code notes, mocks and references   (--skip-pdf: web pages only)
   2. sources.py    the course sources viewer, when registry["sources"] exists
-  3. build.mjs     every explainer in registry (verify.mjs first; a failing one stops the run)
+  3. build.mjs     every explainer in registry (verify.mjs first; a failing one stops the run).
+                   Before anything runs, each topic's meta.tutor must match registry["tutor"]
   4. hub.py        the hub page
   5. nav.py        the course rail on every page
   6. bundle.py     every page into <study>/bundle/, published as ONE artifact (the default)
@@ -19,7 +20,7 @@ import os
 import subprocess
 import sys
 
-from registry import bundled
+from registry import bundled, explainers
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 EXPLAINER = os.path.join(HERE, "..", "..", "topic-explainer", "assets")
@@ -34,12 +35,30 @@ def run(cmd: list, label: str) -> None:
         raise SystemExit(f"{label} failed (exit {r.returncode}); nothing later was rebuilt")
 
 
+def tutor_mismatches(reg: dict, study: str) -> list:
+    """[(topic id, its depth)] for topics written at another quiz depth than the pack's `tutor`
+    (off, light or full; full when absent). The pages share one tutor, so one depth holds for all."""
+    want = reg.get("tutor", "full")
+    out = []
+    for e in explainers(reg):
+        nodes = os.path.join(study, e.get("dir", f"explainers/{e['id']}"), "nodes.json")
+        if os.path.exists(nodes):
+            got = json.load(open(nodes, encoding="utf-8")).get("meta", {}).get("tutor", "full")
+            if got != want:
+                out.append((e["id"], got))
+    return out
+
+
 def main() -> None:
     """Rebuild the pack under argv[1] and print the publish list."""
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
     study = os.path.abspath(sys.argv[1])
     reg = json.load(open(os.path.join(study, "registry.json"), encoding="utf-8"))
+    wrong = tutor_mismatches(reg, study)
+    if wrong:
+        raise SystemExit(f'registry "tutor" is {reg.get("tutor", "full")}, but meta.tutor differs in: '
+                         + ", ".join(f"{id} ({depth})" for id, depth in wrong) + "; nothing was rebuilt")
     if os.path.exists(os.path.join(study, "books.json")):
         if "--skip-pdf" in sys.argv:
             run([sys.executable, TOPDF, study, "--web-only"], "topdf (web pages only)")

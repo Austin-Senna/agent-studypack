@@ -143,3 +143,42 @@ test('a passage must be in the source word for word', () => {
   d.nodes[1].sources[0].passage = 'the dot products become very big';
   assert.ok(verify(d, src()).errors.some(e => e.code === 'PASSAGE_NOT_FOUND' && e.nodeId === d.nodes[1].id));
 });
+
+// --- meta.tutor: how much of the topic is quizzed ---
+const stripQuiz = (d, keep = () => false) => { for (const n of d.nodes) if (!keep(n)) delete n.quiz; return d; };
+const quizCodes = (d) => verify(d, src()).errors.filter(e => ['NO_ASK', 'NO_CHECK'].includes(e.code)).map(e => `${e.code} ${e.nodeId}`);
+
+test('a full topic, the default, needs a question on every umbrella', () => {
+  assert.ok(quizCodes(stripQuiz(doc())).length > 1);
+});
+
+test('a topic with the tutor off needs no quiz fields at all', () => {
+  const d = stripQuiz(doc());
+  d.meta.tutor = 'off';
+  assert.deepEqual(verify(d, src()).errors, []);
+});
+
+test('a light topic needs a question on its P0 umbrellas only, and still a check on every P0 idea', () => {
+  const light = () => {
+    const d = doc();
+    d.meta.tutor = 'light';
+    d.nodes.find(n => n.id === 'positional-encoding').priority = 1; // a P1 umbrella
+    return d;
+  };
+  assert.deepEqual(quizCodes(stripQuiz(light(), n => n.priority === 0)), []);
+  assert.deepEqual(quizCodes(stripQuiz(light())), [
+    'NO_ASK scaled-dot-product', 'NO_ASK scaled-dot-product', 'NO_CHECK scaled-dot-product', 'NO_CHECK multi-head']);
+});
+
+test('a tutor depth that is not off, light or full is rejected', () => {
+  const d = doc();
+  d.meta.tutor = 'deep';
+  assert.ok(verify(d, src()).errors.some(e => e.code === 'BAD_TUTOR'));
+});
+
+test('a topic with the tutor off may not keep quiz fields: the page would still show its quick check', () => {
+  const d = doc();
+  d.meta.tutor = 'off';
+  const { errors } = verify(d, src());
+  assert.deepEqual(errors.map(e => `${e.code} ${e.nodeId}`), ['QUIZ_WHEN_OFF scaled-dot-product', 'QUIZ_WHEN_OFF multi-head']);
+});

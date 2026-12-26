@@ -17,6 +17,7 @@ sys.path.insert(0, SCRIPTS)
 
 from bundle import assemble, calls  # noqa: E402
 from nav import rail  # noqa: E402
+from pack import tutor_mismatches  # noqa: E402
 from packdata import linked_umbrella, page_block, sliced, write_shared  # noqa: E402
 from registry import bundle_name, bundled, check_names, explainers, moved_links, pages, resolve, topic_groups  # noqa: E402
 
@@ -462,6 +463,15 @@ class PackTest(unittest.TestCase):
         self.assertIn('<section data-own hidden><h2>Your own</h2><ul class="topic-levels" data-own-rows></ul>', hub)
         self.assertLess(hub.index('data-topic-levels="joins"'), hub.index('data-own-rows'))
         self.assertLess(hub.index('data-own-rows'), hub.index("<h2>Mock exams</h2>"))
+
+    def test_a_topic_built_at_another_quiz_depth_than_the_pack_is_named(self) -> None:
+        with tempfile.TemporaryDirectory() as study:
+            for id, meta in (("joins", {"tutor": "light"}), ("later", {})):
+                os.makedirs(os.path.join(study, "explainers", id))
+                with open(os.path.join(study, "explainers", id, "nodes.json"), "w", encoding="utf-8") as f:
+                    json.dump({"meta": meta, "nodes": []}, f)
+            self.assertEqual(tutor_mismatches(registry(tutor="light"), study), [("later", "full")])
+            self.assertEqual(tutor_mismatches(registry(), study), [("joins", "light")])
 
     def test_mode_defaults_to_exam_and_groups_by_tier(self) -> None:
         reg = registry(tiers={"1": ["First", ""], "2": ["Second", ""]})
