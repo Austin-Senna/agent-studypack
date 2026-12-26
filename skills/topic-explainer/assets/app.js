@@ -27,10 +27,18 @@ export function createApp() {
   });
   if (doc) takeOver(docs, topicId, loadOld(slug));
 
+  // No umbrella, or the tutor hidden: nothing to quiz on or level. A question a tutor left open before
+  // that (the pack was rebuilt at another quiz depth) is dropped, or the next message would be graded.
+  const tutorMode = window.TUTOR !== 'off' && topics.some(t => t.sections.length);
+  const tutor = () => {
+    const saved = readTutor(docs, topics);
+    return tutorMode ? saved : { ...saved, pending: null, mixed: null };
+  };
+
   let pack = null;
   async function loadPack() {
     pack ??= createPack(bundle ? await fetchPack() : { topics: [{ ...doc, id: topicId }], sources: window.SOURCES ?? [] });
-    return withOwn(pack, readTutor(docs, topics));
+    return withOwn(pack, tutor());
   }
 
   if (bundle) syncPageTicks(docs, `sp-done:${key}:`);
@@ -42,8 +50,7 @@ export function createApp() {
     doc, topicId, topics, docs, loadPack,
     openTopic: topicId ?? bundle?.pairs, // code notes belong to the topic they pair
     title: bundle?.title ?? doc?.meta?.title ?? '',
-    tutorMode: window.TUTOR !== 'off' && topics.some(t => t.sections.length), // no umbrella, nothing to quiz on or level
-    tutor: () => readTutor(docs, topics),
+    tutorMode, tutor,
     ticks: () => ticksOf(docs, topics),
     // Level changes are announced so the page can show them move.
     saveTutor(tutor, changes = []) {
@@ -51,8 +58,8 @@ export function createApp() {
       for (const detail of changes) document.dispatchEvent(new CustomEvent('level-change', { detail }));
     },
     rows: (topicId) => {
-      const tutor = readTutor(docs, topics);
-      return skillRows(tutor, (topicId === OWN ? ownTopic(tutor) : topics.find(t => t.id === topicId)).sections);
+      const state = tutor();
+      return skillRows(state, (topicId === OWN ? ownTopic(state) : topics.find(t => t.id === topicId)).sections);
     },
     href: (ref) => isOwn(ref) ? null : ref.startsWith(`${page}#`) ? ref.slice(ref.indexOf('#')) : ref.replace('#', '.html#'),
     // What the reader has open; the topic page replaces this with the section in view. On code notes,

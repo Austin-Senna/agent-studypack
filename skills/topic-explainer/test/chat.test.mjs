@@ -273,3 +273,19 @@ test('no to an offer saves no skill, and an offer lapses once the reader goes on
     if (reply === 'No') assert.equal(thread.children.at(-1).className, 'turn q');
   }
 });
+
+test('a question left open when quizzing is turned off is dropped, and the level it had is kept', async () => {
+  const stored = new Map();
+  const ref = `${doc().meta.slug}#scaled-dot-product`;
+  const full = await open({}, { stored });
+  full.app.saveTutor(createTutor({ skills: { [ref]: { level: 3, covered: true } }, pending: { node: ref, kind: 'check' }, mixed: [{ node: ref }] }));
+  const nodes = doc();
+  nodes.meta.tutor = 'off';
+  for (const n of nodes.nodes) delete n.quiz;
+  const { app, claude, send, thread } = await open({ replies: ['An answer.'] }, { stored, nodes });
+  assert.deepEqual([app.tutor().pending, app.tutor().mixed], [null, null]);
+  await send('It scales the dot products.');
+  assert.equal(claude.calls.length, 1, 'answered, not graded');
+  assert.match(thread.children.at(-1).querySelector('[data-body]').innerHTML, /An answer\./);
+  assert.equal(app.tutor().skills[ref].level, 3);
+});

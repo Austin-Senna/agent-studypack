@@ -99,9 +99,10 @@ Propose the pack as a short table and stop for a yes:
 - **Tiers.** Priority 1 is what past or sample exams visibly test, or what the instructor said is on
   it; priority 2 is the rest. Nothing is dropped. Name the evidence for each tier-1 topic (exam
   question, rubric line, the instructor's words).
-- **Pages.** One explainer per lecture topic group (usually 1-2 decks each), cheatsheet, mocks (coding
-  and conceptual, with solutions) and oral prep only if the exam format calls for them. With code notes
-  chosen: one per homework, paired with the explainer it implements.
+- **Pages.** One explainer per lecture topic group (usually 1-2 decks each), and conceptual mocks with
+  solutions if the exam format calls for them. Only when the registry's `code` names a repo: code notes
+  per homework, paired with the explainer it implements, the cheatsheet, coding mocks, and oral prep if
+  the format calls for it. With `"code": "none"` the plan lists none of those and says so in one line.
 - **Cost.** Explainers dominate: each reads its decks and writes ~8-15 sections. Say roughly how many
   pages, and that independent pages build in parallel subagents. Give the total for the options chosen,
   and one line each for what code notes and the quiz depth add to it or take off it.
@@ -148,9 +149,9 @@ Give every section its node id in the plan. Builders run in parallel and link to
 - Create `<study>/registry.json` (schema in `<base>/scripts/hub.py`) with every planned page before
   building, so every builder writes into one place. Exam: a `tier` per explainer. Topic:
   `"mode": "topic"` and an `order` per explainer, no tiers. Both: `"tutor"`, the quiz depth chosen.
-- Fan out independent work in parallel subagents in ONE message. Exam: one per explainer, one for
-  code notes + cheatsheet, one for mocks. Topic: one per topic page, one for the code notes if there
-  is code. All explainers follow topic-explainer, verify gate included; in a topic pack the gates
+- Fan out independent work in parallel subagents in ONE message. Exam: one per explainer, one for the
+  conceptual mocks, and, only when `code` names a repo, one for code notes + cheatsheet and one for the
+  coding mocks. Topic: one per topic page, and one for the code notes when `code` names a repo. All explainers follow topic-explainer, verify gate included; in a topic pack the gates
   above replace its Phases 3 to 5.
 - A builder starts with none of this conversation and has not read the skills, so every brief opens
   with this block, filled in. `<te>` and `<ce>` are the sibling skill folders, as absolute paths.

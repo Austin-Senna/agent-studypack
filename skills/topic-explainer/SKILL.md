@@ -219,7 +219,8 @@ of those three.
 
 **Quiz fields follow `meta.tutor`** (Quiz depth, below). `full`: `ask` and `askAnswer` on every
 top-level P0 and P1 section, one `check` on every P0 idea. `light`: `ask` and `askAnswer` on the top-level
-P0 sections only, the same checks. `off`: no `quiz` at all. The verifier holds each depth to exactly this.
+P0 sections only, the same checks. `off`: no `quiz` on any section; the verifier fails one that is left,
+since the page would still show its quick check.
 
 Two more come from the same source, a reader who found the pages too long and too dense: **length
 follows need, never past 300 words** (§6.8; depth comes from more sections, not longer ones), and **the idea comes before

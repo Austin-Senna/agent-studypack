@@ -175,3 +175,10 @@ test('a tutor depth that is not off, light or full is rejected', () => {
   d.meta.tutor = 'deep';
   assert.ok(verify(d, src()).errors.some(e => e.code === 'BAD_TUTOR'));
 });
+
+test('a topic with the tutor off may not keep quiz fields: the page would still show its quick check', () => {
+  const d = doc();
+  d.meta.tutor = 'off';
+  const { errors } = verify(d, src());
+  assert.deepEqual(errors.map(e => `${e.code} ${e.nodeId}`), ['QUIZ_WHEN_OFF scaled-dot-product', 'QUIZ_WHEN_OFF multi-head']);
+});

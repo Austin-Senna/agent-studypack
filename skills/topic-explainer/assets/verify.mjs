@@ -84,6 +84,8 @@ export function checkQuizzes(doc, sourceText, errors, required = errors) {
     for (const f of ['cloze', 'mcq', 'selfExplain', 'predict']) {
       if (f in q) err(errors, 'QUIZ_FIELD_UNSUPPORTED', n.id, `quiz.${f} is no longer supported; write quiz.check, ask and askAnswer`);
     }
+    // The page shows a quick check wherever one is written, so a topic that is not quizzed has none.
+    if (!quizzed && n.quiz) err(errors, 'QUIZ_WHEN_OFF', n.id, 'meta.tutor is off, so this section has no quiz; remove it');
     // The tutor starts from `ask` and grades against `askAnswer`.
     if (asked.has(n)) for (const f of ['ask', 'askAnswer']) {
       if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a top-level P${n.priority} section needs quiz.${f} (meta.tutor: ${tutorDepth(doc)})`);
