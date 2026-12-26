@@ -118,3 +118,15 @@ test('"ask me about" finds a section by its words, or none', () => {
     { id: 'b', kind: 'main', priority: 0, title: 'Granule states' }] }], code: [], sources: [] });
   assert.equal(findSection(two, 'granule').ref, 't#b', 'of equal matches the shortest title wins');
 });
+
+test('a light topic levels its P0 umbrellas only, and a topic with the tutor off levels none', () => {
+  const d = JSON.parse(readFileSync(new URL('./fixtures/attention.nodes.json', import.meta.url)));
+  d.nodes.find(n => n.id === 'positional-encoding').priority = 1;
+  const all = outline('attention', d).sections;
+  assert.deepEqual(all.map(s => s.priority), [0, 1]);
+  d.meta.tutor = 'light';
+  assert.deepEqual(outline('attention', d).sections.map(s => s.ref), all.filter(s => s.priority === 0).map(s => s.ref));
+  d.meta.tutor = 'off';
+  assert.deepEqual(outline('attention', d).sections, []);
+  assert.deepEqual(outline('attention', d).known, []);
+});

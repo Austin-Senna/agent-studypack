@@ -1,7 +1,7 @@
 // Spec §8 verification. Blocking errors fail the build; warnings are reported only.
 // Deliberately deterministic code, never an LLM judge — see the design doc's cost notes.
 
-import { KINDS, ROLES, roleOf, isUmbrella, umbrellas, isMainIdea, isLegacy, upgrade } from './lib/schema.js';
+import { KINDS, ROLES, TUTOR_DEPTHS, roleOf, isUmbrella, skills, tutorDepth, isMainIdea, isLegacy, upgrade } from './lib/schema.js';
 import { claimSentences } from './lib/pack.js';
 
 const NODE_REQUIRED = ['id', 'title', 'kind', 'order', 'hook', 'spiral', 'sources'];
@@ -12,6 +12,7 @@ function err(list, code, nodeId, message) { list.push({ code, nodeId, message })
 export function checkStructure(doc, errors) {
   const nodes = Array.isArray(doc.nodes) ? doc.nodes : [];
   if (!doc.meta) err(errors, 'MISSING_FIELD', null, 'meta is absent');
+  if (!TUTOR_DEPTHS.includes(tutorDepth(doc))) err(errors, 'BAD_TUTOR', null, `meta.tutor "${doc.meta.tutor}" is not one of ${TUTOR_DEPTHS.join('/')}`);
 
   const seenIds = new Set();
   const seenOrders = new Set();
@@ -73,6 +74,8 @@ export function checkQuizzes(doc, sourceText, errors, required = errors) {
     return false;
   };
 
+  const asked = new Set(skills(doc));
+  const quizzed = tutorDepth(doc) !== 'off';
   for (const n of doc.nodes ?? []) {
     const q = n.quiz ?? {};
     const locators = (n.sources ?? []).map(s => s.locator).filter(Boolean);
@@ -82,10 +85,10 @@ export function checkQuizzes(doc, sourceText, errors, required = errors) {
       if (f in q) err(errors, 'QUIZ_FIELD_UNSUPPORTED', n.id, `quiz.${f} is no longer supported; write quiz.check, ask and askAnswer`);
     }
     // The tutor starts from `ask` and grades against `askAnswer`.
-    if (isUmbrella(n)) for (const f of ['ask', 'askAnswer']) {
-      if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a top-level P${n.priority} section needs quiz.${f}`);
+    if (asked.has(n)) for (const f of ['ask', 'askAnswer']) {
+      if (!String(q[f] ?? '').trim()) err(required, 'NO_ASK', n.id, `a top-level P${n.priority} section needs quiz.${f} (meta.tutor: ${tutorDepth(doc)})`);
     }
-    if (isMainIdea(n) && n.priority === 0 && !q.check?.length) err(required, 'NO_CHECK', n.id, 'a P0 section needs a quiz.check question');
+    if (quizzed && isMainIdea(n) && n.priority === 0 && !q.check?.length) err(required, 'NO_CHECK', n.id, 'a P0 section needs a quiz.check question');
     if (isUmbrella(n) && n.priority === 0) {
       // P0 means a claim rests on it: name the claimSummary sentence(s).
       const count = claimSentences(doc).length;
@@ -217,12 +220,12 @@ export function checkWarnings(doc, warnings) {
   // P0 means the claims rest on it: a few sections, not most of the topic.
   const ideas = nodes.filter(isMainIdea);
   const top = ideas.filter(n => n.priority === 0).length;
-  if (!top) warn(warnings, 'NO_P0', null, 'no section is P0; the quick check has nothing to ask');
+  if (!top) warn(warnings, 'NO_P0', null, 'no section is P0; the quick check has nothing to ask, and a light tutor nothing to level');
   else if (top > Math.max(2, Math.ceil(ideas.length / 2))) {
     warn(warnings, 'TOO_MANY_P0', null, `${top} P0 sections of ${ideas.length} main ideas; keep it to the ones the claims rest on`);
   }
-  const skills = umbrellas(nodes).length;
-  if (skills > MAX_SKILLS) warn(warnings, 'TOO_MANY_SKILLS', null, `${skills} top-level sections, too many skills to level; group them`);
+  const leveled = skills(doc).length;
+  if (leveled > MAX_SKILLS) warn(warnings, 'TOO_MANY_SKILLS', null, `${leveled} top-level sections, too many skills to level; group them`);
 
   // Rule 6.8: depth is more sections, not longer ones. Visible words are the intuition, the concrete layer and
   // the wrong turn; the formal layer sits collapsed under Details and has its own cap.

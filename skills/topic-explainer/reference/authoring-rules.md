@@ -14,7 +14,8 @@ matter as much as the rules.
    This is the structural fix for expert blind spot, which does not respond to being told to
    write more clearly. (§6.13)
 4. **Every main section has a priority, and a P0 names the claim that rests on it.** Top-level P0 and
-   P1 sections also carry `ask` and `askAnswer`, which the tutor asks and grades from. (§7.7)
+   P1 sections also carry `ask` and `askAnswer`, which the tutor asks and grades from: all of them when
+   `meta.tutor` is `full`, the P0 ones when `light`, none when `off` (SKILL.md, Quiz depth). (§7.7)
 5. **Background sections come before main ones.** The sidebar heads each run of one kind, so a
    background section after a main one splits the page.
 6. **A `passage` is in the source word for word.** The reader opens it to check you.

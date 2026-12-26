@@ -1,6 +1,6 @@
 {
   "name": "agent-studypack",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "Study from your own sources and code: studypack scans a course folder, asks for missing sources and builds one linked hub with the others; topic-explainer turns papers, lectures and topics into interactive explainers with diagrams and a built-in tutor; code-explainer explains code you wrote (annotated functions, cheatsheet, mock exams, oral review prep, a hub page linking everything); socratic-tutor drills you on what was compiled, highest priority first.",
   "author": {
     "name": "Austin Senna",

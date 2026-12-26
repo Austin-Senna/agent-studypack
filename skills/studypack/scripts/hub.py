@@ -3,6 +3,9 @@
 registry.json:
 {
   "course": "Distributed systems",   # the pack's name, in either mode
+  "tutor": "full",                # default: every main section is quizzed. "light": P0 sections only. "off": no quiz,
+                                  # the chat only answers. Each topic's nodes.json carries the same value in meta.tutor
+  "code": "none",                 # or the repo the code notes are built from; the user's answer, kept for re-runs
   "mode": "exam",                 # default. "topic": explainers have "order" (1, 2, ...) in place of "tier", and no "tiers"
   "tiers": {"1": ["Priority 1", "why these first (not shown)"], "2": ["Priority 2", "..."]},
   "items": [

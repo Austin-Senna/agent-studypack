@@ -43,7 +43,9 @@ user studies from, and they were checked against the sources.
    For an exam, ask once if the target is unclear (oral review: weight code notes; written final:
    weight explainers and mocks).
 3. **Subskills are the umbrellas.** In a topic's `nodes.json` these are the nodes with `kind` "main",
-   `priority` 0 or 1 and no `parent`; take them in page order. Everything under one is its material and
+   `priority` 0 or 1 and no `parent`; take them in page order. When `meta.tutor` is `light` only the
+   priority 0 ones are subskills; when it is `off` the pack was built without quiz fields, so say so,
+   and if the user still wants a quiz ask from the section text and keep no levels on the page. Everything under one is its material and
    has no level. Ask about the umbrella as a whole: any P0 or P1 part of it is equally fair, and so is a
    question that connects two. Do not repeat what `recall` shows was asked. Start from `quiz.ask` and
    grade against `quiz.askAnswer` and the text of the umbrella and its parts. Turn `quiz.check` into an
